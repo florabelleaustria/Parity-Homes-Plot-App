@@ -1,0 +1,212 @@
+import { create } from 'zustand'
+import type {
+  Survey, FloorKey, FloorData, Opening, OutlineDimensions, Layout, OpeningSide,
+  ChimneyData, VestibuleData, StaircaseData, FloorInteriorFeatures, StepNote, FtIn,
+} from '@/types/survey'
+import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures } from '@/types/survey'
+import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
+
+interface SurveyStore {
+  surveys: Survey[]
+  activeSurveyId: string | null
+  activeFloor: FloorKey
+  activeStep: number
+  page: 'landing' | 'dashboard' | 'survey' | 'complete'
+
+  goLanding: () => void
+  goDashboard: () => void
+  goHome: () => void
+  newSurvey: () => void
+  openSurvey: (id: string) => void
+  viewSurvey: (id: string) => void
+  renameSurvey: (id: string, address: string) => void
+  removeSurvey: (id: string) => void
+  setStep: (step: number) => void
+  setFloor: (floor: FloorKey) => void
+  nextStep: () => void
+  prevStep: () => void
+  completeSurvey: () => void
+
+  setAddress: (address: string) => void
+  setLayout: (layout: Layout) => void
+  setMirrored: (mirrored: boolean) => void
+  setOutline: (outline: Partial<OutlineDimensions>) => void
+  setFrontOpeningSide: (side: OpeningSide) => void
+  setRearOpeningConfig: (config: string) => void
+  setFloorCount: (count: 2 | 3) => void
+  setHasBasement: (has: boolean) => void
+
+  addOpening: (opening: Omit<Opening, 'id'>) => void
+  updateOpening: (id: string, patch: Partial<Omit<Opening, 'id'>>) => void
+  removeOpening: (id: string) => void
+  copyOpeningsFromFloor: (sourceFloor: FloorKey) => void
+
+  // interior features (per active floor)
+  addChimney: (c: Omit<ChimneyData, 'id'>) => void
+  updateChimney: (id: string, patch: Partial<Omit<ChimneyData, 'id'>>) => void
+  removeChimney: (id: string) => void
+  setVestibule: (v: VestibuleData | undefined) => void
+  setNoChimneys:   (val: boolean) => void
+  setNoStaircases: (val: boolean) => void
+  addStaircase:    (s: Omit<StaircaseData, 'id'>) => void
+  updateStaircase: (id: string, patch: Partial<Omit<StaircaseData, 'id'>>) => void
+  removeStaircase: (id: string) => void
+  setNotes: (notes: string) => void
+  setStepNote: (key: string, patch: Partial<StepNote>) => void
+  setCeilingHeight: (floor: FloorKey, v: FtIn) => void
+  setExteriorPhoto: (view: 'facade' | 'rear' | 'side', dataUrl: string | undefined) => void
+
+  activeSurvey: () => Survey | undefined
+  activeFloorData: () => FloorData | undefined
+}
+
+export const useSurveyStore = create<SurveyStore>((set, get) => {
+  const mutate = (fn: (s: Survey) => Survey) => {
+    const st = get()
+    const survey = st.surveys.find(sv => sv.id === st.activeSurveyId)
+    if (!survey) return
+    const updated = { ...fn(survey), updatedAt: new Date().toISOString() }
+    set({ surveys: saveSurvey(updated, st.surveys) })
+  }
+
+  const mutateOpenings = (fn: (list: Opening[]) => Opening[]) => {
+    const floor = get().activeFloor
+    mutate(s => ({ ...s, openings: { ...s.openings, [floor]: fn(s.openings[floor] ?? []) } }))
+  }
+
+  const mutateInterior = (fn: (f: FloorInteriorFeatures) => FloorInteriorFeatures) => {
+    const floor = get().activeFloor
+    mutate(s => ({
+      ...s,
+      interiorFeatures: {
+        ...s.interiorFeatures,
+        [floor]: fn(s.interiorFeatures?.[floor] ?? emptyInteriorFeatures()),
+      },
+    }))
+  }
+
+  return {
+    surveys: loadSurveys().map(s => ({
+      ...s,
+      interiorFeatures: Object.fromEntries(
+        Object.entries(s.interiorFeatures ?? {}).map(([k, f]) => [k, {
+          ...(f as object),
+          // Drop chimneys stored in old wall-based format (they had no xPct/yPct)
+          chimneys: ((f as { chimneys?: unknown[] }).chimneys ?? [])
+            .filter((c: unknown) => typeof (c as { xPct?: number }).xPct === 'number'),
+        }])
+      ) as typeof s.interiorFeatures,
+    })),
+    activeSurveyId: null,
+    activeFloor: 'f1',
+    activeStep: 1,
+    page: 'landing',
+
+    goLanding:   () => set({ page: 'landing',   activeSurveyId: null, activeFloor: 'f1', activeStep: 1 }),
+    goDashboard: () => set({ page: 'dashboard', activeSurveyId: null, activeFloor: 'f1', activeStep: 1 }),
+    // "Save & Exit" returns to the project list (dashboard)
+    goHome:      () => set({ page: 'dashboard', activeSurveyId: null, activeFloor: 'f1', activeStep: 1 }),
+    completeSurvey: () => set({ page: 'complete' }),
+
+    newSurvey: () => {
+      const survey = createSurvey()
+      const surveys = saveSurvey(survey, get().surveys)
+      set({ surveys, activeSurveyId: survey.id, activeFloor: 'f1', activeStep: 1, page: 'survey' })
+    },
+
+    openSurvey: (id) => set({ activeSurveyId: id, activeFloor: 'f1', activeStep: 1, page: 'survey' }),
+    viewSurvey: (id) => set({ activeSurveyId: id, page: 'complete' }),
+    renameSurvey: (id, address) => {
+      const st = get()
+      const survey = st.surveys.find(sv => sv.id === id)
+      if (!survey) return
+      set({ surveys: saveSurvey({ ...survey, address, updatedAt: new Date().toISOString() }, st.surveys) })
+    },
+
+    removeSurvey: (id) => {
+      const surveys = deleteSurvey(id, get().surveys)
+      const activeSurveyId = get().activeSurveyId === id ? null : get().activeSurveyId
+      set({ surveys, activeSurveyId, page: activeSurveyId ? 'survey' : 'dashboard' })
+    },
+
+    setStep: (step) => set({ activeStep: step }),
+    setFloor: (floor) => set({ activeFloor: floor, activeStep: floor === 'f1' ? 1 : 4 }),
+    nextStep: () => set(s => ({ activeStep: Math.min(s.activeStep + 1, 7) })),
+    prevStep: () => set(s => ({ activeStep: Math.max(s.activeStep - 1, 1) })),
+
+    setAddress: (address) => mutate(s => ({ ...s, address })),
+    setLayout: (layout) => mutate(s => ({ ...s, layout, mirrored: layout === 'flatback' ? false : s.mirrored })),
+    setMirrored: (mirrored) => mutate(s => ({ ...s, mirrored })),
+    setOutline: (patch) => mutate(s => ({ ...s, outline: { ...s.outline, ...patch } })),
+    setFrontOpeningSide: (side) => mutate(s => ({ ...s, frontOpeningSide: side })),
+    setRearOpeningConfig: (config) => mutate(s => ({ ...s, rearOpeningConfig: config })),
+    setFloorCount: (count) => mutate(s => ({ ...s, floorCount: count })),
+    setHasBasement: (has) => mutate(s => ({ ...s, hasBasement: has })),
+
+    addOpening: (opening) =>
+      mutateOpenings(list => [...list, { ...opening, id: crypto.randomUUID() }]),
+    updateOpening: (id, patch) =>
+      mutateOpenings(list => list.map(o => o.id === id ? { ...o, ...patch } : o)),
+    removeOpening: (id) =>
+      mutateOpenings(list => list.filter(o => o.id !== id)),
+    copyOpeningsFromFloor: (sourceFloor) => {
+      const st = get()
+      const survey = st.surveys.find(s => s.id === st.activeSurveyId)
+      if (!survey) return
+      // Upper floors have no exterior doors — convert all doors to windows
+      const copied = (survey.openings[sourceFloor] ?? []).map(o => ({
+        ...o,
+        id: crypto.randomUUID(),
+        type: 'window' as const,   // doors → windows on upper floors
+      }))
+      mutate(s => ({ ...s, openings: { ...s.openings, [st.activeFloor]: copied } }))
+    },
+
+    addChimney: (c) =>
+      mutateInterior(f => ({ ...f, chimneys: [...f.chimneys, { ...c, id: crypto.randomUUID() }] })),
+    updateChimney: (id, patch) =>
+      mutateInterior(f => ({ ...f, chimneys: f.chimneys.map(c => c.id === id ? { ...c, ...patch } : c) })),
+    removeChimney: (id) =>
+      mutateInterior(f => ({ ...f, chimneys: f.chimneys.filter(c => c.id !== id) })),
+    setVestibule: (v) => mutateInterior(f => ({ ...f, vestibule: v })),
+    setNoChimneys:   (val) => mutateInterior(f => ({ ...f, noChimneys: val })),
+    setNoStaircases: (val) => mutateInterior(f => ({ ...f, noStaircases: val })),
+    addStaircase: (s) => mutateInterior(f => ({
+      ...f,
+      staircases: [...(f.staircases ?? []), { id: crypto.randomUUID(), ...s }],
+    })),
+    updateStaircase: (id, patch) => mutateInterior(f => ({
+      ...f,
+      staircases: (f.staircases ?? []).map(s => s.id === id ? { ...s, ...patch } : s),
+    })),
+    removeStaircase: (id) => mutateInterior(f => ({
+      ...f,
+      staircases: (f.staircases ?? []).filter(s => s.id !== id),
+    })),
+    setNotes: (notes) => mutate(s => ({ ...s, notes })),
+    setCeilingHeight: (floor, v) =>
+      mutate(s => ({ ...s, ceilingHeights: { ...(s.ceilingHeights ?? {}), [floor]: v } })),
+    setExteriorPhoto: (view, dataUrl) =>
+      mutate(s => ({ ...s, exteriorPhotos: { ...(s.exteriorPhotos ?? {}), [view]: dataUrl } })),
+    setStepNote: (key, patch) => mutate(s => ({
+      ...s,
+      stepNotes: {
+        ...s.stepNotes,
+        [key]: { ...s.stepNotes?.[key], note: '', ...s.stepNotes?.[key], ...patch },
+      },
+    })),
+
+    activeSurvey: () => {
+      const s = get()
+      return s.surveys.find(sv => sv.id === s.activeSurveyId)
+    },
+
+    activeFloorData: () => {
+      const s = get()
+      const survey = s.surveys.find(sv => sv.id === s.activeSurveyId)
+      if (!survey) return undefined
+      const key = floorKeysFor(survey).includes(s.activeFloor) ? s.activeFloor : 'f1'
+      return floorData(survey, key)
+    },
+  }
+})

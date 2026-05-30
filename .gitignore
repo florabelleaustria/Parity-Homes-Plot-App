@@ -1,0 +1,18 @@
+# Dependencies & build output (also covered by plumb/.gitignore)
+node_modules/
+dist/
+dist-ssr/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.local
+.idea/
+*.suo
+*.sw?

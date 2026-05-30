@@ -1,0 +1,359 @@
+import { useState, useMemo, useCallback, useRef, type RefObject } from 'react'
+import type { FloorData, Opening } from '@/types/survey'
+import { ftInToInches } from '@/types/survey'
+import { getDimAnnotations } from '@/lib/geometry'
+import { getShapePoints, pointsToPath } from '@/lib/geometry'
+import { buildWalls } from '@/lib/planUtils'
+import type { WallSeg } from '@/lib/planUtils'
+import { CadGrid } from '@/components/CadGrid'
+import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
+
+// ─── visual constants ──────────────────────────────────────────────
+const WALL_C = '#2C3E50'
+const FILL_C = '#F7F2E8'
+const GREEN  = '#2C3E50'
+const ACCENT = '#D4953A'
+
+export interface PlanCtx {
+  wallList: WallSeg[]
+  shape: ReturnType<typeof getShapePoints>
+  wallW: number
+  scale: number
+  W: number
+  H: number
+  svgRef: RefObject<SVGSVGElement | null>
+}
+
+interface FloorPlanSVGProps {
+  fd: FloorData
+  hint?: string
+  onWallClick?: (wall: WallSeg, offsetIn: number) => void
+  onPlanClick?: (xSvg: number, ySvg: number, W: number, H: number) => void
+  svgCursor?: string
+  children?: (ctx: PlanCtx) => React.ReactNode
+}
+
+// ─── door / window symbols ─────────────────────────────────────────
+function DoorSVG({ hx, hy, ux, uy, nx, ny, w, sweep, hingeRight, swingOut }: {
+  hx: number; hy: number; ux: number; uy: number; nx: number; ny: number; w: number; sweep: 0 | 1
+  hingeRight?: boolean; swingOut?: boolean
+}) {
+  const ehx = hingeRight ? hx + ux * w : hx
+  const ehy = hingeRight ? hy + uy * w : hy
+  const eux = hingeRight ? -ux : ux
+  const euy = hingeRight ? -uy : uy
+  const enx = swingOut ? -nx : nx
+  const eny = swingOut ? -ny : ny
+  let eSweep: 0 | 1 = sweep
+  if (hingeRight) eSweep = (1 - eSweep) as 0 | 1
+  if (swingOut)   eSweep = (1 - eSweep) as 0 | 1
+  const tx = ehx + enx * w, ty = ehy + eny * w
+  const ex = ehx + eux * w, ey = ehy + euy * w
+  return (
+    <g>
+      <line x1={ehx} y1={ehy} x2={tx} y2={ty} stroke={ACCENT} strokeWidth={Math.max(w * 0.04, 1.4)} strokeLinecap="round" />
+      <path d={`M ${tx} ${ty} A ${w} ${w} 0 0 ${eSweep} ${ex} ${ey}`} fill="none" stroke={ACCENT} strokeWidth={Math.max(w * 0.03, 1)} strokeDasharray={`${w * 0.12} ${w * 0.08}`} />
+    </g>
+  )
+}
+
+function WindowSVG({ hx, hy, ux, uy, nx, ny, w, wallW }: {
+  hx: number; hy: number; ux: number; uy: number; nx: number; ny: number; w: number; wallW: number
+}) {
+  const ex = hx + ux * w, ey = hy + uy * w
+  const o = wallW * 0.32
+  return (
+    <g>
+      <line x1={hx} y1={hy} x2={ex} y2={ey} stroke="white" strokeWidth={wallW + 1} />
+      <line x1={hx + nx * o} y1={hy + ny * o} x2={ex + nx * o} y2={ey + ny * o} stroke={GREEN} strokeWidth={Math.max(wallW * 0.25, 1.2)} />
+      <line x1={hx - nx * o} y1={hy - ny * o} x2={ex - nx * o} y2={ey - ny * o} stroke={GREEN} strokeWidth={Math.max(wallW * 0.25, 1.2)} />
+    </g>
+  )
+}
+
+function renderWall(wall: WallSeg, openings: Opening[], wallW: number) {
+  const { x1, y1, ux, uy, nx, ny, len, sweep } = wall
+  const ops = openings
+    .filter(o => o.wall === wall.side && ftInToInches(o.offsetFromEdge) >= 0)
+    .sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
+
+  if (!ops.length) return null
+
+  const parts: React.ReactNode[] = []
+  parts.push(<line key="erase" x1={x1} y1={y1} x2={x1 + ux * len} y2={y1 + uy * len} stroke="white" strokeWidth={wallW + 1.5} />)
+
+  let pos = 0
+  ops.forEach((op, i) => {
+    const start = Math.min(ftInToInches(op.offsetFromEdge), len)
+    const w = Math.min(Math.max(ftInToInches(op.width), 6), len - start)
+    if (start > pos) {
+      parts.push(<line key={`pre-${i}`} x1={x1 + ux * pos} y1={y1 + uy * pos} x2={x1 + ux * start} y2={y1 + uy * start} stroke={WALL_C} strokeWidth={wallW} strokeLinecap="butt" />)
+    }
+    const hx = x1 + ux * start, hy = y1 + uy * start
+    if (op.type === 'door') {
+      parts.push(<DoorSVG key={`d-${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} sweep={sweep} hingeRight={op.hingeRight} swingOut={op.swingOut} />)
+    } else {
+      parts.push(<WindowSVG key={`w-${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} wallW={wallW} />)
+    }
+    // No dim labels here — openings are visible from the door/window symbols alone
+    pos = start + w
+  })
+  if (pos < len - 0.01) {
+    parts.push(<line key="tail" x1={x1 + ux * pos} y1={y1 + uy * pos} x2={x1 + ux * len} y2={y1 + uy * len} stroke={WALL_C} strokeWidth={wallW} strokeLinecap="butt" />)
+  }
+  return <g key={`wall-${wall.side}`}>{parts}</g>
+}
+
+export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, children }: FloorPlanSVGProps) {
+  const [zoom, setZoom] = useState(1)
+  const [pan, setPan] = useState({ x: 0, y: 0 })
+  const svgRef = useRef<SVGSVGElement>(null)
+  const touchRef = useRef<{ dist: number; midX: number; midY: number; panX: number; panY: number } | null>(null)
+  const dragRef = useRef<{ startX: number; startY: number; panX: number; panY: number } | null>(null)
+  const mouseDragRef = useRef<{ startX: number; startY: number; panX: number; panY: number; moved: boolean } | null>(null)
+
+  const resetView = () => { setZoom(1); setPan({ x: 0, y: 0 }) }
+  const clampZoom = (z: number) => Math.min(Math.max(z, 0.6), 5)
+
+  const shape = useMemo(() => getShapePoints(fd.layout, fd.mirrored, fd.outline), [fd.layout, fd.mirrored, fd.outline])
+  const path = pointsToPath(shape.points)
+  const wallList = useMemo(() => buildWalls(shape), [shape])
+
+  const W = shape.width, H = shape.height
+  const scale = Math.max(W, H)
+  // Match IFP: proportional but clamped so walls stay architectural
+  const wallW = Math.max(Math.min(scale * 0.018, 9), 4)
+  const fs = scale * 0.05
+
+  const [vbX, vbY, vbW, vbH] = shape.viewBox.split(' ').map(Number)
+  const zvbW = vbW / zoom
+  const zvbH = vbH / zoom
+  const zvbX = vbX + pan.x + (vbW - zvbW) / 2
+  const zvbY = vbY + pan.y + (vbH - zvbH) / 2
+  const zViewBox = `${zvbX} ${zvbY} ${zvbW} ${zvbH}`
+
+  const svgPoint = useCallback((clientX: number, clientY: number) => {
+    const svg = svgRef.current
+    if (!svg) return null
+    const pt = svg.createSVGPoint()
+    pt.x = clientX; pt.y = clientY
+    const ctm = svg.getScreenCTM()
+    if (!ctm) return null
+    const sp = pt.matrixTransform(ctm.inverse())
+    return { x: sp.x, y: sp.y }
+  }, [])
+
+  const handleWheel = useCallback((e: React.WheelEvent) => {
+    e.preventDefault()
+    setZoom(z => clampZoom(z * (e.deltaY < 0 ? 1.12 : 1 / 1.12)))
+  }, [])
+
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    if (e.touches.length === 2) {
+      const t1 = e.touches[0], t2 = e.touches[1]
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
+      touchRef.current = { dist, midX: (t1.clientX + t2.clientX) / 2, midY: (t1.clientY + t2.clientY) / 2, panX: pan.x, panY: pan.y }
+    } else if (e.touches.length === 1) {
+      dragRef.current = { startX: e.touches[0].clientX, startY: e.touches[0].clientY, panX: pan.x, panY: pan.y }
+    }
+  }, [pan])
+
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    if (e.touches.length === 2 && touchRef.current) {
+      e.preventDefault()
+      const t1 = e.touches[0], t2 = e.touches[1]
+      const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY)
+      const ratio = dist / touchRef.current.dist
+      setZoom(z => clampZoom(z * ratio))
+      touchRef.current.dist = dist
+    } else if (e.touches.length === 1 && dragRef.current) {
+      const dx = (e.touches[0].clientX - dragRef.current.startX) * (vbW / zoom) / (svgRef.current?.clientWidth ?? vbW)
+      const dy = (e.touches[0].clientY - dragRef.current.startY) * (vbH / zoom) / (svgRef.current?.clientHeight ?? vbH)
+      setPan({ x: dragRef.current.panX - dx, y: dragRef.current.panY - dy })
+    }
+  }, [vbW, vbH, zoom])
+
+  const handleTouchEnd = useCallback(() => {
+    touchRef.current = null
+    dragRef.current = null
+  }, [])
+
+  const handleMouseDown = useCallback((e: React.MouseEvent<SVGSVGElement>) => {
+    if (e.button !== 0) return
+    mouseDragRef.current = { startX: e.clientX, startY: e.clientY, panX: pan.x, panY: pan.y, moved: false }
+  }, [pan])
+
+  const handleMouseMove = useCallback((e: React.MouseEvent<SVGSVGElement>) => {
+    const d = mouseDragRef.current
+    if (!d) return
+    const dx = e.clientX - d.startX
+    const dy = e.clientY - d.startY
+    if (!d.moved && Math.hypot(dx, dy) < 5) return
+    d.moved = true
+    const svgEl = svgRef.current
+    const cw = svgEl?.clientWidth ?? vbW
+    const ch = svgEl?.clientHeight ?? vbH
+    setPan({ x: d.panX - dx * (vbW / zoom) / cw, y: d.panY - dy * (vbH / zoom) / ch })
+  }, [vbW, vbH, zoom])
+
+  const handleMouseUp = useCallback(() => { mouseDragRef.current = null }, [])
+
+  const handleWallClickInternal = useCallback((e: React.MouseEvent<SVGRectElement>, wall: WallSeg) => {
+    if (mouseDragRef.current?.moved) return
+    const sp = svgPoint(e.clientX, e.clientY)
+    if (!sp) return
+    const offsetIn = Math.max(0, Math.min(
+      (sp.x - wall.x1) * wall.ux + (sp.y - wall.y1) * wall.uy,
+      wall.len - 12
+    ))
+    onWallClick?.(wall, offsetIn)
+  }, [svgPoint, onWallClick])
+
+  const renderZone = (w: WallSeg) => {
+    const t = wallW * 4
+    const isH = Math.abs(w.y2 - w.y1) < 0.5
+    const isV = Math.abs(w.x2 - w.x1) < 0.5
+    if (isH) {
+      return (
+        <rect key={`z-${w.side}`}
+          x={Math.min(w.x1, w.x2)} y={w.y1 - t / 2} width={w.len} height={t}
+          fill="transparent" style={{ cursor: 'crosshair' }}
+          onClick={ev => handleWallClickInternal(ev, w)} />
+      )
+    }
+    if (isV) {
+      return (
+        <rect key={`z-${w.side}`}
+          x={w.x1 - t / 2} y={Math.min(w.y1, w.y2)} width={t} height={w.len}
+          fill="transparent" style={{ cursor: 'crosshair' }}
+          onClick={ev => handleWallClickInternal(ev, w)} />
+      )
+    }
+    const mx = (w.x1 + w.x2) / 2, my = (w.y1 + w.y2) / 2
+    const hw = w.len / 2 + t
+    return (
+      <g key={`z-${w.side}`} transform={`rotate(${Math.atan2(w.uy, w.ux) * 180 / Math.PI} ${mx} ${my})`}>
+        <rect x={mx - hw} y={my - t / 2} width={hw * 2} height={t}
+          fill="transparent" style={{ cursor: 'crosshair' }}
+          onClick={ev => handleWallClickInternal(ev, w)} />
+      </g>
+    )
+  }
+
+  const ctx: PlanCtx = { wallList, shape, wallW, scale, W, H, svgRef }
+
+  return (
+    <div className="relative">
+      <div
+        className="relative w-full rounded-2xl border border-neutral-200 bg-white overflow-hidden shadow-card ring-1 ring-black/[0.02]"
+        style={{ height: 'min(58vh, 460px)' }}
+      >
+        <svg
+          ref={svgRef}
+          viewBox={zViewBox}
+          preserveAspectRatio="xMidYMid meet"
+          className="w-full h-full"
+          xmlns="http://www.w3.org/2000/svg"
+          shapeRendering="geometricPrecision"
+          onWheel={handleWheel}
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseUp}
+          style={{ touchAction: 'none', cursor: svgCursor ?? (mouseDragRef.current?.moved ? 'grabbing' : 'default') }}
+        >
+          {/* CAD reference grid (behind the building) */}
+          <CadGrid scale={scale} />
+          {/* Floor fill — also acts as tap-to-place target when onPlanClick is set */}
+          <path d={path} fill={FILL_C} stroke="none"
+            style={onPlanClick ? { cursor: 'crosshair' } : undefined}
+            onClick={onPlanClick ? e => {
+              const sp = svgPoint(e.clientX, e.clientY)
+              if (sp) onPlanClick(sp.x, sp.y, W, H)
+            } : undefined}
+          />
+          {/* Wall outline */}
+          <path d={path} fill="none" stroke={WALL_C} strokeWidth={wallW} strokeLinejoin="miter" />
+
+          {/* Openings (doors/windows) */}
+          {wallList
+            .filter(w => fd.openings.some(o => o.wall === w.side))
+            .map(w => renderWall(w, fd.openings, wallW))}
+
+          {/* Children (vestibule, chimneys, staircases, dim chips, etc.) */}
+          {children?.(ctx)}
+
+          {/* Wall click zones (on top of children) */}
+          {onWallClick && wallList.map(w => renderZone(w))}
+
+          {/* Cardinal labels */}
+          <text x={W / 2} y={-shape.pad * 0.72} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">REAR WALL</text>
+          <text x={W / 2} y={H + shape.pad * 0.92} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">FRONT · STREET</text>
+
+          {/* Outline dimension annotations — always shown for spatial reference */}
+          {getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape).map(a => {
+            const dimColor = '#94A3B8'
+            const txtColor = '#64748B'
+            const sw = scale * 0.005
+            return (
+              <g key={a.key}>
+                <line x1={a.lx1} y1={a.ly1} x2={a.lx2} y2={a.ly2}
+                  stroke={dimColor} strokeWidth={sw} strokeDasharray={`${scale*0.018} ${scale*0.011}`} />
+                {a.axis === 'h' ? (
+                  <>
+                    <line x1={a.lx1} y1={a.ly1 - scale*0.018} x2={a.lx1} y2={a.ly1 + scale*0.018} stroke={dimColor} strokeWidth={sw} />
+                    <line x1={a.lx2} y1={a.ly2 - scale*0.018} x2={a.lx2} y2={a.ly2 + scale*0.018} stroke={dimColor} strokeWidth={sw} />
+                  </>
+                ) : (
+                  <>
+                    <line x1={a.lx1 - scale*0.018} y1={a.ly1} x2={a.lx1 + scale*0.018} y2={a.ly1} stroke={dimColor} strokeWidth={sw} />
+                    <line x1={a.lx2 - scale*0.018} y1={a.ly2} x2={a.lx2 + scale*0.018} y2={a.ly2} stroke={dimColor} strokeWidth={sw} />
+                  </>
+                )}
+                <text x={a.svgX} y={a.svgY} textAnchor="middle" dominantBaseline="central"
+                  fontSize={fs * 0.72} fontWeight="600" fill={txtColor} fontFamily="system-ui,sans-serif">
+                  {a.label}
+                </text>
+              </g>
+            )
+          })}
+        </svg>
+
+        {/* Zoom controls */}
+        <div className="absolute bottom-3 right-3 flex flex-col bg-white/95 backdrop-blur border border-neutral-200 rounded-xl shadow-float overflow-hidden">
+          <button onClick={() => setZoom(z => clampZoom(z * 1.3))} className="w-9 h-9 flex items-center justify-center text-neutral-600 hover:bg-neutral-50 active:bg-neutral-100 transition-colors">
+            <ZoomIn size={16} />
+          </button>
+          <div className="h-px bg-neutral-200" />
+          <button onClick={() => setZoom(z => clampZoom(z / 1.3))} className="w-9 h-9 flex items-center justify-center text-neutral-600 hover:bg-neutral-50 active:bg-neutral-100 transition-colors">
+            <ZoomOut size={16} />
+          </button>
+          {(zoom !== 1 || pan.x !== 0 || pan.y !== 0) && (
+            <>
+              <div className="h-px bg-neutral-200" />
+              <button onClick={resetView} title="Fit to view" className="w-9 h-9 flex items-center justify-center text-neutral-500 hover:bg-neutral-50 active:bg-neutral-100 transition-colors">
+                <Maximize2 size={14} />
+              </button>
+            </>
+          )}
+        </div>
+
+        {/* Zoom level pill */}
+        {zoom !== 1 && (
+          <div className="absolute top-3 right-3 bg-white/95 backdrop-blur border border-neutral-200 rounded-lg px-2 py-1 text-[11px] font-semibold text-neutral-500 shadow-card pointer-events-none">
+            {Math.round(zoom * 100)}%
+          </div>
+        )}
+
+        {hint && (
+          <div className="absolute inset-x-0 bottom-3 flex justify-center pointer-events-none">
+            <span className="bg-slate-900/80 backdrop-blur text-white text-xs font-medium px-3.5 py-1.5 rounded-full shadow-float">{hint}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}

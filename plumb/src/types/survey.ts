@@ -1,0 +1,197 @@
+export type Layout = 'flatback' | 'l-wall' | 'p-wall'
+export type WallSide = string   // 'front'|'rear'|'left'|'right' + 'step-N' for connectors
+export type OpeningType = 'door' | 'window'
+export type OpeningSide = 'left' | 'right'
+
+export type FloorKey = 'basement' | 'f1' | 'f2' | 'f3'
+
+export const FLOOR_LABEL: Record<FloorKey, string> = {
+  basement: 'Basement',
+  f1: '1st Floor',
+  f2: '2nd Floor',
+  f3: '3rd Floor',
+}
+
+export interface FtIn { ft: number; in: number }
+
+export function ftInToInches(v: FtIn): number { return v.ft * 12 + v.in }
+export function inchesToFtIn(totalIn: number): FtIn { return { ft: Math.floor(totalIn / 12), in: totalIn % 12 } }
+export function ftInLabel(v: FtIn): string {
+  if (v.ft === 0 && v.in === 0) return '—'
+  if (v.in === 0) return `${v.ft}'`
+  if (v.ft === 0) return `${v.in}"`
+  return `${v.ft}' ${v.in}"`
+}
+export function emptyFtIn(): FtIn { return { ft: 0, in: 0 } }
+
+export interface Opening {
+  id: string
+  wall: WallSide
+  type: OpeningType
+  offsetFromEdge: FtIn
+  width: FtIn
+  sillHeight: FtIn
+  headerHeight: FtIn
+  hingeRight?: boolean   // doors: hinge at the right end of the opening instead of left
+  swingOut?: boolean     // doors: leaf swings outward (exterior) instead of inward
+}
+
+export interface OutlineDimensions {
+  width: FtIn; length: FtIn
+  width2: FtIn; length2: FtIn
+  width3: FtIn; length3: FtIn
+}
+
+export function emptyOutline(): OutlineDimensions {
+  return {
+    width: emptyFtIn(), length: emptyFtIn(),
+    width2: emptyFtIn(), length2: emptyFtIn(),
+    width3: emptyFtIn(), length3: emptyFtIn(),
+  }
+}
+
+// ── Interior features (per floor) ──────────────────────────────────
+
+export interface ChimneyData {
+  id: string
+  xPct: number     // center x as fraction of plan width (0–1)
+  yPct: number     // center y as fraction of plan height (0–1)
+  length: FtIn     // vertical dimension
+  thickness: FtIn  // horizontal dimension
+  rotation?: 0 | 90 | 180 | 270
+  gapAbove?: FtIn  // annotation: gap above chimney (not to scale)
+  gapBelow?: FtIn  // annotation: gap below chimney (not to scale)
+}
+
+export interface VestibuleData {
+  side?: 'left' | 'right'  // which front corner (default 'left')
+  width: FtIn    // along the front wall
+  depth: FtIn    // how far it extends inward
+}
+
+export type StaircaseType = 'straight' | 'l-shaped' | 'u-shaped'
+
+export interface StaircaseData {
+  id: string
+  type: StaircaseType
+  xPct: number              // center x as fraction (0–1)
+  yPct: number              // center y as fraction (0–1)
+  rotation: 0 | 90 | 180 | 270
+  width: FtIn
+  length: FtIn
+  flipped?: boolean         // mirror the shape horizontally
+  gapAbove?: FtIn
+  gapBelow?: FtIn
+}
+
+export interface FloorInteriorFeatures {
+  chimneys: ChimneyData[]
+  vestibule?: VestibuleData
+  staircase?: StaircaseData   // legacy (v4 data) — read-only; new data uses staircases[]
+  staircases?: StaircaseData[]
+  noStaircases?: boolean      // user explicitly confirmed no staircase on this floor
+  noChimneys?: boolean        // user explicitly confirmed no chimneys on this floor
+}
+
+export function emptyInteriorFeatures(): FloorInteriorFeatures {
+  return { chimneys: [], staircases: [] }
+}
+
+/** Normalised list — merges legacy single staircase with new array. */
+export function getStaircases(f: FloorInteriorFeatures): StaircaseData[] {
+  const arr = f.staircases ?? []
+  if (f.staircase && !arr.find(s => s.id === (f.staircase as StaircaseData).id)) {
+    const legacy = f.staircase as StaircaseData
+    return [{ ...legacy, id: legacy.id ?? 'legacy' }, ...arr]
+  }
+  return arr
+}
+
+// ── FloorData (passed to drawing components) ──────────────────────
+
+export interface FloorData {
+  layout: Layout
+  mirrored: boolean
+  outline: OutlineDimensions
+  frontOpeningSide: OpeningSide
+  rearOpeningConfig: string
+  openings: Opening[]
+  interiorFeatures: FloorInteriorFeatures
+}
+
+// ── Step notes ────────────────────────────────────────────────────
+
+export interface StepNote {
+  note: string
+  photoUrl?: string
+}
+
+// ── Survey ────────────────────────────────────────────────────────
+
+export interface Survey {
+  id: string
+  address: string
+  createdAt: string
+  updatedAt: string
+  layout: Layout
+  mirrored: boolean
+  outline: OutlineDimensions
+  frontOpeningSide: OpeningSide
+  rearOpeningConfig: string
+  floorCount: 2 | 3
+  hasBasement: boolean
+  openings: Record<FloorKey, Opening[]>
+  interiorFeatures: Record<FloorKey, FloorInteriorFeatures>
+  notes?: string
+  stepNotes?: Record<string, StepNote>
+  ceilingHeights?: Partial<Record<FloorKey, FtIn>>
+  exteriorPhotos?: { facade?: string; rear?: string; side?: string }
+}
+
+export const SURVEY_VERSION = 4
+
+export function createSurvey(address: string = ''): Survey {
+  return {
+    id: crypto.randomUUID(),
+    address,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString(),
+    layout: 'flatback',
+    mirrored: false,
+    outline: emptyOutline(),
+    frontOpeningSide: 'left',
+    rearOpeningConfig: 'left',
+    floorCount: 3,
+    hasBasement: false,
+    openings: { basement: [], f1: [], f2: [], f3: [] },
+    interiorFeatures: {
+      basement: emptyInteriorFeatures(),
+      f1: emptyInteriorFeatures(),
+      f2: emptyInteriorFeatures(),
+      f3: emptyInteriorFeatures(),
+    },
+  }
+}
+
+export function floorKeysFor(survey: Survey): FloorKey[] {
+  const keys: FloorKey[] = []
+  if (survey.hasBasement) keys.push('basement')
+  keys.push('f1', 'f2')
+  if (survey.floorCount === 3) keys.push('f3')
+  return keys
+}
+
+export function floorData(survey: Survey, key: FloorKey): FloorData {
+  const isTop = key === 'f3'
+  return {
+    layout: isTop ? 'flatback' : survey.layout,
+    mirrored: isTop ? false : survey.mirrored,
+    outline: isTop
+      ? { ...emptyOutline(), width: survey.outline.width, length: survey.outline.length }
+      : survey.outline,
+    frontOpeningSide: survey.frontOpeningSide,
+    rearOpeningConfig: survey.rearOpeningConfig,
+    openings: survey.openings[key] ?? [],
+    interiorFeatures: survey.interiorFeatures?.[key] ?? emptyInteriorFeatures(),
+  }
+}

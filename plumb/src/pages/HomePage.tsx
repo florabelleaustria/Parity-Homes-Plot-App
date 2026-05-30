@@ -1,0 +1,201 @@
+import { useState } from 'react'
+import { useSurveyStore } from '@/store/useSurveyStore'
+import { Logo } from '@/components/Logo'
+import { MiniPlanSVG } from '@/components/MiniPlanSVG'
+import {
+  Plus, Trash2, MapPin, Calendar, MoreVertical, Pencil, Eye, FilePenLine, X, ChevronLeft,
+} from 'lucide-react'
+import type { Survey } from '@/types/survey'
+
+function formatDate(iso: string) {
+  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+}
+
+function SurveyCard({ survey, onOpen, onMenu }: {
+  survey: Survey; onOpen: () => void; onMenu: () => void
+}) {
+  return (
+    <div className="relative bg-white border border-neutral-200/80 rounded-2xl shadow-card hover:shadow-float hover:border-plot-200 transition-all duration-200">
+      <div className="p-3.5 flex items-center gap-3.5 cursor-pointer" onClick={onOpen}>
+        <div className="w-[68px] h-[68px] flex-shrink-0 bg-neutral-50 rounded-xl flex items-center justify-center p-2 border border-neutral-100">
+          <MiniPlanSVG layout={survey.layout} mirrored={survey.mirrored} outline={survey.outline} className="w-full h-full" />
+        </div>
+        <div className="flex-1 min-w-0">
+          <div className="flex items-center gap-1.5 text-neutral-900">
+            <MapPin size={13} className="text-plot-500 flex-shrink-0" />
+            <span className="text-[15px] font-bold truncate">{survey.address || 'Untitled property'}</span>
+          </div>
+          <div className="mt-1.5 flex items-center gap-2">
+            <span className="inline-flex items-center text-[11px] font-semibold text-neutral-600 bg-neutral-100 rounded-md px-2 py-0.5 capitalize">
+              {survey.layout.replace('-', ' ')}{survey.mirrored ? ' · mirrored' : ''}
+            </span>
+          </div>
+          <div className="flex items-center gap-1 text-xs text-neutral-400 mt-1.5">
+            <Calendar size={11} />
+            <span>Modified {formatDate(survey.updatedAt)}</span>
+          </div>
+        </div>
+        <button
+          onClick={e => { e.stopPropagation(); onMenu() }}
+          className="self-start p-1.5 -mr-1 -mt-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors"
+          aria-label="Project menu"
+        >
+          <MoreVertical size={18} />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function SheetAction({ icon: Icon, label, sub, onClick, danger }: {
+  icon: typeof Pencil; label: string; sub?: string; onClick: () => void; danger?: boolean
+}) {
+  return (
+    <button onClick={onClick}
+      className={`flex items-center gap-3 w-full px-3 py-3 rounded-xl text-left transition-colors ${
+        danger ? 'text-red-600 hover:bg-red-50' : 'text-neutral-800 hover:bg-neutral-50'}`}>
+      <span className={`w-9 h-9 rounded-lg flex items-center justify-center ${danger ? 'bg-red-50 text-red-500' : 'bg-neutral-100 text-neutral-600'}`}>
+        <Icon size={17} />
+      </span>
+      <span className="flex-1 min-w-0">
+        <span className="block text-sm font-semibold">{label}</span>
+        {sub && <span className="block text-xs text-neutral-400 truncate">{sub}</span>}
+      </span>
+    </button>
+  )
+}
+
+export function HomePage() {
+  const { surveys, newSurvey, openSurvey, viewSurvey, renameSurvey, removeSurvey, goLanding } = useSurveyStore()
+  const [menuFor, setMenuFor] = useState<Survey | null>(null)
+  const [renaming, setRenaming] = useState<Survey | null>(null)
+  const [renameVal, setRenameVal] = useState('')
+
+  const sorted = [...surveys].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+
+  const startRename = (s: Survey) => { setMenuFor(null); setRenaming(s); setRenameVal(s.address) }
+  const commitRename = () => {
+    if (renaming) renameSurvey(renaming.id, renameVal.trim())
+    setRenaming(null)
+  }
+
+  return (
+    <div className="flex flex-col min-h-screen bg-blueprint">
+      {/* Header */}
+      <header className="bg-white/80 backdrop-blur border-b border-neutral-200 px-5 py-3.5 sticky top-0 z-10">
+        <div className="max-w-xl mx-auto flex items-center justify-between">
+          <button onClick={goLanding} className="flex items-center gap-1 text-neutral-500 hover:text-neutral-900 transition-colors">
+            <ChevronLeft size={16} />
+            <Logo size={24} />
+          </button>
+          <button
+            onClick={newSurvey}
+            className="flex items-center gap-1.5 bg-plot-500 hover:bg-plot-600 text-white font-semibold px-3.5 py-2 rounded-xl text-sm shadow-card transition-all active:scale-[0.98]"
+          >
+            <Plus size={16} /> New
+          </button>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-xl mx-auto w-full px-4 py-5">
+        <div className="flex items-baseline justify-between mb-4 px-1">
+          <h1 className="text-xl font-extrabold text-neutral-900 tracking-tight">Projects</h1>
+          <span className="text-xs font-medium text-neutral-400">
+            {surveys.length} {surveys.length === 1 ? 'project' : 'projects'}
+          </span>
+        </div>
+
+        {sorted.length === 0 ? (
+          <div className="flex flex-col items-center justify-center text-center py-20 gap-5 animate-fade">
+            <div className="w-20 h-20 rounded-2xl bg-white border border-neutral-200 shadow-card flex items-center justify-center">
+              <Logo size={44} showText={false} />
+            </div>
+            <div>
+              <h2 className="text-lg font-bold text-neutral-900">No projects yet</h2>
+              <p className="text-neutral-500 text-sm mt-1.5 max-w-xs">
+                Create your first survey to start capturing measurements.
+              </p>
+            </div>
+            <button onClick={newSurvey}
+              className="flex items-center gap-2 bg-plot-500 hover:bg-plot-600 text-white font-semibold px-6 py-3 rounded-xl transition-all shadow-float active:scale-[0.98]">
+              <Plus size={18} /> New Project
+            </button>
+          </div>
+        ) : (
+          <div className="flex flex-col gap-3">
+            {sorted.map((s, i) => (
+              <div key={s.id} className="animate-rise" style={{ animationDelay: `${Math.min(i * 40, 200)}ms` }}>
+                <SurveyCard
+                  survey={s}
+                  onOpen={() => openSurvey(s.id)}
+                  onMenu={() => setMenuFor(s)}
+                />
+              </div>
+            ))}
+          </div>
+        )}
+      </main>
+
+      {/* Project action sheet */}
+      {menuFor && (
+        <>
+          <div className="fixed inset-0 z-40 bg-black/30 animate-fade" onClick={() => setMenuFor(null)} />
+          <div className="fixed bottom-0 left-0 right-0 z-50 animate-rise">
+            <div className="max-w-xl mx-auto bg-white rounded-t-3xl shadow-lift border-t border-neutral-200 p-4 pb-6">
+              <div className="flex items-center gap-3 px-1 pb-3 mb-1 border-b border-neutral-100">
+                <div className="w-11 h-11 flex-shrink-0 bg-neutral-50 rounded-lg flex items-center justify-center p-1.5 border border-neutral-100">
+                  <MiniPlanSVG layout={menuFor.layout} mirrored={menuFor.mirrored} outline={menuFor.outline} className="w-full h-full" />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <div className="text-sm font-bold text-neutral-900 truncate">{menuFor.address || 'Untitled property'}</div>
+                  <div className="text-xs text-neutral-400 capitalize">{menuFor.layout.replace('-', ' ')}</div>
+                </div>
+                <button onClick={() => setMenuFor(null)} className="text-neutral-400 hover:text-neutral-700 p-1"><X size={18} /></button>
+              </div>
+              <SheetAction icon={FilePenLine} label="Open & edit" sub="Continue the survey" onClick={() => { const s = menuFor; setMenuFor(null); openSurvey(s.id) }} />
+              <SheetAction icon={Eye} label="View summary" sub="Read-only review & export" onClick={() => { const s = menuFor; setMenuFor(null); viewSurvey(s.id) }} />
+              <SheetAction icon={Pencil} label="Rename" sub="Change the address" onClick={() => startRename(menuFor)} />
+              <div className="my-1.5 h-px bg-neutral-100" />
+              <SheetAction icon={Trash2} label="Delete project" sub="Permanently remove" danger
+                onClick={() => { const s = menuFor; setMenuFor(null); if (confirm('Delete this project? This cannot be undone.')) removeSurvey(s.id) }} />
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Rename sheet */}
+      {renaming && (
+        <>
+          <div className="fixed inset-0 z-40 bg-black/30 animate-fade" onClick={() => setRenaming(null)} />
+          <div className="fixed bottom-0 left-0 right-0 z-50 animate-rise">
+            <div className="max-w-xl mx-auto bg-white rounded-t-3xl shadow-lift border-t border-neutral-200 p-5">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-base font-bold text-neutral-900">Rename project</h3>
+                <button onClick={() => setRenaming(null)} className="text-neutral-400 hover:text-neutral-700"><X size={18} /></button>
+              </div>
+              <label className="block text-xs font-semibold text-neutral-500 mb-1.5">Property address</label>
+              <input
+                autoFocus
+                value={renameVal}
+                onChange={e => setRenameVal(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') commitRename() }}
+                placeholder="e.g. 1426 N Calvert St"
+                className="w-full border border-neutral-300 rounded-xl px-3.5 py-3 text-[15px] text-neutral-900 placeholder:text-neutral-400 focus:border-plot-400 focus:ring-2 focus:ring-plot-100 outline-none transition-all"
+              />
+              <div className="flex gap-2 mt-4">
+                <button onClick={() => setRenaming(null)}
+                  className="flex-1 py-3 rounded-xl border border-neutral-200 text-neutral-600 font-semibold text-sm hover:bg-neutral-50 transition-colors">
+                  Cancel
+                </button>
+                <button onClick={commitRename}
+                  className="flex-1 py-3 rounded-xl bg-plot-500 hover:bg-plot-600 text-white font-semibold text-sm transition-colors">
+                  Save
+                </button>
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}
