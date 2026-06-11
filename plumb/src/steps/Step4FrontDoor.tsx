@@ -34,8 +34,8 @@ export function Step4FrontDoor() {
         </p>
       </div>
 
-      {/* Full plan — door, windows and vestibule shown live */}
-      <FloorPlanSVG fd={floor}>
+      {/* Full plan — door, windows and vestibule shown live (static picture) */}
+      <FloorPlanSVG fd={floor} staticView>
         {({ W, H, wallW, scale }) =>
           floor.interiorFeatures.vestibule ? (
             <VestibuleLayer

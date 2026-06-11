@@ -103,10 +103,11 @@ export function FinalFloorPlan({ survey, floorKey }: { survey: Survey; floorKey:
         parts.push(
           <g key={`w${i}`}>
             <line x1={hx} y1={hy} x2={ex} y2={ey} stroke="white" strokeWidth={wallW+2} />
+            {/* Frame box across the wall thickness */}
             <path d={`M ${ax} ${ay} L ${bx} ${by} L ${cx} ${cy} L ${dx} ${dy} Z`}
               fill="white" stroke={WIN_C} strokeWidth={wsw} />
-            <line x1={ax} y1={ay} x2={cx} y2={cy} stroke={WIN_C} strokeWidth={wsw*0.65} opacity={0.5} />
-            <line x1={bx} y1={by} x2={dx} y2={dy} stroke={WIN_C} strokeWidth={wsw*0.65} opacity={0.5} />
+            {/* Centre glass line */}
+            <line x1={hx} y1={hy} x2={ex} y2={ey} stroke={WIN_C} strokeWidth={wsw} />
           </g>
         )
       }

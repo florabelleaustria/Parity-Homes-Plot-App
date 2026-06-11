@@ -30,6 +30,8 @@ interface FloorPlanSVGProps {
   onWallClick?: (wall: WallSeg, offsetIn: number) => void
   onPlanClick?: (xSvg: number, ySvg: number, W: number, H: number) => void
   svgCursor?: string
+  /** Render as a static image — no zoom/pan, no controls. */
+  staticView?: boolean
   children?: (ctx: PlanCtx) => React.ReactNode
 }
 
@@ -70,10 +72,11 @@ function WindowSVG({ hx, hy, ux, uy, nx, ny, w, wallW }: {
   return (
     <g>
       <line x1={hx} y1={hy} x2={ex} y2={ey} stroke="white" strokeWidth={wallW + 2} />
+      {/* Frame box across the wall thickness */}
       <path d={`M ${ax} ${ay} L ${bx} ${by} L ${cx} ${cy} L ${dx} ${dy} Z`}
         fill="white" stroke={GREEN} strokeWidth={sw} />
-      <line x1={ax} y1={ay} x2={cx} y2={cy} stroke={GREEN} strokeWidth={sw * 0.65} opacity={0.5} />
-      <line x1={bx} y1={by} x2={dx} y2={dy} stroke={GREEN} strokeWidth={sw * 0.65} opacity={0.5} />
+      {/* Centre glass line */}
+      <line x1={hx} y1={hy} x2={ex} y2={ey} stroke={GREEN} strokeWidth={sw} />
     </g>
   )
 }
@@ -111,7 +114,7 @@ function renderWall(wall: WallSeg, openings: Opening[], wallW: number) {
   return <g key={`wall-${wall.side}`}>{parts}</g>
 }
 
-export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, children }: FloorPlanSVGProps) {
+export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, staticView, children }: FloorPlanSVGProps) {
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const svgRef = useRef<SVGSVGElement>(null)
@@ -249,6 +252,17 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, ch
 
   const ctx: PlanCtx = { wallList, shape, wallW, scale, W, H, svgRef }
 
+  const interactiveHandlers = staticView ? {} : {
+    onWheel: handleWheel,
+    onTouchStart: handleTouchStart,
+    onTouchMove: handleTouchMove,
+    onTouchEnd: handleTouchEnd,
+    onMouseDown: handleMouseDown,
+    onMouseMove: handleMouseMove,
+    onMouseUp: handleMouseUp,
+    onMouseLeave: handleMouseUp,
+  }
+
   return (
     <div className="relative">
       <div
@@ -257,20 +271,13 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, ch
       >
         <svg
           ref={svgRef}
-          viewBox={zViewBox}
+          viewBox={staticView ? shape.viewBox : zViewBox}
           preserveAspectRatio="xMidYMid meet"
           className="w-full h-full"
           xmlns="http://www.w3.org/2000/svg"
           shapeRendering="geometricPrecision"
-          onWheel={handleWheel}
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
-          onMouseDown={handleMouseDown}
-          onMouseMove={handleMouseMove}
-          onMouseUp={handleMouseUp}
-          onMouseLeave={handleMouseUp}
-          style={{ touchAction: 'none', cursor: svgCursor ?? (mouseDragRef.current?.moved ? 'grabbing' : 'default') }}
+          {...interactiveHandlers}
+          style={{ touchAction: staticView ? 'auto' : 'none', cursor: svgCursor ?? (mouseDragRef.current?.moved ? 'grabbing' : 'default') }}
         >
           {/* CAD reference grid (behind the building) */}
           <CadGrid scale={scale} />
@@ -330,6 +337,7 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, ch
         </svg>
 
         {/* Zoom controls */}
+        {!staticView && (
         <div className="absolute bottom-3 right-3 flex flex-col bg-white/95 backdrop-blur border border-neutral-200 rounded-xl shadow-float overflow-hidden">
           <button onClick={() => setZoom(z => clampZoom(z * 1.3))} className="w-9 h-9 flex items-center justify-center text-neutral-600 hover:bg-neutral-50 active:bg-neutral-100 transition-colors">
             <ZoomIn size={16} />
@@ -347,9 +355,10 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, ch
             </>
           )}
         </div>
+        )}
 
         {/* Zoom level pill */}
-        {zoom !== 1 && (
+        {!staticView && zoom !== 1 && (
           <div className="absolute top-3 right-3 bg-white/95 backdrop-blur border border-neutral-200 rounded-lg px-2 py-1 text-[11px] font-semibold text-neutral-500 shadow-card pointer-events-none">
             {Math.round(zoom * 100)}%
           </div>
