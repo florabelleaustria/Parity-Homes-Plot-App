@@ -92,12 +92,19 @@ function WindowSVG({ hx, hy, ux, uy, nx, ny, w, wallW }: {
   hx: number; hy: number; ux: number; uy: number; nx: number; ny: number; w: number; wallW: number
 }) {
   const ex = hx + ux * w, ey = hy + uy * w
-  const o = wallW * 0.32
+  const half = wallW / 2
+  const ax = hx + nx * half, ay = hy + ny * half
+  const bx = ex + nx * half, by = ey + ny * half
+  const cx = ex - nx * half, cy = ey - ny * half
+  const dx = hx - nx * half, dy = hy - ny * half
+  const sw = Math.max(wallW * 0.14, 0.7)
   return (
     <g>
-      <line x1={hx} y1={hy} x2={ex} y2={ey} stroke="white" strokeWidth={wallW + 1} />
-      <line x1={hx + nx * o} y1={hy + ny * o} x2={ex + nx * o} y2={ey + ny * o} stroke={GREEN} strokeWidth={Math.max(wallW * 0.25, 1.2)} />
-      <line x1={hx - nx * o} y1={hy - ny * o} x2={ex - nx * o} y2={ey - ny * o} stroke={GREEN} strokeWidth={Math.max(wallW * 0.25, 1.2)} />
+      <line x1={hx} y1={hy} x2={ex} y2={ey} stroke="white" strokeWidth={wallW + 2} />
+      <path d={`M ${ax} ${ay} L ${bx} ${by} L ${cx} ${cy} L ${dx} ${dy} Z`}
+        fill="white" stroke={GREEN} strokeWidth={sw} />
+      <line x1={ax} y1={ay} x2={cx} y2={cy} stroke={GREEN} strokeWidth={sw * 0.65} opacity={0.5} />
+      <line x1={bx} y1={by} x2={dx} y2={dy} stroke={GREEN} strokeWidth={sw * 0.65} opacity={0.5} />
     </g>
   )
 }
