@@ -32,6 +32,8 @@ interface FloorPlanSVGProps {
   svgCursor?: string
   /** Render as a static image — no zoom/pan, no controls. */
   staticView?: boolean
+  /** Drawn after the floor fill but BEFORE wall openings (e.g. vestibule partitions). */
+  underlay?: (ctx: PlanCtx) => React.ReactNode
   children?: (ctx: PlanCtx) => React.ReactNode
 }
 
@@ -114,7 +116,7 @@ function renderWall(wall: WallSeg, openings: Opening[], wallW: number) {
   return <g key={`wall-${wall.side}`}>{parts}</g>
 }
 
-export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, staticView, children }: FloorPlanSVGProps) {
+export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, staticView, underlay, children }: FloorPlanSVGProps) {
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const svgRef = useRef<SVGSVGElement>(null)
@@ -291,6 +293,9 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
           />
           {/* Wall outline */}
           <path d={path} fill="none" stroke={WALL_C} strokeWidth={wallW} strokeLinejoin="miter" />
+
+          {/* Underlay (vestibule partitions etc.) — below the exterior openings */}
+          {underlay?.(ctx)}
 
           {/* Openings (doors/windows) */}
           {wallList

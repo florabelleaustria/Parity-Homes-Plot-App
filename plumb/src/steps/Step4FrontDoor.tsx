@@ -34,9 +34,12 @@ export function Step4FrontDoor() {
         </p>
       </div>
 
-      {/* Full plan — door, windows and vestibule shown live (static picture) */}
-      <FloorPlanSVG fd={floor} staticView>
-        {({ W, H, wallW, scale }) =>
+      {/* Full plan — door, windows and vestibule shown live (static picture).
+          Vestibule goes in the underlay so the entry door draws on top of it. */}
+      <FloorPlanSVG
+        fd={floor}
+        staticView
+        underlay={({ W, H, wallW, scale }) =>
           floor.interiorFeatures.vestibule ? (
             <VestibuleLayer
               vestibule={floor.interiorFeatures.vestibule}
@@ -44,7 +47,7 @@ export function Step4FrontDoor() {
             />
           ) : null
         }
-      </FloorPlanSVG>
+      />
 
       <div className="text-xs text-neutral-400 text-center -mt-1">
         {FLOOR_LABEL[activeFloor]} · entry door + 2 front windows + vestibule

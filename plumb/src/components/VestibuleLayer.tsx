@@ -73,10 +73,10 @@ export function VestibuleLayer({ vestibule, W, H, wallW, scale, showLabel = true
       {showLabel && (
         <text
           x={side === 'left' ? (inset + sideX) / 2 : (sideX + W - inset) / 2}
-          y={vTop + (H - vTop - inset) / 2}
+          y={H - inset - fs * 0.7}
           textAnchor="middle" dominantBaseline="central"
-          fontSize={fs * 0.92} fontWeight="700" letterSpacing="0.04em"
-          fill={VEST_C} fontFamily="system-ui,sans-serif" opacity={0.85}
+          fontSize={fs * 0.6} fontWeight="700" letterSpacing="0.03em"
+          fill={VEST_C} fontFamily="system-ui,sans-serif" opacity={0.7}
         >
           VESTIBULE
         </text>

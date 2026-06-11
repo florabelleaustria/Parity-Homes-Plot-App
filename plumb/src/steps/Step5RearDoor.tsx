@@ -33,8 +33,10 @@ export function Step5RearDoor() {
       </div>
 
       {/* Full plan — rear door + carried-over front door/windows/vestibule (static picture) */}
-      <FloorPlanSVG fd={floor} staticView>
-        {({ W, H, wallW, scale }) =>
+      <FloorPlanSVG
+        fd={floor}
+        staticView
+        underlay={({ W, H, wallW, scale }) =>
           floor.interiorFeatures.vestibule ? (
             <VestibuleLayer
               vestibule={floor.interiorFeatures.vestibule}
@@ -42,7 +44,7 @@ export function Step5RearDoor() {
             />
           ) : null
         }
-      </FloorPlanSVG>
+      />
 
       <div className="text-xs text-neutral-400 text-center -mt-1">
         {FLOOR_LABEL[activeFloor]} · rear door + rear window

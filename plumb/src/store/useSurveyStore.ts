@@ -148,17 +148,22 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       if (!survey) return
 
       const W = Math.max(ftInToInches(survey.outline.width), 132)  // min 11ft
-      const doorW = 36, winW = 30, margin = 12, gap = 12
+      const vestW = 36                       // default vestibule width
+      const doorW = 30, winW = 30, gap = 12
+      // Front entry door sits centred WITHIN the vestibule and swings inward
+      // into it (matches the reference "D1" entry door).
+      const doorOff = side === 'left'
+        ? (vestW - doorW) / 2                 // 3in from the left party wall
+        : W - vestW + (vestW - doorW) / 2     // mirror on the right
 
-      let doorOff: number, win1Off: number, win2Off: number
+      let win1Off: number, win2Off: number
       if (side === 'left') {
-        doorOff = margin
-        win1Off = W - margin - winW - gap - winW
-        win2Off = W - margin - winW
+        // windows on the right half, clear of the vestibule
+        win1Off = W - 14 - winW - gap - winW
+        win2Off = W - 14 - winW
       } else {
-        win1Off = margin
-        win2Off = margin + winW + gap
-        doorOff = W - margin - doorW
+        win1Off = 14
+        win2Off = 14 + winW + gap
       }
 
       const mkId = () => crypto.randomUUID()
@@ -170,7 +175,8 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
         const win1 = { id: mkId(), wall: 'front' as const, type: 'window' as const, offsetFromEdge: toFI(win1Off), width: toFI(winW), sillHeight: toFI(36), headerHeight: toFI(84) }
         const win2 = { id: mkId(), wall: 'front' as const, type: 'window' as const, offsetFromEdge: toFI(win2Off), width: toFI(winW), sillHeight: toFI(36), headerHeight: toFI(84) }
         if (key === 'f1') {
-          const door = { id: mkId(), wall: 'front' as const, type: 'door' as const, offsetFromEdge: toFI(doorOff), width: toFI(doorW), sillHeight: toFI(0), headerHeight: toFI(84), hingeRight: side === 'right', swingOut: true }
+          // hinge on the party-wall side, swing inward (into the vestibule)
+          const door = { id: mkId(), wall: 'front' as const, type: 'door' as const, offsetFromEdge: toFI(doorOff), width: toFI(doorW), sillHeight: toFI(0), headerHeight: toFI(84), hingeRight: side === 'right', swingOut: false }
           newOpenings[key] = [...others, door, win1, win2]
         } else {
           newOpenings[key] = [...others, win1, win2]
