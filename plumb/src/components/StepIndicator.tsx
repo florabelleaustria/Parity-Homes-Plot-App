@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils'
 import type { Layout } from '@/types/survey'
 
-const STEP_LABELS = ['Layout', 'Orient', 'Outline', 'Front Door', 'Vestibule', 'Chimney', 'Staircase', 'Final']
+const STEP_LABELS = ['Layout', 'Orient', 'Outline', 'Front Door', 'Rear Door', 'Vestibule', 'Chimney', 'Staircase', 'Final']
 
 interface StepIndicatorProps {
   currentStep: number

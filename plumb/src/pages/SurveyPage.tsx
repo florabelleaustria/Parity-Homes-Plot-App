@@ -7,6 +7,7 @@ import { Step1Layout } from '@/steps/Step1Layout'
 import { Step2Orientation } from '@/steps/Step2Orientation'
 import { Step3Outline } from '@/steps/Step3Outline'
 import { Step4FrontDoor } from '@/steps/Step4FrontDoor'
+import { Step5RearDoor } from '@/steps/Step5RearDoor'
 import { Step7Interior } from '@/steps/Step7Interior'
 import { Step8Chimney } from '@/steps/Step8Chimney'
 import { Step9Staircase } from '@/steps/Step9Staircase'
@@ -17,20 +18,22 @@ import { floorKeysFor, FLOOR_LABEL } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
 // Step map (1-based, F1):
-//   1 Layout · 2 Orient · 3 Outline · 4 Front Door · 5 Vestibule · 6 Chimney · 7 Staircase · 8 Final
-// Non-F1 floors: start at step 6 (Chimney) → 7 (Staircase) only.
-const TOTAL_STEPS    = 8
+//   1 Layout · 2 Orient · 3 Outline · 4 Front Door · 5 Rear Door · 6 Vestibule · 7 Chimney · 8 Staircase · 9 Final
+// Non-F1 floors: start at step 7 (Chimney) → 8 (Staircase) only.
+const TOTAL_STEPS    = 9
 const FRONTDOOR_STEP = 4
-const VESTIBULE_STEP = 5
-const CHIMNEY_STEP   = 6
-const STAIRCASE_STEP = 7
-const FINAL_STEP     = 8
+const REARDOOR_STEP  = 5
+const VESTIBULE_STEP = 6
+const CHIMNEY_STEP   = 7
+const STAIRCASE_STEP = 8
+const FINAL_STEP     = 9
 
 function StepContent({ step, layout, onSkip }: { step: number; layout: string; onSkip: () => void }) {
   if (step === 1)               return <Step1Layout />
   if (step === 2)               return layout === 'flatback' ? <Step3Outline /> : <Step2Orientation />
   if (step === 3)               return <Step3Outline />
   if (step === FRONTDOOR_STEP)  return <Step4FrontDoor />
+  if (step === REARDOOR_STEP)   return <Step5RearDoor />
   if (step === VESTIBULE_STEP)  return <Step7Interior />
   if (step === CHIMNEY_STEP)    return <Step8Chimney onSkip={onSkip} />
   if (step === STAIRCASE_STEP)  return <Step9Staircase onSkip={onSkip} />
@@ -55,7 +58,7 @@ export function SurveyPage() {
   const onFinal    = activeStep === FINAL_STEP
 
   const canGoBack = onFinal
-    ? true                                      // always can go back from Final
+    ? true
     : isF1
       ? activeStep > 1
       : (activeStep > CHIMNEY_STEP || floorIdx > 0)

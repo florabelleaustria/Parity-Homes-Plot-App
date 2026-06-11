@@ -33,6 +33,7 @@ interface SurveyStore {
   setOutline: (outline: Partial<OutlineDimensions>) => void
   setFrontOpeningSide: (side: OpeningSide) => void
   setFrontDoorSide: (side: OpeningSide) => void
+  setRearDoorSide: (side: OpeningSide) => void
   setRearOpeningConfig: (config: string) => void
   setFloorCount: (count: 2 | 3) => void
   setHasBasement: (has: boolean) => void
@@ -131,8 +132,8 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     },
 
     setStep: (step) => set({ activeStep: step }),
-    setFloor: (floor) => set({ activeFloor: floor, activeStep: floor === 'f1' ? 1 : 6 }),
-    nextStep: () => set(s => ({ activeStep: Math.min(s.activeStep + 1, 7) })),
+    setFloor: (floor) => set({ activeFloor: floor, activeStep: floor === 'f1' ? 1 : 7 }),
+    nextStep: () => set(s => ({ activeStep: Math.min(s.activeStep + 1, 8) })),
     prevStep: () => set(s => ({ activeStep: Math.max(s.activeStep - 1, 1) })),
 
     setAddress: (address) => mutate(s => ({ ...s, address })),
@@ -177,6 +178,42 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       }
 
       const updated = { ...survey, frontOpeningSide: side, openings: newOpenings, updatedAt: new Date().toISOString() }
+      set({ surveys: st.surveys.map(sv => sv.id === updated.id ? updated : sv) })
+    },
+
+    setRearDoorSide: (side) => {
+      const st = get()
+      const survey = st.surveys.find(sv => sv.id === st.activeSurveyId)
+      if (!survey) return
+
+      const W = Math.max(ftInToInches(survey.outline.width), 132)
+      const doorW = 36, winW = 30, margin = 12
+
+      let doorOff: number, winOff: number
+      if (side === 'left') {
+        doorOff = margin
+        winOff  = W - margin - winW
+      } else {
+        winOff  = margin
+        doorOff = W - margin - doorW
+      }
+
+      const mkId = () => crypto.randomUUID()
+      const toFI = inchesToFtIn
+
+      const newOpenings = { ...survey.openings }
+      for (const key of floorKeysFor(survey)) {
+        const others = (survey.openings[key] ?? []).filter(o => o.wall !== 'rear')
+        const win = { id: mkId(), wall: 'rear' as const, type: 'window' as const, offsetFromEdge: toFI(winOff), width: toFI(winW), sillHeight: toFI(36), headerHeight: toFI(84) }
+        if (key === 'f1') {
+          const door = { id: mkId(), wall: 'rear' as const, type: 'door' as const, offsetFromEdge: toFI(doorOff), width: toFI(doorW), sillHeight: toFI(0), headerHeight: toFI(84), hingeRight: side === 'right', swingOut: true }
+          newOpenings[key] = [...others, door, win]
+        } else {
+          newOpenings[key] = [...others, { ...win, id: mkId() }]
+        }
+      }
+
+      const updated = { ...survey, rearOpeningConfig: side, openings: newOpenings, updatedAt: new Date().toISOString() }
       set({ surveys: st.surveys.map(sv => sv.id === updated.id ? updated : sv) })
     },
     setRearOpeningConfig: (config) => mutate(s => ({ ...s, rearOpeningConfig: config })),
