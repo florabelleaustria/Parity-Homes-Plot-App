@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
-import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { FLOOR_LABEL } from '@/types/survey'
 import type { OpeningSide } from '@/types/survey'
 import { cn } from '@/lib/utils'
@@ -34,20 +33,8 @@ export function Step4FrontDoor() {
         </p>
       </div>
 
-      {/* Full plan — door, windows and vestibule shown live (static picture).
-          Vestibule goes in the underlay so the entry door draws on top of it. */}
-      <FloorPlanSVG
-        fd={floor}
-        staticView
-        underlay={({ W, H, wallW, scale }) =>
-          floor.interiorFeatures.vestibule ? (
-            <VestibuleLayer
-              vestibule={floor.interiorFeatures.vestibule}
-              W={W} H={H} wallW={wallW} scale={scale}
-            />
-          ) : null
-        }
-      />
+      {/* Full plan — entry door + 2 windows only. Vestibule shown in step 6. */}
+      <FloorPlanSVG fd={floor} staticView />
 
       <div className="text-xs text-neutral-400 text-center -mt-1">
         {FLOOR_LABEL[activeFloor]} · entry door + 2 front windows + vestibule

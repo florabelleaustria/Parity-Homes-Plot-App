@@ -1,7 +1,6 @@
 import { useEffect } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
-import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { FLOOR_LABEL } from '@/types/survey'
 import type { OpeningSide } from '@/types/survey'
 import { cn } from '@/lib/utils'
@@ -32,19 +31,8 @@ export function Step5RearDoor() {
         </p>
       </div>
 
-      {/* Full plan — rear door + carried-over front door/windows/vestibule (static picture) */}
-      <FloorPlanSVG
-        fd={floor}
-        staticView
-        underlay={({ W, H, wallW, scale }) =>
-          floor.interiorFeatures.vestibule ? (
-            <VestibuleLayer
-              vestibule={floor.interiorFeatures.vestibule}
-              W={W} H={H} wallW={wallW} scale={scale}
-            />
-          ) : null
-        }
-      />
+      {/* Full plan — rear door + rear window only. Clean, no vestibule. */}
+      <FloorPlanSVG fd={floor} staticView />
 
       <div className="text-xs text-neutral-400 text-center -mt-1">
         {FLOOR_LABEL[activeFloor]} · rear door + rear window
