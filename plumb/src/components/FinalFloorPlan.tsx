@@ -89,7 +89,7 @@ export function FinalFloorPlan({ survey, floorKey }: { survey: Survey; floorKey:
         parts.push(
           <g key={`d${i}`}>
             <line x1={ehx} y1={ehy} x2={tx} y2={ty} stroke={ACCENT} strokeWidth={Math.max(w*0.04,1.4)} strokeLinecap="round" />
-            <path d={`M ${tx} ${ty} A ${w} ${w} 0 0 ${sw} ${ex} ${ey}`} fill="none" stroke={ACCENT} strokeWidth={Math.max(w*0.03,1)} strokeDasharray={`${w*0.12} ${w*0.08}`} />
+            <path d={`M ${tx} ${ty} A ${w} ${w} 0 0 ${sw} ${ex} ${ey}`} fill="none" stroke={ACCENT} strokeWidth={Math.max(w*0.03,1)} />
           </g>
         )
       } else {

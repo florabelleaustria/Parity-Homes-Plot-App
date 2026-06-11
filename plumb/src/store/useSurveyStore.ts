@@ -177,7 +177,24 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
         }
       }
 
-      const updated = { ...survey, frontOpeningSide: side, openings: newOpenings, updatedAt: new Date().toISOString() }
+      // Auto-place a default vestibule on the front-door corner (F1 only) so it
+      // appears immediately on the plan. Side follows the door; keep existing
+      // dimensions if the user already set them.
+      const f1Feat = survey.interiorFeatures?.f1 ?? emptyInteriorFeatures()
+      const prevVest = f1Feat.vestibule
+      const newInterior = {
+        ...survey.interiorFeatures,
+        f1: {
+          ...f1Feat,
+          vestibule: {
+            side,
+            width: prevVest?.width ?? toFI(36),
+            depth: prevVest?.depth ?? toFI(48),
+          },
+        },
+      }
+
+      const updated = { ...survey, frontOpeningSide: side, openings: newOpenings, interiorFeatures: newInterior, updatedAt: new Date().toISOString() }
       set({ surveys: st.surveys.map(sv => sv.id === updated.id ? updated : sv) })
     },
 

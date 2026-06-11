@@ -83,7 +83,7 @@ function DoorSVG({ hx, hy, ux, uy, nx, ny, w, sweep, hingeRight, swingOut }: {
   return (
     <g>
       <line x1={ehx} y1={ehy} x2={tx} y2={ty} stroke={ACCENT} strokeWidth={Math.max(w * 0.04, 1.4)} strokeLinecap="round" />
-      <path d={`M ${tx} ${ty} A ${w} ${w} 0 0 ${eSweep} ${ex} ${ey}`} fill="none" stroke={ACCENT} strokeWidth={Math.max(w * 0.03, 1)} strokeDasharray={`${w * 0.12} ${w * 0.08}`} />
+      <path d={`M ${tx} ${ty} A ${w} ${w} 0 0 ${eSweep} ${ex} ${ey}`} fill="none" stroke={ACCENT} strokeWidth={Math.max(w * 0.03, 1)} />
     </g>
   )
 }
