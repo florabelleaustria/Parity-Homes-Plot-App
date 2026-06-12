@@ -32,6 +32,10 @@ interface FloorPlanSVGProps {
   svgCursor?: string
   /** Render as a static image — no zoom/pan, no controls. */
   staticView?: boolean
+  /** Compact thumbnail: self-sizing, no grid / dimensions / cardinal labels. Implies staticView. */
+  mini?: boolean
+  /** With `mini`: crop to the front or rear room so that wall's openings read large. */
+  focusWall?: 'front' | 'rear'
   /** Drawn after the floor fill but BEFORE wall openings (e.g. vestibule partitions). */
   underlay?: (ctx: PlanCtx) => React.ReactNode
   children?: (ctx: PlanCtx) => React.ReactNode
@@ -116,7 +120,8 @@ function renderWall(wall: WallSeg, openings: Opening[], wallW: number) {
   return <g key={`wall-${wall.side}`}>{parts}</g>
 }
 
-export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, staticView, underlay, children }: FloorPlanSVGProps) {
+export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, staticView: staticViewProp, mini, focusWall, underlay, children }: FloorPlanSVGProps) {
+  const staticView = staticViewProp || mini
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const svgRef = useRef<SVGSVGElement>(null)
@@ -138,6 +143,20 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
   const fs = scale * 0.05
 
   const [vbX, vbY, vbW, vbH] = shape.viewBox.split(' ').map(Number)
+
+  // Mini thumbnails may crop to one room so the chosen wall's openings read large.
+  const miniViewBox = (() => {
+    if (!mini || !focusWall) return shape.viewBox
+    // Tight local margin (shape.pad is sized for the whole plan and far too big here).
+    const pad = Math.max(wallW * 2.2, scale * 0.03)
+    const vDepth = fd.interiorFeatures.vestibule ? ftInToInches(fd.interiorFeatures.vestibule.depth) : 48
+    const focus = Math.min(H, Math.max(vDepth + 108, 144))   // ~ vestibule + 9ft, min 12ft
+    // front wall is at y=H, rear wall at y=0
+    const topY = focusWall === 'front' ? H - focus : 0
+    return `${-pad} ${topY - pad} ${W + pad * 2} ${focus + pad * 2}`
+  })()
+  const [, , miniW, miniH] = miniViewBox.split(' ').map(Number)
+
   const zvbW = vbW / zoom
   const zvbH = vbH / zoom
   const zvbX = vbX + pan.x + (vbW - zvbW) / 2
@@ -268,12 +287,14 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
   return (
     <div className="relative">
       <div
-        className="relative w-full rounded-2xl border border-neutral-200 bg-white overflow-hidden shadow-card ring-1 ring-black/[0.02]"
-        style={{ height: 'min(58vh, 460px)' }}
+        className={mini
+          ? 'relative w-full rounded-xl bg-white overflow-hidden'
+          : 'relative w-full rounded-2xl border border-neutral-200 bg-white overflow-hidden shadow-card ring-1 ring-black/[0.02]'}
+        style={mini ? { aspectRatio: `${miniW} / ${miniH}` } : { height: 'min(58vh, 460px)' }}
       >
         <svg
           ref={svgRef}
-          viewBox={staticView ? shape.viewBox : zViewBox}
+          viewBox={mini ? miniViewBox : staticView ? shape.viewBox : zViewBox}
           preserveAspectRatio="xMidYMid meet"
           className="w-full h-full"
           xmlns="http://www.w3.org/2000/svg"
@@ -281,8 +302,8 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
           {...interactiveHandlers}
           style={{ touchAction: staticView ? 'auto' : 'none', cursor: svgCursor ?? (mouseDragRef.current?.moved ? 'grabbing' : 'default') }}
         >
-          {/* CAD reference grid (behind the building) */}
-          <CadGrid scale={scale} />
+          {/* CAD reference grid (behind the building) — omitted on thumbnails */}
+          {!mini && <CadGrid scale={scale} />}
           {/* Floor fill — also acts as tap-to-place target when onPlanClick is set */}
           <path d={path} fill={FILL_C} stroke="none"
             style={onPlanClick ? { cursor: 'crosshair' } : undefined}
@@ -309,11 +330,11 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
           {onWallClick && wallList.map(w => renderZone(w))}
 
           {/* Cardinal labels */}
-          <text x={W / 2} y={-shape.pad * 0.72} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">REAR WALL</text>
-          <text x={W / 2} y={H + shape.pad * 0.92} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">FRONT · STREET</text>
+          {!mini && <text x={W / 2} y={-shape.pad * 0.72} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">REAR WALL</text>}
+          {!mini && <text x={W / 2} y={H + shape.pad * 0.92} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">FRONT · STREET</text>}
 
           {/* Outline dimension annotations — always shown for spatial reference */}
-          {getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape).map(a => {
+          {!mini && getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape).map(a => {
             const dimColor = '#94A3B8'
             const txtColor = '#64748B'
             const sw = scale * 0.005

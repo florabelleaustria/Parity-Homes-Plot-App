@@ -3,8 +3,9 @@ import type {
   Survey, FloorKey, FloorData, Opening, OutlineDimensions, Layout, OpeningSide,
   ChimneyData, VestibuleData, StaircaseData, FloorInteriorFeatures, StepNote, FtIn,
 } from '@/types/survey'
-import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, ftInToInches, inchesToFtIn } from '@/types/survey'
+import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures } from '@/types/survey'
 import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
+import { frontOpenings, frontVestibule, rearOpenings, planWidthIn } from '@/lib/openingPresets'
 
 interface SurveyStore {
   surveys: Survey[]
@@ -147,57 +148,20 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       const survey = st.surveys.find(sv => sv.id === st.activeSurveyId)
       if (!survey) return
 
-      const W = Math.max(ftInToInches(survey.outline.width), 132)  // min 11ft
-      const vestW = 36                       // default vestibule width
-      const doorW = 30, winW = 30, gap = 12
-      // Front entry door sits centred WITHIN the vestibule and swings inward
-      // into it (matches the reference "D1" entry door).
-      const doorOff = side === 'left'
-        ? (vestW - doorW) / 2                 // 3in from the left party wall
-        : W - vestW + (vestW - doorW) / 2     // mirror on the right
-
-      let win1Off: number, win2Off: number
-      if (side === 'left') {
-        // windows on the right half, clear of the vestibule
-        win1Off = W - 14 - winW - gap - winW
-        win2Off = W - 14 - winW
-      } else {
-        win1Off = 14
-        win2Off = 14 + winW + gap
-      }
-
-      const mkId = () => crypto.randomUUID()
-      const toFI = inchesToFtIn
-
+      const W = planWidthIn(survey)
       const newOpenings = { ...survey.openings }
       for (const key of floorKeysFor(survey)) {
         const others = (survey.openings[key] ?? []).filter(o => o.wall !== 'front')
-        const win1 = { id: mkId(), wall: 'front' as const, type: 'window' as const, offsetFromEdge: toFI(win1Off), width: toFI(winW), sillHeight: toFI(36), headerHeight: toFI(84) }
-        const win2 = { id: mkId(), wall: 'front' as const, type: 'window' as const, offsetFromEdge: toFI(win2Off), width: toFI(winW), sillHeight: toFI(36), headerHeight: toFI(84) }
-        if (key === 'f1') {
-          // hinge on the party-wall side, swing inward (into the vestibule)
-          const door = { id: mkId(), wall: 'front' as const, type: 'door' as const, offsetFromEdge: toFI(doorOff), width: toFI(doorW), sillHeight: toFI(0), headerHeight: toFI(84), hingeRight: side === 'right', swingOut: false }
-          newOpenings[key] = [...others, door, win1, win2]
-        } else {
-          newOpenings[key] = [...others, win1, win2]
-        }
+        newOpenings[key] = [...others, ...frontOpenings(W, side, key === 'f1')]
       }
 
       // Auto-place a default vestibule on the front-door corner (F1 only) so it
       // appears immediately on the plan. Side follows the door; keep existing
       // dimensions if the user already set them.
       const f1Feat = survey.interiorFeatures?.f1 ?? emptyInteriorFeatures()
-      const prevVest = f1Feat.vestibule
       const newInterior = {
         ...survey.interiorFeatures,
-        f1: {
-          ...f1Feat,
-          vestibule: {
-            side,
-            width: prevVest?.width ?? toFI(36),
-            depth: prevVest?.depth ?? toFI(48),
-          },
-        },
+        f1: { ...f1Feat, vestibule: frontVestibule(side, f1Feat.vestibule) },
       }
 
       const updated = { ...survey, frontOpeningSide: side, openings: newOpenings, interiorFeatures: newInterior, updatedAt: new Date().toISOString() }
@@ -209,31 +173,11 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       const survey = st.surveys.find(sv => sv.id === st.activeSurveyId)
       if (!survey) return
 
-      const W = Math.max(ftInToInches(survey.outline.width), 132)
-      const doorW = 36, winW = 30, margin = 12
-
-      let doorOff: number, winOff: number
-      if (side === 'left') {
-        doorOff = margin
-        winOff  = W - margin - winW
-      } else {
-        winOff  = margin
-        doorOff = W - margin - doorW
-      }
-
-      const mkId = () => crypto.randomUUID()
-      const toFI = inchesToFtIn
-
+      const W = planWidthIn(survey)
       const newOpenings = { ...survey.openings }
       for (const key of floorKeysFor(survey)) {
         const others = (survey.openings[key] ?? []).filter(o => o.wall !== 'rear')
-        const win = { id: mkId(), wall: 'rear' as const, type: 'window' as const, offsetFromEdge: toFI(winOff), width: toFI(winW), sillHeight: toFI(36), headerHeight: toFI(84) }
-        if (key === 'f1') {
-          const door = { id: mkId(), wall: 'rear' as const, type: 'door' as const, offsetFromEdge: toFI(doorOff), width: toFI(doorW), sillHeight: toFI(0), headerHeight: toFI(84), hingeRight: side === 'right', swingOut: true }
-          newOpenings[key] = [...others, door, win]
-        } else {
-          newOpenings[key] = [...others, { ...win, id: mkId() }]
-        }
+        newOpenings[key] = [...others, ...rearOpenings(W, side, key === 'f1')]
       }
 
       const updated = { ...survey, rearOpeningConfig: side, openings: newOpenings, updatedAt: new Date().toISOString() }

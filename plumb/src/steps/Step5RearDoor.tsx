@@ -1,18 +1,19 @@
 import { useEffect } from 'react'
+import { Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
-import { FLOOR_LABEL } from '@/types/survey'
-import type { OpeningSide } from '@/types/survey'
+import { rearOpenings, planWidthIn } from '@/lib/openingPresets'
+import type { FloorData, OpeningSide } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
 export function Step5RearDoor() {
-  const { activeSurvey, activeFloorData, activeFloor, setRearDoorSide } = useSurveyStore()
+  const { activeSurvey, activeFloorData, setRearDoorSide } = useSurveyStore()
   const survey = activeSurvey()
   const floor = activeFloorData()
 
   const current = (survey?.rearOpeningConfig ?? 'left') as OpeningSide
 
-  // On first visit, generate the default rear opening so the plan isn't empty.
+  // On first visit, commit the default rear opening so the plan isn't empty.
   useEffect(() => {
     if (!survey) return
     const hasRear = (survey.openings.f1 ?? []).some(o => o.wall === 'rear')
@@ -22,39 +23,68 @@ export function Step5RearDoor() {
 
   if (!survey || !floor) return null
 
+  const W = planWidthIn(survey)
+
+  // Preview FloorData per side. Carry the front door/windows + vestibule over
+  // from step 4 so the whole 1st-floor plan reads correctly.
+  const variant = (side: OpeningSide): FloorData => {
+    const others = floor.openings.filter(o => o.wall !== 'rear')
+    return {
+      ...floor,
+      openings: [...others, ...rearOpenings(W, side, true)],
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Rear Door Location</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          Pick the side of the rear door (facing the building from the street).
+          Tap the picture that matches the rear of the building.
         </p>
       </div>
 
-      {/* Full plan — rear door + rear window only. Clean, no vestibule. */}
-      <FloorPlanSVG fd={floor} staticView />
-
-      <div className="text-xs text-neutral-400 text-center -mt-1">
-        {FLOOR_LABEL[activeFloor]} · rear door + rear window
-      </div>
-
-      {/* Left / Right picker */}
       <div className="grid grid-cols-2 gap-3">
-        {(['left', 'right'] as OpeningSide[]).map(side => (
-          <button
-            key={side}
-            onClick={() => setRearDoorSide(side)}
-            className={cn(
-              'py-3.5 rounded-xl border-2 text-sm font-semibold transition-all active:scale-[0.98]',
-              current === side
-                ? 'border-plot-500 bg-plot-50 text-plot-700 shadow-sm'
-                : 'border-neutral-200 bg-white text-neutral-700 hover:border-plot-300 hover:bg-plot-50/40',
-            )}
-          >
-            {side === 'left' ? '◧ ' : ''}Door on the {side}{side === 'right' ? ' ◨' : ''}
-          </button>
-        ))}
+        {(['left', 'right'] as OpeningSide[]).map(side => {
+          const fd = variant(side)
+          const selected = current === side
+          return (
+            <button
+              key={side}
+              onClick={() => setRearDoorSide(side)}
+              className={cn(
+                'group relative flex flex-col rounded-2xl border-2 p-2 pb-2.5 transition-all active:scale-[0.99] text-left',
+                selected
+                  ? 'border-plot-500 bg-plot-50 shadow-sm'
+                  : 'border-neutral-200 bg-white hover:border-plot-300 hover:bg-plot-50/40',
+              )}
+            >
+              {selected && (
+                <span className="absolute top-3 right-3 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-plot-500 text-white shadow">
+                  <Check size={14} strokeWidth={3} />
+                </span>
+              )}
+
+              <div className="rounded-xl overflow-hidden ring-1 ring-black/[0.04]">
+                <FloorPlanSVG fd={fd} mini focusWall="rear" />
+              </div>
+
+              <span
+                className={cn(
+                  'mt-2 text-center text-sm font-semibold',
+                  selected ? 'text-plot-700' : 'text-neutral-700',
+                )}
+              >
+                Door on the {side}
+              </span>
+            </button>
+          )
+        })}
       </div>
+
+      <p className="text-xs text-neutral-400 text-center -mt-1">
+        Rear door + rear window · shown on the 1st floor plan
+      </p>
     </div>
   )
 }
