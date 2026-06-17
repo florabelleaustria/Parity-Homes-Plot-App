@@ -36,12 +36,21 @@ export { dimsOf as openingDimsOf }
  * inward) plus two windows spread evenly across the rest of the wall.
  * Doors only on F1.
  */
+/**
+ * Front entry door width (inches), clamped to the vestibule's footprint.
+ * Single source of truth — also used to size the vestibule's interior door
+ * symbol so both doors read as the exact same size.
+ */
+export function frontDoorWidthIn(dims: OpeningDims, vestW: number): number {
+  return Math.min(ftInToInches(dims.frontDoor.width), vestW - 12)
+}
+
 export function frontOpenings(W: number, side: OpeningSide, includeDoor: boolean, dims: OpeningDims, vestW = DEFAULT_VEST_W): Opening[] {
   const winW  = ftInToInches(dims.frontWindow.width)
   const doorH = ftInToInches(dims.frontDoor.height)
   const winH  = ftInToInches(dims.frontWindow.height)
   // Keep at least a 6in wall stub on each side so the door never jams the corner.
-  const doorW = Math.min(ftInToInches(dims.frontDoor.width), vestW - 12)
+  const doorW = frontDoorWidthIn(dims, vestW)
 
   // Door centred in the vestibule so it keeps a clean stub of wall in the corner.
   const doorOff = side === 'left'

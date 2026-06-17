@@ -4,8 +4,8 @@ import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { OpeningDetails } from '@/components/OpeningDetails'
-import { rearOpenings } from '@/lib/openingPresets'
-import { defaultOpeningDims } from '@/types/survey'
+import { frontDoorWidthIn, rearOpenings } from '@/lib/openingPresets'
+import { defaultOpeningDims, ftInToInches } from '@/types/survey'
 import type { FloorData, OpeningSide } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
@@ -29,7 +29,8 @@ export function Step5RearDoor() {
   const dims = survey.openingDims ?? defaultOpeningDims()
 
   // Preview FloorData per side. Carry the front openings over; rebuild rear +
-  // indent windows for the chosen side. No vestibule on the rear.
+  // indent windows for the chosen side. The vestibule (set in Step 4) is
+  // still shown here for context, via the underlay below.
   const variant = (side: OpeningSide): FloorData => {
     const front = floor.openings.filter(o => o.wall === 'front')
     return {
@@ -79,6 +80,7 @@ export function Step5RearDoor() {
                         vestibule={fd.interiorFeatures.vestibule}
                         W={W} H={H} wallW={wallW} scale={scale}
                         showLabel={false}
+                        doorWidthIn={frontDoorWidthIn(dims, ftInToInches(fd.interiorFeatures.vestibule.width))}
                       />
                     ) : null
                   }

@@ -4,7 +4,7 @@ import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { OpeningDetails } from '@/components/OpeningDetails'
-import { frontOpenings, frontVestibule, planWidthIn } from '@/lib/openingPresets'
+import { frontDoorWidthIn, frontOpenings, frontVestibule, planWidthIn } from '@/lib/openingPresets'
 import { defaultOpeningDims, ftInToInches } from '@/types/survey'
 import type { FloorData, OpeningSide } from '@/types/survey'
 import { cn } from '@/lib/utils'
@@ -83,6 +83,7 @@ export function Step4FrontDoor() {
                         vestibule={fd.interiorFeatures.vestibule}
                         W={W} H={H} wallW={wallW} scale={scale}
                         showLabel={false}
+                        doorWidthIn={frontDoorWidthIn(dims, ftInToInches(fd.interiorFeatures.vestibule.width))}
                       />
                     ) : null
                   }

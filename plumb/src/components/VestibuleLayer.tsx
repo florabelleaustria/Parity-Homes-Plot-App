@@ -13,6 +13,8 @@ interface Props {
   showLabel?: boolean
   /** Draw the interior swing door on the vestibule back wall (off for compact thumbnails). */
   showDoor?: boolean
+  /** Width (inches) of the actual front entry door — keeps the interior door symbol the exact same size as the front door's. Falls back to a heuristic when omitted. */
+  doorWidthIn?: number
 }
 
 /**
@@ -20,7 +22,7 @@ interface Props {
  * Shared by the door-location steps and any plan that wants to preview it.
  * Coordinate system matches FloorPlanSVG: y=0 is REAR, y=H is FRONT.
  */
-export function VestibuleLayer({ vestibule, W, H, wallW, scale, showLabel = true, showDoor = true }: Props) {
+export function VestibuleLayer({ vestibule, W, H, wallW, scale, showLabel = true, showDoor = true, doorWidthIn }: Props) {
   const side = vestibule.side ?? 'left'
   const wIn = ftInToInches(vestibule.width)
   const dIn = ftInToInches(vestibule.depth)
@@ -34,7 +36,7 @@ export function VestibuleLayer({ vestibule, W, H, wallW, scale, showLabel = true
   const backX1 = side === 'left' ? inset : sideX
   const backX2 = side === 'left' ? sideX : W - inset
 
-  const doorW   = Math.min(wIn * 0.7, 40)
+  const doorW   = doorWidthIn ?? Math.min(wIn * 0.7, 40)
   const vestCx  = (backX1 + backX2) / 2
   const openStart = vestCx - doorW / 2
   const openEnd   = vestCx + doorW / 2
