@@ -41,7 +41,8 @@ export function VestibuleLayer({ vestibule, W, H, wallW, scale, showLabel = true
   const hingeX  = side === 'left' ? openStart : openEnd
   const arcEndX = side === 'left' ? openEnd : openStart
   const leafTipY = vTop - doorW
-  const sweep: 0 | 1 = side === 'left' ? 1 : 0
+  // Swing the leaf up into the main room (arc centred on the hinge).
+  const sweep: 0 | 1 = side === 'left' ? 0 : 1
 
   const fs = scale * 0.04
 

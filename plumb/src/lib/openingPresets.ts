@@ -20,6 +20,12 @@ export function planWidthIn(survey: Survey): number {
   return Math.max(ftInToInches(survey.outline.width), 132)
 }
 
+/** Vestibule width in inches as currently stored on F1 (falls back to the default). */
+export function vestWidthIn(survey: Survey): number {
+  const v = survey.interiorFeatures?.f1?.vestibule
+  return v ? ftInToInches(v.width) : DEFAULT_VEST_W
+}
+
 function dimsOf(survey: Survey): OpeningDims {
   return survey.openingDims ?? defaultOpeningDims()
 }
@@ -30,20 +36,21 @@ export { dimsOf as openingDimsOf }
  * inward) plus two windows spread evenly across the rest of the wall.
  * Doors only on F1.
  */
-export function frontOpenings(W: number, side: OpeningSide, includeDoor: boolean, dims: OpeningDims): Opening[] {
-  const doorW = ftInToInches(dims.frontDoor.width)
+export function frontOpenings(W: number, side: OpeningSide, includeDoor: boolean, dims: OpeningDims, vestW = DEFAULT_VEST_W): Opening[] {
   const winW  = ftInToInches(dims.frontWindow.width)
   const doorH = ftInToInches(dims.frontDoor.height)
   const winH  = ftInToInches(dims.frontWindow.height)
+  // Keep at least a 6in wall stub on each side so the door never jams the corner.
+  const doorW = Math.min(ftInToInches(dims.frontDoor.width), vestW - 12)
 
   // Door centred in the vestibule so it keeps a clean stub of wall in the corner.
   const doorOff = side === 'left'
-    ? (DEFAULT_VEST_W - doorW) / 2
-    : W - DEFAULT_VEST_W + (DEFAULT_VEST_W - doorW) / 2
+    ? (vestW - doorW) / 2
+    : W - vestW + (vestW - doorW) / 2
 
   // Two windows spread evenly across the front wall NOT taken by the vestibule.
-  const regionStart = side === 'left' ? DEFAULT_VEST_W : 0
-  const regionEnd   = side === 'left' ? W : W - DEFAULT_VEST_W
+  const regionStart = side === 'left' ? vestW : 0
+  const regionEnd   = side === 'left' ? W : W - vestW
   const span = regionEnd - regionStart
   const winGap = Math.max((span - 2 * winW) / 3, GAP)
   const win1Off = regionStart + winGap

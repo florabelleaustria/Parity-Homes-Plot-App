@@ -278,7 +278,8 @@ export function FinalFloorPlan({ survey, floorKey }: { survey: Survey; floorKey:
         const hingeX = vSide === 'left' ? openStart : openEnd
         const arcEndX = vSide === 'left' ? openEnd : openStart
         const leafTipY = vTop - doorW
-        const sweep: 0|1 = vSide === 'left' ? 1 : 0
+        // Swing the leaf up into the main room (arc centred on the hinge).
+        const sweep: 0|1 = vSide === 'left' ? 0 : 1
         return (
           <g key="vest">
             <rect x={vSide==='left'?inset:sideX} y={vTop}

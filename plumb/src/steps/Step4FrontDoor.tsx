@@ -5,7 +5,7 @@ import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { OpeningDetails } from '@/components/OpeningDetails'
 import { frontOpenings, frontVestibule, planWidthIn } from '@/lib/openingPresets'
-import { defaultOpeningDims } from '@/types/survey'
+import { defaultOpeningDims, ftInToInches } from '@/types/survey'
 import type { FloorData, OpeningSide } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
@@ -32,14 +32,13 @@ export function Step4FrontDoor() {
 
   // Build a preview FloorData for each side without touching the store.
   const variant = (side: OpeningSide): FloorData => {
+    const vestibule = frontVestibule(side, floor.interiorFeatures.vestibule)
+    const vestW = ftInToInches(vestibule.width)
     const others = floor.openings.filter(o => o.wall !== 'front')
     return {
       ...floor,
-      openings: [...others, ...frontOpenings(W, side, true, dims)],
-      interiorFeatures: {
-        ...floor.interiorFeatures,
-        vestibule: frontVestibule(side, floor.interiorFeatures.vestibule),
-      },
+      openings: [...others, ...frontOpenings(W, side, true, dims, vestW)],
+      interiorFeatures: { ...floor.interiorFeatures, vestibule },
     }
   }
 
@@ -84,7 +83,6 @@ export function Step4FrontDoor() {
                         vestibule={fd.interiorFeatures.vestibule}
                         W={W} H={H} wallW={wallW} scale={scale}
                         showLabel={false}
-                        showDoor={false}
                       />
                     ) : null
                   }

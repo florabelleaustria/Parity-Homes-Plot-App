@@ -86,8 +86,8 @@ export function Step7Interior() {
             const hingeX    = side === 'left' ? openStart : openEnd
             const arcEndX   = side === 'left' ? openEnd   : openStart
             const leafTipY  = vTop - doorW   // leaf swings UP into main room
-            // sweep: left→CW(1), right→CCW(0) for 90° arc above the back wall
-            const sweep: 0 | 1 = side === 'left' ? 1 : 0
+            // Arc centred on the hinge so the leaf sweeps up into the main room.
+            const sweep: 0 | 1 = side === 'left' ? 0 : 1
 
             const fs = scale * 0.04
 

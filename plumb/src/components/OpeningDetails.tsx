@@ -4,6 +4,8 @@ import { useSurveyStore } from '@/store/useSurveyStore'
 import { FtInInput } from '@/components/FtInInput'
 import { compressPhoto } from '@/lib/photo'
 import { defaultOpeningDims } from '@/types/survey'
+import { DEFAULT_VEST_W, DEFAULT_VEST_D } from '@/lib/openingPresets'
+import { inchesToFtIn } from '@/types/survey'
 import type { FtIn, OpeningDims } from '@/types/survey'
 
 interface Props {
@@ -16,12 +18,15 @@ interface Props {
  * screens.
  */
 export function OpeningDetails({ which }: Props) {
-  const { activeSurvey, activeFloor, activeStep, setOpeningDim, setExteriorPhoto, setStepNote } = useSurveyStore()
+  const { activeSurvey, activeFloor, activeStep, setOpeningDim, setVestibuleDim, setExteriorPhoto, setStepNote } = useSurveyStore()
   const survey = activeSurvey()
   const fileRef = useRef<HTMLInputElement>(null)
   if (!survey) return null
 
   const dims: OpeningDims = survey.openingDims ?? defaultOpeningDims()
+  const vestibule = survey.interiorFeatures?.f1?.vestibule
+  const vestW = vestibule?.width ?? inchesToFtIn(DEFAULT_VEST_W)
+  const vestD = vestibule?.depth ?? inchesToFtIn(DEFAULT_VEST_D)
   const doorKind = which === 'front' ? 'frontDoor' : 'rearDoor'
   const winKind  = which === 'front' ? 'frontWindow' : 'rearWindow'
   const photoView: 'facade' | 'rear' = which === 'front' ? 'facade' : 'rear'
@@ -70,6 +75,15 @@ export function OpeningDetails({ which }: Props) {
         <div className="divide-y divide-neutral-100">
           {dimRow(which === 'front' ? 'Front door' : 'Rear door', doorKind)}
           {dimRow(which === 'front' ? 'Front windows' : 'Rear windows', winKind)}
+          {which === 'front' && (
+            <div className="flex flex-col gap-2 py-2.5">
+              <span className="text-sm font-semibold text-neutral-700">Vestibule <span className="font-normal text-neutral-400">(inside)</span></span>
+              <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+                <FtInInput label="Width" value={vestW} onChange={(v: FtIn) => setVestibuleDim('width', v)} compact />
+                <FtInInput label="Depth" value={vestD} onChange={(v: FtIn) => setVestibuleDim('depth', v)} compact />
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
