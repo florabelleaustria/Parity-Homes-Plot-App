@@ -3,7 +3,9 @@ import { Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { VestibuleLayer } from '@/components/VestibuleLayer'
+import { OpeningDetails } from '@/components/OpeningDetails'
 import { frontOpenings, frontVestibule, planWidthIn } from '@/lib/openingPresets'
+import { defaultOpeningDims } from '@/types/survey'
 import type { FloorData, OpeningSide } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
@@ -26,13 +28,14 @@ export function Step4FrontDoor() {
   if (!survey || !floor) return null
 
   const W = planWidthIn(survey)
+  const dims = survey.openingDims ?? defaultOpeningDims()
 
   // Build a preview FloorData for each side without touching the store.
   const variant = (side: OpeningSide): FloorData => {
     const others = floor.openings.filter(o => o.wall !== 'front')
     return {
       ...floor,
-      openings: [...others, ...frontOpenings(W, side, true)],
+      openings: [...others, ...frontOpenings(W, side, true, dims)],
       interiorFeatures: {
         ...floor.interiorFeatures,
         vestibule: frontVestibule(side, floor.interiorFeatures.vestibule),
@@ -74,13 +77,14 @@ export function Step4FrontDoor() {
                 <FloorPlanSVG
                   fd={fd}
                   mini
-                  focusWall="front"
+                  showDims
                   underlay={({ W, H, wallW, scale }) =>
                     fd.interiorFeatures.vestibule ? (
                       <VestibuleLayer
                         vestibule={fd.interiorFeatures.vestibule}
                         W={W} H={H} wallW={wallW} scale={scale}
                         showLabel={false}
+                        showDoor={false}
                       />
                     ) : null
                   }
@@ -103,6 +107,8 @@ export function Step4FrontDoor() {
       <p className="text-xs text-neutral-400 text-center -mt-1">
         Entry door + 2 front windows + vestibule · shown on the 1st floor plan
       </p>
+
+      <OpeningDetails which="front" />
     </div>
   )
 }

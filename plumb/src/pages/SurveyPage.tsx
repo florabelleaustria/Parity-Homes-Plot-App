@@ -156,7 +156,8 @@ export function SurveyPage() {
         ) : isF1 ? (
           <>
             <StepContent step={activeStep} layout={layout} onSkip={handleNext} />
-            <StepNotes />
+            {/* Steps 4 & 5 carry their own dimensions + facade photo + notes panel */}
+            {activeStep !== FRONTDOOR_STEP && activeStep !== REARDOOR_STEP && <StepNotes />}
           </>
         ) : (
           <div className="flex flex-col gap-3">

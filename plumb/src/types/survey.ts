@@ -42,6 +42,23 @@ export interface OutlineDimensions {
   width3: FtIn; length3: FtIn
 }
 
+// ── Opening dimensions (measured door/window sizes) ────────────────
+export interface OpeningDim { width: FtIn; height: FtIn }
+export interface OpeningDims {
+  frontDoor: OpeningDim
+  frontWindow: OpeningDim
+  rearDoor: OpeningDim
+  rearWindow: OpeningDim
+}
+export function defaultOpeningDims(): OpeningDims {
+  return {
+    frontDoor:   { width: { ft: 3, in: 0 }, height: { ft: 6, in: 8 } },
+    frontWindow: { width: { ft: 3, in: 6 }, height: { ft: 4, in: 0 } },
+    rearDoor:    { width: { ft: 3, in: 0 }, height: { ft: 6, in: 8 } },
+    rearWindow:  { width: { ft: 3, in: 0 }, height: { ft: 4, in: 0 } },
+  }
+}
+
 export function emptyOutline(): OutlineDimensions {
   return {
     width: emptyFtIn(), length: emptyFtIn(),
@@ -141,6 +158,7 @@ export interface Survey {
   floorCount: 2 | 3
   hasBasement: boolean
   openings: Record<FloorKey, Opening[]>
+  openingDims?: OpeningDims
   interiorFeatures: Record<FloorKey, FloorInteriorFeatures>
   notes?: string
   stepNotes?: Record<string, StepNote>
@@ -164,6 +182,7 @@ export function createSurvey(address: string = ''): Survey {
     floorCount: 3,
     hasBasement: false,
     openings: { basement: [], f1: [], f2: [], f3: [] },
+    openingDims: defaultOpeningDims(),
     interiorFeatures: {
       basement: emptyInteriorFeatures(),
       f1: emptyInteriorFeatures(),

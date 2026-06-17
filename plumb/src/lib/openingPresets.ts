@@ -1,5 +1,7 @@
-import type { Opening, OpeningSide, Survey, VestibuleData } from '@/types/survey'
-import { ftInToInches, inchesToFtIn } from '@/types/survey'
+import type { Opening, OpeningSide, OpeningDims, Survey, VestibuleData, FloorData } from '@/types/survey'
+import { ftInToInches, inchesToFtIn, defaultOpeningDims } from '@/types/survey'
+import { getShapePoints } from '@/lib/geometry'
+import { buildWalls, type WallSeg } from '@/lib/planUtils'
 
 // Single source of truth for the standard front/rear opening presets so the
 // store action and the step-4/5 preview thumbnails always draw the same thing.
@@ -7,41 +9,61 @@ import { ftInToInches, inchesToFtIn } from '@/types/survey'
 const toFI = inchesToFtIn
 const mkId = () => crypto.randomUUID()
 
-export const DEFAULT_VEST_W = 36   // vestibule width along the front wall (in)
+export const DEFAULT_VEST_W = 48   // vestibule width along the front wall (in) — wide enough that the entry door clears the side wall
 export const DEFAULT_VEST_D = 48   // vestibule depth inward (in)
 
-const DOOR_W = 30, WIN_W = 30, GAP = 12, MARGIN = 14
-const REAR_DOOR_W = 36
+const GAP = 12
+const WIN_SILL = 36                // window sill height off the floor (in)
 
 /** Plan interior width in inches (min 11ft so presets never collapse). */
 export function planWidthIn(survey: Survey): number {
   return Math.max(ftInToInches(survey.outline.width), 132)
 }
 
+function dimsOf(survey: Survey): OpeningDims {
+  return survey.openingDims ?? defaultOpeningDims()
+}
+export { dimsOf as openingDimsOf }
+
 /**
  * Front wall preset: an entry door centred inside the vestibule (swinging
- * inward) plus two windows on the far half of the wall. Doors only on F1.
+ * inward) plus two windows spread evenly across the rest of the wall.
+ * Doors only on F1.
  */
-export function frontOpenings(W: number, side: OpeningSide, includeDoor: boolean): Opening[] {
+export function frontOpenings(W: number, side: OpeningSide, includeDoor: boolean, dims: OpeningDims): Opening[] {
+  const doorW = ftInToInches(dims.frontDoor.width)
+  const winW  = ftInToInches(dims.frontWindow.width)
+  const doorH = ftInToInches(dims.frontDoor.height)
+  const winH  = ftInToInches(dims.frontWindow.height)
+
+  // Door centred in the vestibule so it keeps a clean stub of wall in the corner.
   const doorOff = side === 'left'
-    ? (DEFAULT_VEST_W - DOOR_W) / 2                     // 3in from the left party wall
-    : W - DEFAULT_VEST_W + (DEFAULT_VEST_W - DOOR_W) / 2 // mirror on the right
+    ? (DEFAULT_VEST_W - doorW) / 2
+    : W - DEFAULT_VEST_W + (DEFAULT_VEST_W - doorW) / 2
 
-  let win1Off: number, win2Off: number
-  if (side === 'left') {
-    win1Off = W - MARGIN - WIN_W - GAP - WIN_W
-    win2Off = W - MARGIN - WIN_W
-  } else {
-    win1Off = MARGIN
-    win2Off = MARGIN + WIN_W + GAP
-  }
+  // Two windows spread evenly across the front wall NOT taken by the vestibule.
+  const regionStart = side === 'left' ? DEFAULT_VEST_W : 0
+  const regionEnd   = side === 'left' ? W : W - DEFAULT_VEST_W
+  const span = regionEnd - regionStart
+  const winGap = Math.max((span - 2 * winW) / 3, GAP)
+  const win1Off = regionStart + winGap
+  const win2Off = regionStart + 2 * winGap + winW
 
-  const win1: Opening = { id: mkId(), wall: 'front', type: 'window', offsetFromEdge: toFI(win1Off), width: toFI(WIN_W), sillHeight: toFI(36), headerHeight: toFI(84) }
-  const win2: Opening = { id: mkId(), wall: 'front', type: 'window', offsetFromEdge: toFI(win2Off), width: toFI(WIN_W), sillHeight: toFI(36), headerHeight: toFI(84) }
+  const mkWin = (off: number): Opening => ({
+    id: mkId(), wall: 'front', type: 'window',
+    offsetFromEdge: toFI(off), width: toFI(winW),
+    sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + winH),
+  })
+  const win1 = mkWin(win1Off), win2 = mkWin(win2Off)
 
   if (!includeDoor) return [win1, win2]
 
-  const door: Opening = { id: mkId(), wall: 'front', type: 'door', offsetFromEdge: toFI(doorOff), width: toFI(DOOR_W), sillHeight: toFI(0), headerHeight: toFI(84), hingeRight: side === 'right', swingOut: false }
+  const door: Opening = {
+    id: mkId(), wall: 'front', type: 'door',
+    offsetFromEdge: toFI(doorOff), width: toFI(doorW),
+    sillHeight: toFI(0), headerHeight: toFI(doorH),
+    hingeRight: side === 'left', swingOut: false,
+  }
   return [door, win1, win2]
 }
 
@@ -54,21 +76,74 @@ export function frontVestibule(side: OpeningSide, prev?: VestibuleData): Vestibu
   }
 }
 
-/** Rear wall preset: a door on one side, a single window on the other. */
-export function rearOpenings(W: number, side: OpeningSide, includeDoor: boolean): Opening[] {
+/** The horizontal indent (step) wall in the rear half of a p-/l-wall plan, if any. */
+function rearIndentWall(walls: WallSeg[], H: number): WallSeg | undefined {
+  return walls
+    .filter(w => w.side.startsWith('step') && Math.abs(w.uy) < 0.05)   // horizontal step
+    .filter(w => (w.y1 + w.y2) / 2 < H * 0.6)                           // toward the rear
+    .sort((a, b) => b.len - a.len)[0]
+}
+
+/**
+ * Rear wall preset: a door on the chosen side with one window beside it, plus —
+ * for p-/l-wall plans — a window on the indented (step) wall. No vestibule.
+ * Doors only on F1.
+ */
+export function rearOpenings(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outline'>, side: OpeningSide, includeDoor: boolean, dims: OpeningDims): Opening[] {
+  const shape = getShapePoints(fd.layout, fd.mirrored, fd.outline)
+  const walls = buildWalls(shape)
+  const rearWall = walls.filter(w => w.side === 'rear').sort((a, b) => b.len - a.len)[0]
+  if (!rearWall) return []
+
+  const doorW = ftInToInches(dims.rearDoor.width)
+  const winW  = ftInToInches(dims.rearWindow.width)
+  const winH  = ftInToInches(dims.rearWindow.height)
+  const doorH = ftInToInches(dims.rearDoor.height)
+  const L = rearWall.len
+  const margin = 8
+
+  const out: Opening[] = []
+
+  // Window on the rear wall, opposite the door.
+  const ww = Math.min(winW, Math.max(L * 0.3, 24))
+  const dw = Math.min(doorW, L - ww - margin * 2)
+
   let doorOff: number, winOff: number
   if (side === 'left') {
-    doorOff = MARGIN - 2
-    winOff = W - MARGIN - WIN_W
+    doorOff = margin
+    winOff  = L - margin - ww
   } else {
-    winOff = MARGIN
-    doorOff = W - (MARGIN - 2) - REAR_DOOR_W
+    winOff  = margin
+    doorOff = L - margin - dw
   }
 
-  const win: Opening = { id: mkId(), wall: 'rear', type: 'window', offsetFromEdge: toFI(winOff), width: toFI(WIN_W), sillHeight: toFI(36), headerHeight: toFI(84) }
+  out.push({
+    id: mkId(), wall: 'rear', type: 'window',
+    offsetFromEdge: toFI(winOff), width: toFI(ww),
+    sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + winH),
+  })
 
-  if (!includeDoor) return [win]
+  if (includeDoor) {
+    out.push({
+      id: mkId(), wall: 'rear', type: 'door',
+      offsetFromEdge: toFI(doorOff), width: toFI(dw),
+      sillHeight: toFI(0), headerHeight: toFI(doorH),
+      hingeRight: side === 'right', swingOut: true,
+    })
+  }
 
-  const door: Opening = { id: mkId(), wall: 'rear', type: 'door', offsetFromEdge: toFI(doorOff), width: toFI(REAR_DOOR_W), sillHeight: toFI(0), headerHeight: toFI(84), hingeRight: side === 'right', swingOut: true }
-  return [door, win]
+  // Window centred on the indented step wall (p-/l-wall only).
+  const indent = rearIndentWall(walls, shape.height)
+  if (indent) {
+    const iw = Math.min(winW, indent.len * 0.6)
+    if (iw >= 18) {
+      out.push({
+        id: mkId(), wall: indent.side, type: 'window',
+        offsetFromEdge: toFI((indent.len - iw) / 2), width: toFI(iw),
+        sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + winH),
+      })
+    }
+  }
+
+  return out
 }

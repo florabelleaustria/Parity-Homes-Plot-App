@@ -2,7 +2,9 @@ import { useEffect } from 'react'
 import { Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
-import { rearOpenings, planWidthIn } from '@/lib/openingPresets'
+import { OpeningDetails } from '@/components/OpeningDetails'
+import { rearOpenings } from '@/lib/openingPresets'
+import { defaultOpeningDims } from '@/types/survey'
 import type { FloorData, OpeningSide } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
@@ -23,15 +25,15 @@ export function Step5RearDoor() {
 
   if (!survey || !floor) return null
 
-  const W = planWidthIn(survey)
+  const dims = survey.openingDims ?? defaultOpeningDims()
 
-  // Preview FloorData per side. Carry the front door/windows + vestibule over
-  // from step 4 so the whole 1st-floor plan reads correctly.
+  // Preview FloorData per side. Carry the front openings over; rebuild rear +
+  // indent windows for the chosen side. No vestibule on the rear.
   const variant = (side: OpeningSide): FloorData => {
-    const others = floor.openings.filter(o => o.wall !== 'rear')
+    const front = floor.openings.filter(o => o.wall === 'front')
     return {
       ...floor,
-      openings: [...others, ...rearOpenings(W, side, true)],
+      openings: [...front, ...rearOpenings(floor, side, true, dims)],
     }
   }
 
@@ -66,7 +68,7 @@ export function Step5RearDoor() {
               )}
 
               <div className="rounded-xl overflow-hidden ring-1 ring-black/[0.04]">
-                <FloorPlanSVG fd={fd} mini focusWall="rear" />
+                <FloorPlanSVG fd={fd} mini showDims />
               </div>
 
               <span
@@ -83,8 +85,10 @@ export function Step5RearDoor() {
       </div>
 
       <p className="text-xs text-neutral-400 text-center -mt-1">
-        Rear door + rear window · shown on the 1st floor plan
+        Rear door + window + indent window · shown on the 1st floor plan
       </p>
+
+      <OpeningDetails which="rear" />
     </div>
   )
 }

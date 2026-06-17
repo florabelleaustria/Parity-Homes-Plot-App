@@ -1,37 +1,8 @@
 import { useState, useRef } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { MessageSquare, Camera, ChevronDown, ChevronUp } from 'lucide-react'
+import { compressPhoto } from '@/lib/photo'
 import { cn } from '@/lib/utils'
-
-async function compressPhoto(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const img = new Image()
-    const url = URL.createObjectURL(file)
-    img.onload = () => {
-      URL.revokeObjectURL(url)
-      const maxSide = 800
-      let { width, height } = img
-      if (width > maxSide || height > maxSide) {
-        if (width > height) {
-          height = Math.round(height * maxSide / width)
-          width = maxSide
-        } else {
-          width = Math.round(width * maxSide / height)
-          height = maxSide
-        }
-      }
-      const canvas = document.createElement('canvas')
-      canvas.width = width
-      canvas.height = height
-      const ctx = canvas.getContext('2d')
-      if (!ctx) { reject(new Error('No canvas context')); return }
-      ctx.drawImage(img, 0, 0, width, height)
-      resolve(canvas.toDataURL('image/jpeg', 0.75))
-    }
-    img.onerror = reject
-    img.src = url
-  })
-}
 
 export function StepNotes() {
   const { activeFloor, activeStep, activeSurvey, setStepNote } = useSurveyStore()

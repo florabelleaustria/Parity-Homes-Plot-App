@@ -36,6 +36,8 @@ interface FloorPlanSVGProps {
   mini?: boolean
   /** With `mini`: crop to the front or rear room so that wall's openings read large. */
   focusWall?: 'front' | 'rear'
+  /** Force outline dimension annotations on even in `mini` thumbnails. */
+  showDims?: boolean
   /** Drawn after the floor fill but BEFORE wall openings (e.g. vestibule partitions). */
   underlay?: (ctx: PlanCtx) => React.ReactNode
   children?: (ctx: PlanCtx) => React.ReactNode
@@ -120,7 +122,7 @@ function renderWall(wall: WallSeg, openings: Opening[], wallW: number) {
   return <g key={`wall-${wall.side}`}>{parts}</g>
 }
 
-export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, staticView: staticViewProp, mini, focusWall, underlay, children }: FloorPlanSVGProps) {
+export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, staticView: staticViewProp, mini, focusWall, showDims, underlay, children }: FloorPlanSVGProps) {
   const staticView = staticViewProp || mini
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
@@ -334,7 +336,7 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
           {!mini && <text x={W / 2} y={H + shape.pad * 0.92} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">FRONT · STREET</text>}
 
           {/* Outline dimension annotations — always shown for spatial reference */}
-          {!mini && getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape).map(a => {
+          {(!mini || showDims) && getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape).map(a => {
             const dimColor = '#94A3B8'
             const txtColor = '#64748B'
             const sw = scale * 0.005
@@ -354,7 +356,7 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
                   </>
                 )}
                 <text x={a.svgX} y={a.svgY} textAnchor="middle" dominantBaseline="central"
-                  fontSize={fs * 0.72} fontWeight="600" fill={txtColor} fontFamily="system-ui,sans-serif">
+                  fontSize={fs * (mini ? 1.15 : 0.72)} fontWeight="700" fill={txtColor} fontFamily="system-ui,sans-serif">
                   {a.label}
                 </text>
               </g>

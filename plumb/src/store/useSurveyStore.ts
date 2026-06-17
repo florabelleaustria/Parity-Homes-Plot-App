@@ -2,10 +2,39 @@ import { create } from 'zustand'
 import type {
   Survey, FloorKey, FloorData, Opening, OutlineDimensions, Layout, OpeningSide,
   ChimneyData, VestibuleData, StaircaseData, FloorInteriorFeatures, StepNote, FtIn,
+  OpeningDims,
 } from '@/types/survey'
-import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures } from '@/types/survey'
+import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims } from '@/types/survey'
 import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
-import { frontOpenings, frontVestibule, rearOpenings, planWidthIn } from '@/lib/openingPresets'
+import { frontOpenings, frontVestibule, rearOpenings, planWidthIn, openingDimsOf } from '@/lib/openingPresets'
+
+// ── Opening regeneration (shared by the door-side and dimension actions) ──
+function regenFront(survey: Survey, side: OpeningSide, dims: OpeningDims): Survey {
+  const W = planWidthIn(survey)
+  const newOpenings = { ...survey.openings }
+  for (const key of floorKeysFor(survey)) {
+    const others = (survey.openings[key] ?? []).filter(o => o.wall !== 'front')
+    newOpenings[key] = [...others, ...frontOpenings(W, side, key === 'f1', dims)]
+  }
+  // Auto-place a default vestibule on the front-door corner (F1 only); side
+  // follows the door, keep existing dimensions if the user already set them.
+  const f1Feat = survey.interiorFeatures?.f1 ?? emptyInteriorFeatures()
+  const newInterior = {
+    ...survey.interiorFeatures,
+    f1: { ...f1Feat, vestibule: frontVestibule(side, f1Feat.vestibule) },
+  }
+  return { ...survey, frontOpeningSide: side, openings: newOpenings, interiorFeatures: newInterior }
+}
+
+function regenRear(survey: Survey, side: OpeningSide, dims: OpeningDims): Survey {
+  const newOpenings = { ...survey.openings }
+  for (const key of floorKeysFor(survey)) {
+    // Keep front-wall openings; rebuild the rear door + rear/indent windows.
+    const others = (survey.openings[key] ?? []).filter(o => o.wall === 'front')
+    newOpenings[key] = [...others, ...rearOpenings(floorData(survey, key), side, key === 'f1', dims)]
+  }
+  return { ...survey, rearOpeningConfig: side, openings: newOpenings }
+}
 
 interface SurveyStore {
   surveys: Survey[]
@@ -35,6 +64,7 @@ interface SurveyStore {
   setFrontOpeningSide: (side: OpeningSide) => void
   setFrontDoorSide: (side: OpeningSide) => void
   setRearDoorSide: (side: OpeningSide) => void
+  setOpeningDim: (kind: keyof OpeningDims, field: 'width' | 'height', value: FtIn) => void
   setRearOpeningConfig: (config: string) => void
   setFloorCount: (count: 2 | 3) => void
   setHasBasement: (has: boolean) => void
@@ -143,46 +173,20 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     setOutline: (patch) => mutate(s => ({ ...s, outline: { ...s.outline, ...patch } })),
     setFrontOpeningSide: (side) => mutate(s => ({ ...s, frontOpeningSide: side })),
 
-    setFrontDoorSide: (side) => {
-      const st = get()
-      const survey = st.surveys.find(sv => sv.id === st.activeSurveyId)
-      if (!survey) return
+    setFrontDoorSide: (side) => mutate(s => regenFront(s, side, openingDimsOf(s))),
 
-      const W = planWidthIn(survey)
-      const newOpenings = { ...survey.openings }
-      for (const key of floorKeysFor(survey)) {
-        const others = (survey.openings[key] ?? []).filter(o => o.wall !== 'front')
-        newOpenings[key] = [...others, ...frontOpenings(W, side, key === 'f1')]
-      }
+    setRearDoorSide: (side) => mutate(s => regenRear(s, side, openingDimsOf(s))),
 
-      // Auto-place a default vestibule on the front-door corner (F1 only) so it
-      // appears immediately on the plan. Side follows the door; keep existing
-      // dimensions if the user already set them.
-      const f1Feat = survey.interiorFeatures?.f1 ?? emptyInteriorFeatures()
-      const newInterior = {
-        ...survey.interiorFeatures,
-        f1: { ...f1Feat, vestibule: frontVestibule(side, f1Feat.vestibule) },
-      }
+    setOpeningDim: (kind, field, value) => mutate(s => {
+      const dims: OpeningDims = { ...(s.openingDims ?? defaultOpeningDims()) }
+      dims[kind] = { ...dims[kind], [field]: value }
+      let next: Survey = { ...s, openingDims: dims }
+      // Regenerate the affected wall so the plan reflects the new size.
+      if (kind === 'frontDoor' || kind === 'frontWindow') next = regenFront(next, next.frontOpeningSide, dims)
+      else next = regenRear(next, (next.rearOpeningConfig as OpeningSide) ?? 'left', dims)
+      return next
+    }),
 
-      const updated = { ...survey, frontOpeningSide: side, openings: newOpenings, interiorFeatures: newInterior, updatedAt: new Date().toISOString() }
-      set({ surveys: st.surveys.map(sv => sv.id === updated.id ? updated : sv) })
-    },
-
-    setRearDoorSide: (side) => {
-      const st = get()
-      const survey = st.surveys.find(sv => sv.id === st.activeSurveyId)
-      if (!survey) return
-
-      const W = planWidthIn(survey)
-      const newOpenings = { ...survey.openings }
-      for (const key of floorKeysFor(survey)) {
-        const others = (survey.openings[key] ?? []).filter(o => o.wall !== 'rear')
-        newOpenings[key] = [...others, ...rearOpenings(W, side, key === 'f1')]
-      }
-
-      const updated = { ...survey, rearOpeningConfig: side, openings: newOpenings, updatedAt: new Date().toISOString() }
-      set({ surveys: st.surveys.map(sv => sv.id === updated.id ? updated : sv) })
-    },
     setRearOpeningConfig: (config) => mutate(s => ({ ...s, rearOpeningConfig: config })),
     setFloorCount: (count) => mutate(s => ({ ...s, floorCount: count })),
     setHasBasement: (has) => mutate(s => ({ ...s, hasBasement: has })),

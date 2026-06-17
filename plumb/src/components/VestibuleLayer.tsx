@@ -11,6 +11,8 @@ interface Props {
   wallW: number
   scale: number
   showLabel?: boolean
+  /** Draw the interior swing door on the vestibule back wall (off for compact thumbnails). */
+  showDoor?: boolean
 }
 
 /**
@@ -18,7 +20,7 @@ interface Props {
  * Shared by the door-location steps and any plan that wants to preview it.
  * Coordinate system matches FloorPlanSVG: y=0 is REAR, y=H is FRONT.
  */
-export function VestibuleLayer({ vestibule, W, H, wallW, scale, showLabel = true }: Props) {
+export function VestibuleLayer({ vestibule, W, H, wallW, scale, showLabel = true, showDoor = true }: Props) {
   const side = vestibule.side ?? 'left'
   const wIn = ftInToInches(vestibule.width)
   const dIn = ftInToInches(vestibule.depth)
@@ -54,21 +56,32 @@ export function VestibuleLayer({ vestibule, W, H, wallW, scale, showLabel = true
         fill="#FEF3E2" stroke="none" opacity={0.9}
       />
 
-      {/* Back wall — split around the interior door */}
-      <line x1={backX1} y1={vTop} x2={openStart} y2={vTop}
-        stroke={VEST_C} strokeWidth={vestW} strokeLinecap="butt" />
-      <line x1={openEnd} y1={vTop} x2={backX2} y2={vTop}
-        stroke={VEST_C} strokeWidth={vestW} strokeLinecap="butt" />
+      {/* Back wall — split around the interior door, or solid when the door is hidden */}
+      {showDoor ? (
+        <>
+          <line x1={backX1} y1={vTop} x2={openStart} y2={vTop}
+            stroke={VEST_C} strokeWidth={vestW} strokeLinecap="butt" />
+          <line x1={openEnd} y1={vTop} x2={backX2} y2={vTop}
+            stroke={VEST_C} strokeWidth={vestW} strokeLinecap="butt" />
+        </>
+      ) : (
+        <line x1={backX1} y1={vTop} x2={backX2} y2={vTop}
+          stroke={VEST_C} strokeWidth={vestW} strokeLinecap="butt" />
+      )}
 
       {/* Side wall */}
       <line x1={sideX} y1={vTop} x2={sideX} y2={H - inset}
         stroke={VEST_C} strokeWidth={vestW} strokeLinecap="butt" />
 
       {/* Interior door — leaf + solid swing arc */}
-      <line x1={hingeX} y1={vTop} x2={hingeX} y2={leafTipY}
-        stroke={DOOR_C} strokeWidth={Math.max(vestW * 0.3, 1.5)} strokeLinecap="round" />
-      <path d={`M ${hingeX} ${leafTipY} A ${doorW} ${doorW} 0 0 ${sweep} ${arcEndX} ${vTop}`}
-        fill="none" stroke={DOOR_C} strokeWidth={Math.max(vestW * 0.22, 1)} />
+      {showDoor && (
+        <>
+          <line x1={hingeX} y1={vTop} x2={hingeX} y2={leafTipY}
+            stroke={DOOR_C} strokeWidth={Math.max(vestW * 0.3, 1.5)} strokeLinecap="round" />
+          <path d={`M ${hingeX} ${leafTipY} A ${doorW} ${doorW} 0 0 ${sweep} ${arcEndX} ${vTop}`}
+            fill="none" stroke={DOOR_C} strokeWidth={Math.max(vestW * 0.22, 1)} />
+        </>
+      )}
 
       {showLabel && (
         <text
