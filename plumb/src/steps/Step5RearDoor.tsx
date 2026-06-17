@@ -81,6 +81,7 @@ export function Step5RearDoor() {
                         vestibule={fd.interiorFeatures.vestibule}
                         W={W} H={H} wallW={wallW} scale={scale}
                         showLabel={false}
+                        showDoor
                         doorWidthIn={frontDoorWidthIn(dims, ftInToInches(fd.interiorFeatures.vestibule.width))}
                       />
                     ) : null
@@ -108,11 +109,11 @@ export function Step5RearDoor() {
       <OpeningDetails which="rear" />
 
       <div className="pt-2 border-t border-neutral-100">
-        <h3 className="text-sm font-semibold text-neutral-900">Gap to corner</h3>
+        <h3 className="text-sm font-semibold text-neutral-900">Door &amp; window gaps</h3>
         <p className="text-xs text-neutral-500 mt-0.5 mb-3">
-          Tap a chip to record the measured gap from each opening to the nearest corner.
+          Tap a chip to record the gap from the door to the window and out to the corner.
         </p>
-        <OpeningGapPlan fd={floor} openings={floor.openings.filter(o => o.wall !== 'front')} cropWall="rear" />
+        <OpeningGapPlan fd={floor} openings={floor.openings.filter(o => o.wall === 'rear')} cropWall="rear" includeDoorGaps />
       </div>
     </div>
   )

@@ -61,13 +61,16 @@ export function frontOpenings(W: number, side: OpeningSide, includeDoor: boolean
   const regionStart = side === 'left' ? vestW : 0
   const regionEnd   = side === 'left' ? W : W - vestW
   const span = regionEnd - regionStart
-  const winGap = Math.max((span - 2 * winW) / 3, GAP)
+  // Clamp the window width so two windows + three even gaps always fit the
+  // available span — keeps them from clustering or overflowing a narrow wall.
+  const winWEff = Math.max(18, Math.min(winW, (span - 3 * GAP) / 2))
+  const winGap = (span - 2 * winWEff) / 3
   const win1Off = regionStart + winGap
-  const win2Off = regionStart + 2 * winGap + winW
+  const win2Off = regionStart + 2 * winGap + winWEff
 
   const mkWin = (off: number): Opening => ({
     id: mkId(), wall: 'front', type: 'window',
-    offsetFromEdge: toFI(off), width: toFI(winW),
+    offsetFromEdge: toFI(off), width: toFI(winWEff),
     sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + winH),
   })
   const win1 = mkWin(win1Off), win2 = mkWin(win2Off)

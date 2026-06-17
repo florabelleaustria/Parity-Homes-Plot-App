@@ -84,6 +84,7 @@ export function Step4FrontDoor() {
                         vestibule={fd.interiorFeatures.vestibule}
                         W={W} H={H} wallW={wallW} scale={scale}
                         showLabel={false}
+                        showDoor
                         doorWidthIn={frontDoorWidthIn(dims, ftInToInches(fd.interiorFeatures.vestibule.width))}
                       />
                     ) : null
@@ -111,9 +112,9 @@ export function Step4FrontDoor() {
       <OpeningDetails which="front" />
 
       <div className="pt-2 border-t border-neutral-100">
-        <h3 className="text-sm font-semibold text-neutral-900">Gap to corner</h3>
+        <h3 className="text-sm font-semibold text-neutral-900">Window gaps</h3>
         <p className="text-xs text-neutral-500 mt-0.5 mb-3">
-          Tap a chip to record the measured gap from each opening to the nearest corner.
+          Tap a chip to record the gap between the windows and out to the corner.
         </p>
         <OpeningGapPlan fd={floor} openings={floor.openings.filter(o => o.wall === 'front')} cropWall="front" />
       </div>

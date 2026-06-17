@@ -168,16 +168,25 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
   })()
   const [, , miniW, miniH] = miniViewBox.split(' ').map(Number)
 
-  // Zoomed-in static crop on the front/rear wall, keeping the full outline
-  // pad (so dimension lines/leaders drawn outside the wall still fit).
+  // Zoomed-in static crop on the front/rear wall: show just that wall and a
+  // shallow strip of the room behind it. The opening side keeps the full pad
+  // (room for gap leader-callouts + the wall dimension label); the interior
+  // side gets a tight margin so the view doesn't show the whole building.
   const cropVDepth = fd.interiorFeatures.vestibule ? ftInToInches(fd.interiorFeatures.vestibule.depth) : 48
-  const cropFocus = Math.min(H, Math.max(cropVDepth + 168, 220))
-  const cropViewBox = (() => {
-    if (!cropWall) return shape.viewBox
-    const pad = shape.pad
-    const topY = cropWall === 'front' ? H - cropFocus : 0
-    return `${-pad} ${topY - pad} ${W + pad * 2} ${cropFocus + pad * 2}`
+  const cropFocus  = Math.min(H, Math.max(cropVDepth + 60, 108))   // wall + ~5–9ft of room
+  const cropLead   = shape.pad           // opening-side margin (leaders/labels)
+  const cropBack   = wallW * 5           // interior-side margin (tight)
+  const cropSide   = shape.pad * 0.45    // left/right margin
+  const cropBox = (() => {
+    const w = W + cropSide * 2
+    if (cropWall === 'front') {
+      // front wall at y=H: room above, leaders below
+      return { x: -cropSide, y: H - cropFocus - cropBack, w, h: cropFocus + cropBack + cropLead }
+    }
+    // rear wall at y=0: room below, leaders above
+    return { x: -cropSide, y: -cropLead, w, h: cropFocus + cropLead + cropBack }
   })()
+  const cropViewBox = `${cropBox.x} ${cropBox.y} ${cropBox.w} ${cropBox.h}`
 
   const zvbW = vbW / zoom
   const zvbH = vbH / zoom
@@ -314,7 +323,7 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
           : 'relative w-full rounded-2xl border border-neutral-200 bg-white overflow-hidden shadow-card ring-1 ring-black/[0.02]'}
         style={mini
           ? { aspectRatio: `${miniW} / ${miniH}` }
-          : cropWall ? { aspectRatio: `${W + shape.pad * 2} / ${cropFocus + shape.pad * 2}` }
+          : cropWall ? { aspectRatio: `${cropBox.w} / ${cropBox.h}` }
           : { height: 'min(58vh, 460px)' }}
       >
         <svg

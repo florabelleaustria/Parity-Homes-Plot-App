@@ -15,18 +15,23 @@ interface Props {
   openings: Opening[]
   /** Zoom the plan in on this wall's room — no pan/zoom needed to reach the chips. */
   cropWall?: 'front' | 'rear'
+  /**
+   * Include door↔window gaps. Off for the front wall (the entry door sits in
+   * the vestibule, so its position is fixed and needs no gap). On for the rear
+   * wall, where the door is a free opening that must be located off the window.
+   */
+  includeDoorGaps?: boolean
   hint?: string
 }
 
 interface Segment { key: string; wall: string; start: number; end: number }
 
 /**
- * A door's position is fixed by construction (vestibule offset, jamb), so it
- * never needs a corner-gap check. Only the bare-wall stretches between
- * windows — and between the outermost window and its nearest corner — need
- * an on-site measurement, since nothing else pins those down.
+ * Bare-wall stretches that need an on-site measurement. A corner gap is only
+ * emitted to a *window* (we never measure corner→door). Door↔window gaps are
+ * emitted only when `includeDoorGaps` is set.
  */
-function wallSegments(openings: Opening[], wallList: WallSeg[]): Segment[] {
+function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps: boolean): Segment[] {
   const byWall = new Map<string, Opening[]>()
   for (const o of openings) byWall.set(o.wall, [...(byWall.get(o.wall) ?? []), o])
 
@@ -35,21 +40,23 @@ function wallSegments(openings: Opening[], wallList: WallSeg[]): Segment[] {
     const wall = wallList.find(w => w.side === wallSide)
     if (!wall) continue
     const sorted = [...list].sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
-    type Node = { id: string; isDoor: boolean; start: number; end: number }
+    type Node = { id: string; corner: boolean; isDoor: boolean; start: number; end: number }
     const nodes: Node[] = sorted.map(o => {
       const start = Math.min(ftInToInches(o.offsetFromEdge), wall.len)
       const w = Math.min(Math.max(ftInToInches(o.width), 6), wall.len - start)
-      return { id: o.id, isDoor: o.type === 'door', start, end: start + w }
+      return { id: o.id, corner: false, isDoor: o.type === 'door', start, end: start + w }
     })
     const withCorners: Node[] = [
-      { id: 'corner0', isDoor: false, start: 0, end: 0 },
+      { id: 'corner0', corner: true, isDoor: false, start: 0, end: 0 },
       ...nodes,
-      { id: 'cornerLen', isDoor: false, start: wall.len, end: wall.len },
+      { id: 'cornerLen', corner: true, isDoor: false, start: wall.len, end: wall.len },
     ]
     for (let i = 0; i < withCorners.length - 1; i++) {
       const a = withCorners[i], b = withCorners[i + 1]
-      if (a.isDoor || b.isDoor) continue
-      if (a.id === 'corner0' && b.id === 'cornerLen') continue   // no openings at all on this wall
+      if (a.corner && b.corner) continue                         // bare wall, no openings
+      if (a.corner) { if (b.isDoor) continue }                   // corner → window only
+      else if (b.corner) { if (a.isDoor) continue }              // window → corner only
+      else if (!includeDoorGaps && (a.isDoor || b.isDoor)) continue  // skip door↔window unless asked
       segments.push({ key: `${wallSide}:${a.id}:${b.id}`, wall: wallSide, start: a.end, end: b.start })
     }
   }
@@ -58,11 +65,9 @@ function wallSegments(openings: Opening[], wallList: WallSeg[]): Segment[] {
 
 /**
  * Tap-to-edit leader callouts marking bare-wall gaps that need an on-site
- * measurement — between consecutive windows, and from the outermost window
- * to its nearest corner. Doors are excluded (their position is fixed by
- * construction). Purely an annotation — never moves a drawn opening.
+ * measurement. Purely an annotation — never moves a drawn opening.
  */
-export function OpeningGapPlan({ fd, openings, cropWall, hint }: Props) {
+export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false, hint }: Props) {
   const { setGapAnnotation } = useSurveyStore()
   const [edit, setEdit] = useState<{ key: string; val: FtIn } | null>(null)
 
@@ -71,7 +76,7 @@ export function OpeningGapPlan({ fd, openings, cropWall, hint }: Props) {
       <FloorPlanSVG fd={fd} hint={hint} cropWall={cropWall}>
         {(ctx) => {
           const { wallList, scale, shape } = ctx
-          const segments = wallSegments(openings, wallList)
+          const segments = wallSegments(openings, wallList, includeDoorGaps)
           if (!segments.length) return null
           const fs = scale * 0.030
           const pad = shape.pad
