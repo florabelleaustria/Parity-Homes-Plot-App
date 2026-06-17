@@ -5,7 +5,8 @@ import type { PlanCtx } from '@/components/FloorPlanSVG'
 import { FtInInput } from '@/components/FtInInput'
 import { ftInToInches, inchesToFtIn, ftInLabel } from '@/types/survey'
 import type { FtIn } from '@/types/survey'
-import { X, Plus, RotateCcw, RotateCw, Trash2 } from 'lucide-react'
+import { compressPhoto } from '@/lib/photo'
+import { X, Plus, RotateCcw, RotateCw, Trash2, Camera } from 'lucide-react'
 
 const CHIMNEY_C = '#6B5E52'
 const DIM_C     = '#94A3B8'
@@ -34,6 +35,18 @@ export function Step8Chimney({ onSkip }: { onSkip?: () => void }) {
   // Gap annotation edit sheet — purely stores a label, never moves the chimney
   const [gapEdit, setGapEdit] = useState<{ id: string; field: 'gapAbove' | 'gapBelow'; val: FtIn } | null>(null)
   const draggedRef = useRef<Set<string>>(new Set())
+  // Per-chimney photo capture — one shared file input, targeted by id.
+  const photoForRef = useRef<string | null>(null)
+  const photoInputRef = useRef<HTMLInputElement>(null)
+  const pickPhoto = (id: string) => { photoForRef.current = id; photoInputRef.current?.click() }
+  const onPhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]; const id = photoForRef.current
+    if (file && id) {
+      try { updateChimney(id, { photoUrl: await compressPhoto(file) }) }
+      catch (err) { console.error('Photo failed', err) }
+    }
+    e.target.value = ''; photoForRef.current = null
+  }
 
   // Hooks must run unconditionally on every render — compute this before
   // any early return so the question phase and the placement phase call
@@ -317,11 +330,30 @@ export function Step8Chimney({ onSkip }: { onSkip?: () => void }) {
                     value={ch.gapBelow ?? { ft: 0, in: 0 }}
                     onChange={v => updateChimney(ch.id, { gapBelow: v })} />
                 </div>
+
+                {/* Chimney photo */}
+                {ch.photoUrl ? (
+                  <div className="relative">
+                    <img src={ch.photoUrl} alt={`Chimney ${idx + 1}`} className="w-full rounded-lg object-cover max-h-44" />
+                    <button onClick={() => updateChimney(ch.id, { photoUrl: undefined })}
+                      className="absolute top-2 right-2 flex items-center gap-1 bg-black/55 text-white text-xs font-medium px-2.5 py-1 rounded-lg hover:bg-black/75 transition-colors">
+                      <X size={12} /> Remove
+                    </button>
+                  </div>
+                ) : (
+                  <button onClick={() => pickPhoto(ch.id)}
+                    className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl border-2 border-dashed border-neutral-300 text-neutral-500 hover:border-plot-400 hover:text-plot-600 transition-colors text-sm font-medium">
+                    <Camera size={16} /> Add chimney photo
+                  </button>
+                )}
               </div>
             )
           })}
         </div>
       )}
+
+      {/* Shared hidden photo input (targeted per chimney) */}
+      <input ref={photoInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPhotoChange} />
 
       {/* ── Gap annotation edit sheet ─────────────────────────────── */}
       {gapEdit && (

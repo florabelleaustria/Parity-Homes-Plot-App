@@ -5,7 +5,8 @@ import type { PlanCtx } from '@/components/FloorPlanSVG'
 import { FtInInput } from '@/components/FtInInput'
 import { ftInToInches, inchesToFtIn, ftInLabel } from '@/types/survey'
 import type { StaircaseData, StaircaseType } from '@/types/survey'
-import { Trash2, ChevronLeft, Plus } from 'lucide-react'
+import { compressPhoto } from '@/lib/photo'
+import { Trash2, ChevronLeft, Plus, Camera, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const STAIR_C = '#3A5FA3'
@@ -21,67 +22,79 @@ const DIRECTIONS = [
   { label: '↓', rotation: 180 as const },
   { label: '←', rotation: 270 as const },
 ]
-const TYPE_DEFAULTS: Record<StaircaseType, { w: number; l: number }> = {
+const TYPE_DEFAULTS: Record<StaircaseType, { w: number; l: number; l2?: number }> = {
   'straight': { w: 36, l: 120 },
-  'l-shaped': { w: 60, l: 72  },
-  'u-shaped': { w: 84, l: 96  },
+  'l-shaped': { w: 36, l: 108, l2: 84 },
+  'u-shaped': { w: 84, l: 120 },
 }
 
-// ── Geometry ────────────────────────────────────────────────────────
+// ── Geometry (all dimensions in full inches, shape centred at origin) ──
 
-function buildStaircase(type: StaircaseType, hw: number, hl: number) {
+function buildStaircase(type: StaircaseType, w: number, l1: number, l2: number) {
   const treads: string[] = []
-  const numT  = Math.max(3, Math.round((hl * 2) / Math.max(hl * 0.15, 8)))
-  const tStep = (hl * 2) / numT
+  const tStep = Math.max(l1 * 0.075, 8)
 
   if (type === 'straight') {
-    for (let i = 1; i < numT; i++) treads.push(`M ${-hw},${-hl + i * tStep} L ${hw},${-hl + i * tStep}`)
+    const hw = w/2, hl = l1/2
+    const n = Math.max(3, Math.round(l1 / tStep))
+    for (let i = 1; i < n; i++) { const y = -hl + i*l1/n; treads.push(`M ${-hw},${y} L ${hw},${y}`) }
     return {
       outer: `M ${-hw},${-hl} L ${hw},${-hl} L ${hw},${hl} L ${-hw},${hl} Z`,
       treads,
-      arrow: [{ x: 0, y: hl * 0.7 }, { x: 0, y: -hl * 0.7 }],
+      arrow: [{ x: 0, y: hl*0.7 }, { x: 0, y: -hl*0.7 }],
     }
   }
+
   if (type === 'l-shaped') {
-    const lx = -hw, rx = hw, ty = -hl, by = hl
-    const run = Math.min(hw, hl) * 0.9
-    const ix = rx - run, iy = by - run
+    // Vertical leg on the right (thickness w, height l1); horizontal leg along
+    // the bottom (thickness w, length l2). Bounding box l2 × l1.
+    const halfX = l2/2, halfY = l1/2
+    const lx = -halfX, rx = halfX, ty = -halfY, by = halfY
+    const ix = rx - w   // inner edge of the vertical leg
+    const iy = by - w   // inner edge of the horizontal leg
     const outer = [`M ${ix},${ty}`,`L ${rx},${ty}`,`L ${rx},${by}`,`L ${lx},${by}`,`L ${lx},${iy}`,`L ${ix},${iy}`,'Z'].join(' ')
     const vn = Math.max(2, Math.round((iy - ty) / tStep))
-    for (let i = 1; i < vn; i++) treads.push(`M ${ix},${ty+i*(iy-ty)/vn} L ${rx},${ty+i*(iy-ty)/vn}`)
+    for (let i = 1; i < vn; i++) { const y = ty + i*(iy-ty)/vn; treads.push(`M ${ix},${y} L ${rx},${y}`) }
     const hn = Math.max(2, Math.round((ix - lx) / tStep))
-    for (let i = 1; i < hn; i++) treads.push(`M ${lx+i*(ix-lx)/hn},${iy} L ${lx+i*(ix-lx)/hn},${by}`)
-    for (let k = 1; k <= 3; k++) {
-      const angle = (Math.PI / 2) * (k / 4)
-      const reach = Math.hypot(rx - ix, by - iy)
-      treads.push(`M ${ix},${iy} L ${Math.min(ix+Math.cos(angle)*reach,rx)},${Math.min(iy+Math.sin(angle)*reach,by)}`)
-    }
-    const cx2 = (ix+rx)/2, cy2 = (iy+by)/2
-    return { outer, treads, arrow: [{x:lx+tStep*.6,y:cy2},{x:cx2,y:cy2},{x:cx2,y:ty+tStep*.6}] }
+    for (let i = 1; i < hn; i++) { const x = lx + i*(ix-lx)/hn; treads.push(`M ${x},${iy} L ${x},${by}`) }
+    const arrow = [
+      { x: lx + w*0.6, y: by - w/2 },
+      { x: rx - w/2,   y: by - w/2 },
+      { x: rx - w/2,   y: ty + w*0.6 },
+    ]
+    return { outer, treads, arrow }
   }
-  // u-shaped
-  const aw = hw*0.42, bot = hl*0.24, aty = -hl, aby = hl-bot
-  const outer = [
-    `M ${-hw},${aty} L ${-hw+aw},${aty} L ${-hw+aw},${aby} L ${-hw},${aby} Z`,
-    `M ${hw-aw},${aty} L ${hw},${aty} L ${hw},${aby} L ${hw-aw},${aby} Z`,
-    `M ${-hw},${aby} L ${hw},${aby} L ${hw},${hl} L ${-hw},${hl} Z`,
-  ].join(' ')
-  const vn2 = Math.max(2, Math.round((aby-aty)/tStep))
-  for (let i = 1; i < vn2; i++) {
-    const y = aty+i*(aby-aty)/vn2
-    treads.push(`M ${-hw},${y} L ${-hw+aw},${y}`, `M ${hw-aw},${y} L ${hw},${y}`)
+
+  // u-shaped — solid footprint, two flights split by a centre wall with a
+  // bottom landing connecting them (no open well in the middle).
+  const hw = w/2, hl = l1/2
+  const landDepth = Math.min(l1 * 0.42, w)
+  const landY = hl - landDepth
+  const outer = `M ${-hw},${-hl} L ${hw},${-hl} L ${hw},${hl} L ${-hw},${hl} Z`
+  treads.push(`M 0,${-hl} L 0,${landY}`)              // centre wall between flights
+  treads.push(`M ${-hw},${landY} L ${hw},${landY}`)   // landing edge
+  const vn = Math.max(2, Math.round((landY + hl) / tStep))
+  for (let i = 1; i < vn; i++) {
+    const y = -hl + i*(landY+hl)/vn
+    treads.push(`M ${-hw},${y} L 0,${y}`, `M 0,${y} L ${hw},${y}`)
   }
-  const ty2 = (aby+hl)/2
-  return {
-    outer, treads,
-    arrow: [{x:hw-aw/2,y:aty+tStep*.8},{x:hw-aw/2,y:ty2},{x:-(hw-aw/2),y:ty2},{x:-(hw-aw/2),y:aty+tStep*.8}],
-  }
+  const midLand = (landY + hl) / 2
+  const arrow = [
+    { x: -hw*0.5, y: -hl + tStep*0.8 },
+    { x: -hw*0.5, y: midLand },
+    { x:  hw*0.5, y: midLand },
+    { x:  hw*0.5, y: -hl + tStep*0.8 },
+  ]
+  return { outer, treads, arrow }
 }
 
-function halfExtents(s: { width: { ft: number; in: number }; length: { ft: number; in: number }; rotation: number }) {
-  const hw = ftInToInches(s.width)/2, hl = ftInToInches(s.length)/2
+function halfExtents(s: StaircaseData) {
+  const w = ftInToInches(s.width), l1 = ftInToInches(s.length)
+  const l2 = s.length2 ? ftInToInches(s.length2) : l1
+  const baseX = s.type === 'l-shaped' ? l2/2 : w/2
+  const baseY = l1/2
   const v = s.rotation === 0 || s.rotation === 180
-  return { halfX: v ? hw : hl, halfY: v ? hl : hw }
+  return { halfX: v ? baseX : baseY, halfY: v ? baseY : baseX }
 }
 
 function svgPointOf(svg: SVGSVGElement|null, cx: number, cy: number) {
@@ -93,9 +106,10 @@ function svgPointOf(svg: SVGSVGElement|null, cx: number, cy: number) {
 
 // Renders the stair shape centred at origin (caller applies translate)
 function StairShape({ sc, wallW }: { sc: StaircaseData; wallW: number }) {
-  const hw = ftInToInches(sc.width)/2, hl = ftInToInches(sc.length)/2
-  const { outer, treads, arrow } = buildStaircase(sc.type, hw, hl)
-  const sz = Math.max(hw,hl)*0.11
+  const w = ftInToInches(sc.width), l1 = ftInToInches(sc.length)
+  const l2 = sc.length2 ? ftInToInches(sc.length2) : l1
+  const { outer, treads, arrow } = buildStaircase(sc.type, w, l1, l2)
+  const sz = Math.max(w, l1, l2)*0.11
   const tip = arrow[arrow.length-1], prev = arrow[arrow.length-2]
   const len2 = Math.hypot(tip.x-prev.x,tip.y-prev.y)||1
   const ux=(tip.x-prev.x)/len2, uy=(tip.y-prev.y)/len2, px=-uy, py=ux
@@ -144,6 +158,7 @@ export function Step9Staircase({ onSkip }: { onSkip?: () => void }) {
   })
   const [activeId, setActiveId] = useState<string|null>(null)
   const planDimsRef = useRef<{ W: number; H: number }|null>(null)
+  const photoInputRef = useRef<HTMLInputElement>(null)
 
   if (!fd) return null
   const staircases = fd.interiorFeatures.staircases ?? []
@@ -154,11 +169,28 @@ export function Step9Staircase({ onSkip }: { onSkip?: () => void }) {
   // Drop a default staircase at plan centre and jump straight into editing it.
   const addAndEdit = (type: StaircaseType = 'straight') => {
     const d = TYPE_DEFAULTS[type]
-    addStaircase({ type, rotation: 0, flipped: false, xPct: 0.5, yPct: 0.5, width: inchesToFtIn(d.w), length: inchesToFtIn(d.l) })
+    addStaircase({
+      type, rotation: 0, flipped: false, xPct: 0.5, yPct: 0.5,
+      width: inchesToFtIn(d.w), length: inchesToFtIn(d.l),
+      length2: d.l2 ? inchesToFtIn(d.l2) : undefined,
+    })
     setActiveId('__last__')
     setPhase('edit')
   }
   const patch = (p: Partial<Omit<StaircaseData,'id'>>) => { if (active) updateStaircase(active.id, p) }
+  const onStairPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file && active) {
+      try { updateStaircase(active.id, { photoUrl: await compressPhoto(file) }) }
+      catch (err) { console.error('Photo failed', err) }
+    }
+    e.target.value = ''
+  }
+  // Switch type, resetting to that type's typical dimensions.
+  const setType = (type: StaircaseType) => {
+    const d = TYPE_DEFAULTS[type]
+    patch({ type, width: inchesToFtIn(d.w), length: inchesToFtIn(d.l), length2: d.l2 ? inchesToFtIn(d.l2) : undefined })
+  }
 
   // Tap the plan to move the active staircase there.
   const handlePlanClick = (xSvg: number, ySvg: number, W: number, H: number) => {
@@ -236,7 +268,7 @@ export function Step9Staircase({ onSkip }: { onSkip?: () => void }) {
         {/* Type — switching resets to that type's typical size */}
         <div className="flex gap-2">
           {TYPES.map(({ key, label, desc }) => (
-            <button key={key} onClick={() => patch({ type: key, width: inchesToFtIn(TYPE_DEFAULTS[key].w), length: inchesToFtIn(TYPE_DEFAULTS[key].l) })}
+            <button key={key} onClick={() => setType(key)}
               className={cn('flex-1 py-2.5 px-1 flex flex-col items-center gap-0.5 rounded-xl text-sm font-semibold border-2 transition-all',
                 active.type === key ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-500 hover:border-plot-300')}>
               <span>{label}</span><span className="text-xs font-normal opacity-70">{desc}</span>
@@ -291,16 +323,39 @@ export function Step9Staircase({ onSkip }: { onSkip?: () => void }) {
           }}
         </FloorPlanSVG>
 
-        {/* Dimensions */}
+        {/* Dimensions — L-shape gets two leg lengths */}
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-neutral-700">Size</h3>
-          <div className="grid grid-cols-2 gap-2">
-            <FtInInput compact label="Width" value={active.width}
-              onChange={v => patch({ width: v })} />
-            <FtInInput compact label="Length" value={active.length}
-              onChange={v => patch({ length: v })} />
-          </div>
+          {active.type === 'l-shaped' ? (
+            <div className="grid grid-cols-3 gap-2">
+              <FtInInput compact label="Width" value={active.width} onChange={v => patch({ width: v })} />
+              <FtInInput compact label="Length 1" value={active.length} onChange={v => patch({ length: v })} />
+              <FtInInput compact label="Length 2" value={active.length2 ?? inchesToFtIn(84)} onChange={v => patch({ length2: v })} />
+            </div>
+          ) : (
+            <div className="grid grid-cols-2 gap-2">
+              <FtInInput compact label="Width" value={active.width} onChange={v => patch({ width: v })} />
+              <FtInInput compact label="Length" value={active.length} onChange={v => patch({ length: v })} />
+            </div>
+          )}
         </div>
+
+        {/* On-site photo */}
+        {active.photoUrl ? (
+          <div className="relative">
+            <img src={active.photoUrl} alt="Staircase" className="w-full rounded-lg object-cover max-h-44" />
+            <button onClick={() => patch({ photoUrl: undefined })}
+              className="absolute top-2 right-2 flex items-center gap-1 bg-black/55 text-white text-xs font-medium px-2.5 py-1 rounded-lg hover:bg-black/75 transition-colors">
+              <X size={12} /> Remove
+            </button>
+          </div>
+        ) : (
+          <button onClick={() => photoInputRef.current?.click()}
+            className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl border-2 border-dashed border-neutral-300 text-neutral-500 hover:border-plot-400 hover:text-plot-600 transition-colors text-sm font-medium">
+            <Camera size={16} /> Add staircase photo
+          </button>
+        )}
+        <input ref={photoInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onStairPhoto} />
 
         {/* Navigation */}
         <div className="flex gap-2">

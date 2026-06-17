@@ -1,5 +1,5 @@
-import type { Opening, OpeningSide, OpeningDims, Survey, VestibuleData, FloorData } from '@/types/survey'
-import { ftInToInches, inchesToFtIn, defaultOpeningDims } from '@/types/survey'
+import type { Opening, OpeningSide, OpeningDims, Survey, VestibuleData, FloorData, FloorKey } from '@/types/survey'
+import { ftInToInches, inchesToFtIn, defaultOpeningDims, floorKeysFor } from '@/types/survey'
 import { getShapePoints } from '@/lib/geometry'
 import { buildWalls, type WallSeg } from '@/lib/planUtils'
 
@@ -93,6 +93,40 @@ export function frontVestibule(side: OpeningSide, prev?: VestibuleData): Vestibu
     width: prev?.width ?? toFI(DEFAULT_VEST_W),
     depth: prev?.depth ?? toFI(DEFAULT_VEST_D),
   }
+}
+
+/**
+ * Convert door openings to windows at the same position. Upper floors and the
+ * basement get a window wherever the first floor has a door, so openings line
+ * up vertically in elevation. Fresh ids so floors never share identities.
+ */
+function toWindows(openings: Opening[]): Opening[] {
+  return openings.map(o => o.type === 'door'
+    ? { ...o, id: mkId(), type: 'window' as const, sillHeight: toFI(WIN_SILL) }
+    : { ...o, id: mkId() })
+}
+
+/**
+ * Openings for every floor, derived so they align in elevation:
+ *  · F1        — doors + windows as drawn.
+ *  · F2 / F3   — every F1 opening, doors converted to windows (same place).
+ *  · Basement  — only the front openings, as windows.
+ */
+export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record<FloorKey, Opening[]> {
+  const W = planWidthIn(survey)
+  const vestW = vestWidthIn(survey)
+  const frontSide = survey.frontOpeningSide
+  const rearSide = (survey.rearOpeningConfig as OpeningSide) ?? 'left'
+  const f1Front = frontOpenings(W, frontSide, true, dims, vestW)
+  const f1Rear  = rearOpenings({ layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline }, rearSide, true, dims)
+
+  const result: Record<FloorKey, Opening[]> = { basement: [], f1: [], f2: [], f3: [] }
+  for (const key of floorKeysFor(survey)) {
+    if (key === 'f1')            result[key] = [...f1Front, ...f1Rear]
+    else if (key === 'basement') result[key] = toWindows(f1Front)              // front windows only
+    else                         result[key] = [...toWindows(f1Front), ...toWindows(f1Rear)]
+  }
+  return result
 }
 
 /** The horizontal indent (step) wall in the rear half of a p-/l-wall plan, if any. */

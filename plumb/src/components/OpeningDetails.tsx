@@ -10,6 +10,8 @@ import type { FtIn, OpeningDims } from '@/types/survey'
 
 interface Props {
   which: 'front' | 'rear'
+  /** Rendered between the opening dimensions and the facade photo (e.g. the gap chips). */
+  interlude?: React.ReactNode
 }
 
 /**
@@ -17,7 +19,7 @@ interface Props {
  * free-notes field. Shared by the Front-Door (step 4) and Rear-Door (step 5)
  * screens.
  */
-export function OpeningDetails({ which }: Props) {
+export function OpeningDetails({ which, interlude }: Props) {
   const { activeSurvey, activeFloor, activeStep, setOpeningDim, setVestibuleDim, setExteriorPhoto, setStepNote } = useSurveyStore()
   const survey = activeSurvey()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -86,6 +88,9 @@ export function OpeningDetails({ which }: Props) {
           )}
         </div>
       </div>
+
+      {/* Interlude — door/window gaps come before the photo & notes */}
+      {interlude}
 
       {/* Facade photo */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4">

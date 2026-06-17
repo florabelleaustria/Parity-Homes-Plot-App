@@ -78,6 +78,7 @@ export interface ChimneyData {
   rotation?: 0 | 90 | 180 | 270
   gapAbove?: FtIn  // annotation: gap above chimney (not to scale)
   gapBelow?: FtIn  // annotation: gap below chimney (not to scale)
+  photoUrl?: string  // on-site photo of the chimney
 }
 
 export interface VestibuleData {
@@ -95,10 +96,12 @@ export interface StaircaseData {
   yPct: number              // center y as fraction (0–1)
   rotation: 0 | 90 | 180 | 270
   width: FtIn
-  length: FtIn
+  length: FtIn              // L-shape: length of the first (vertical) leg
+  length2?: FtIn            // L-shape only: length of the second (horizontal) leg
   flipped?: boolean         // mirror the shape horizontally
   gapAbove?: FtIn
   gapBelow?: FtIn
+  photoUrl?: string         // on-site photo of the staircase
 }
 
 export interface FloorInteriorFeatures {
@@ -205,13 +208,12 @@ export function floorKeysFor(survey: Survey): FloorKey[] {
 }
 
 export function floorData(survey: Survey, key: FloorKey): FloorData {
-  const isTop = key === 'f3'
+  // Every floor shares the building footprint (incl. the rear bump-out) so the
+  // openings line up in elevation from basement to top floor.
   return {
-    layout: isTop ? 'flatback' : survey.layout,
-    mirrored: isTop ? false : survey.mirrored,
-    outline: isTop
-      ? { ...emptyOutline(), width: survey.outline.width, length: survey.outline.length }
-      : survey.outline,
+    layout: survey.layout,
+    mirrored: survey.mirrored,
+    outline: survey.outline,
     frontOpeningSide: survey.frontOpeningSide,
     rearOpeningConfig: survey.rearOpeningConfig,
     openings: survey.openings[key] ?? [],

@@ -6,35 +6,32 @@ import type {
 } from '@/types/survey'
 import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims } from '@/types/survey'
 import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
-import { frontOpenings, frontVestibule, rearOpenings, planWidthIn, vestWidthIn, openingDimsOf } from '@/lib/openingPresets'
+import { buildAllFloorOpenings, frontVestibule, openingDimsOf } from '@/lib/openingPresets'
 
 // ── Opening regeneration (shared by the door-side and dimension actions) ──
+// Rebuild every floor's openings from the current front/rear sides + dims so
+// they stay aligned in elevation (F1 doors → F2/F3 windows, basement front-only).
+function regenAll(survey: Survey, dims: OpeningDims): Survey {
+  return { ...survey, openings: buildAllFloorOpenings(survey, dims) }
+}
+
 function regenFront(survey: Survey, side: OpeningSide, dims: OpeningDims): Survey {
-  const W = planWidthIn(survey)
-  const vestW = vestWidthIn(survey)
-  const newOpenings = { ...survey.openings }
-  for (const key of floorKeysFor(survey)) {
-    const others = (survey.openings[key] ?? []).filter(o => o.wall !== 'front')
-    newOpenings[key] = [...others, ...frontOpenings(W, side, key === 'f1', dims, vestW)]
-  }
   // Auto-place a default vestibule on the front-door corner (F1 only); side
   // follows the door, keep existing dimensions if the user already set them.
   const f1Feat = survey.interiorFeatures?.f1 ?? emptyInteriorFeatures()
-  const newInterior = {
-    ...survey.interiorFeatures,
-    f1: { ...f1Feat, vestibule: frontVestibule(side, f1Feat.vestibule) },
+  const withSide: Survey = {
+    ...survey,
+    frontOpeningSide: side,
+    interiorFeatures: {
+      ...survey.interiorFeatures,
+      f1: { ...f1Feat, vestibule: frontVestibule(side, f1Feat.vestibule) },
+    },
   }
-  return { ...survey, frontOpeningSide: side, openings: newOpenings, interiorFeatures: newInterior }
+  return regenAll(withSide, dims)
 }
 
 function regenRear(survey: Survey, side: OpeningSide, dims: OpeningDims): Survey {
-  const newOpenings = { ...survey.openings }
-  for (const key of floorKeysFor(survey)) {
-    // Keep front-wall openings; rebuild the rear door + rear/indent windows.
-    const others = (survey.openings[key] ?? []).filter(o => o.wall === 'front')
-    newOpenings[key] = [...others, ...rearOpenings(floorData(survey, key), side, key === 'f1', dims)]
-  }
-  return { ...survey, rearOpeningConfig: side, openings: newOpenings }
+  return regenAll({ ...survey, rearOpeningConfig: side }, dims)
 }
 
 interface SurveyStore {

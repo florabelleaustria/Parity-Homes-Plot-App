@@ -69,10 +69,12 @@ export function VestibuleLayer({ vestibule, W, H, wallW, scale, showLabel = true
       <line x1={sideX} y1={vTop} x2={sideX} y2={H - inset}
         stroke={WALL_C} strokeWidth={vestW} strokeLinecap="butt" />
 
-      {/* Interior door — drawn with the same DoorSVG symbol as every other door on the plan */}
+      {/* Interior door — drawn exactly like the front entry door: same inward
+          swing and the same arc sweep (the front wall's sweep is 1), so the two
+          door symbols read identically. */}
       {showDoor && (
         <DoorSVG
-          hx={openStart} hy={vTop} ux={1} uy={0} nx={0} ny={-1} w={doorW} sweep={0}
+          hx={openStart} hy={vTop} ux={1} uy={0} nx={0} ny={-1} w={doorW} sweep={1}
           hingeRight={side === 'right'} swingOut={false}
         />
       )}

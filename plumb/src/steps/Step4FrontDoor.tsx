@@ -109,15 +109,15 @@ export function Step4FrontDoor() {
         Entry door + 2 front windows + vestibule · shown on the 1st floor plan
       </p>
 
-      <OpeningDetails which="front" />
-
-      <div className="pt-2 border-t border-neutral-100">
-        <h3 className="text-sm font-semibold text-neutral-900">Window gaps</h3>
-        <p className="text-xs text-neutral-500 mt-0.5 mb-3">
-          Tap a chip to record the gap between the windows and out to the corner.
-        </p>
-        <OpeningGapPlan fd={floor} openings={floor.openings.filter(o => o.wall === 'front')} cropWall="front" />
-      </div>
+      <OpeningDetails which="front" interlude={
+        <div className="pt-2 border-t border-neutral-100">
+          <h3 className="text-sm font-semibold text-neutral-900">Window gaps</h3>
+          <p className="text-xs text-neutral-500 mt-0.5 mb-3">
+            Tap a chip to record the gap between the windows and out to the corner.
+          </p>
+          <OpeningGapPlan fd={floor} openings={floor.openings.filter(o => o.wall === 'front')} cropWall="front" />
+        </div>
+      } />
     </div>
   )
 }
