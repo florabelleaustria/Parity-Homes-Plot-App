@@ -30,8 +30,10 @@ export function OpeningGapPlan({ fd, openings, hint }: Props) {
     <>
       <FloorPlanSVG fd={fd} hint={hint}>
         {(ctx) => {
-          const { wallList, scale } = ctx
+          const { wallList, scale, shape } = ctx
           const fs = scale * 0.030
+          const pad = shape.pad
+          const sw = scale * 0.005
 
           return (
             <>
@@ -40,14 +42,19 @@ export function OpeningGapPlan({ fd, openings, hint }: Props) {
                 if (!wall) return null
                 const start = ftInToInches(op.offsetFromEdge)
                 const w = ftInToInches(op.width)
-                const mx = wall.x1 + wall.ux * (start + w / 2)
-                const my = wall.y1 + wall.uy * (start + w / 2)
-                const off = scale * 0.07
-                const cx = mx - wall.nx * off
-                const cy = my - wall.ny * off
+                // Anchor on the wall, at the opening's centre.
+                const ax = wall.x1 + wall.ux * (start + w / 2)
+                const ay = wall.y1 + wall.uy * (start + w / 2)
+                // Leader runs straight out from the wall (away from the building),
+                // past the outline dimension line, to a callout box near the margin —
+                // same idea as the width/length dimension callouts, one per opening.
+                const ox = -wall.nx, oy = -wall.ny
+                const dist = pad * 0.78
+                const cx = ax + ox * dist
+                const cy = ay + oy * dist
                 const label = op.gap && ftInToInches(op.gap) > 0 ? ftInLabel(op.gap) : 'Gap?'
-                const tw = label.length * fs * 0.6 + fs * 0.9
-                const th = fs * 1.5
+                const tw = label.length * fs * 0.62 + fs * 1.1
+                const th = fs * 1.6
 
                 return (
                   <g key={op.id} style={{ cursor: 'pointer' }}
@@ -57,8 +64,10 @@ export function OpeningGapPlan({ fd, openings, hint }: Props) {
                       val: op.gap ?? { ft: 0, in: 0 },
                     })}
                   >
-                    <rect x={cx - tw / 2} y={cy - th / 2} width={tw} height={th} rx={th / 2}
-                      fill="white" stroke={ACCENT} strokeWidth={scale * 0.004} />
+                    <line x1={ax} y1={ay} x2={cx} y2={cy} stroke={ACCENT} strokeWidth={sw} />
+                    <circle cx={ax} cy={ay} r={sw * 1.6} fill={ACCENT} />
+                    <rect x={cx - tw / 2} y={cy - th / 2} width={tw} height={th} rx={sw * 1.6}
+                      fill="white" stroke={ACCENT} strokeWidth={sw} />
                     <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central"
                       fontSize={fs} fontWeight="600" fontFamily="system-ui,sans-serif" fill={ACCENT}>
                       {label}

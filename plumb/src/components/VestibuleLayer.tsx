@@ -11,7 +11,9 @@ interface Props {
   wallW: number
   scale: number
   showLabel?: boolean
-  /** Draw the interior swing door on the vestibule back wall (off for compact thumbnails). */
+  /** Draw the interior swing door on the vestibule back wall. Off by default —
+   *  at this small footprint its arc visually tangles with the front entry
+   *  door's arc, so we just show the doorway as a plain gap in the wall. */
   showDoor?: boolean
   /** Width (inches) of the actual front entry door — keeps the interior door symbol the exact same size as the front door's. Falls back to a heuristic when omitted. */
   doorWidthIn?: number
@@ -22,7 +24,7 @@ interface Props {
  * Shared by the door-location steps and any plan that wants to preview it.
  * Coordinate system matches FloorPlanSVG: y=0 is REAR, y=H is FRONT.
  */
-export function VestibuleLayer({ vestibule, W, H, wallW, scale, showLabel = true, showDoor = true, doorWidthIn }: Props) {
+export function VestibuleLayer({ vestibule, W, H, wallW, scale, showLabel = true, showDoor = false, doorWidthIn }: Props) {
   const side = vestibule.side ?? 'left'
   const wIn = ftInToInches(vestibule.width)
   const dIn = ftInToInches(vestibule.depth)
@@ -54,20 +56,14 @@ export function VestibuleLayer({ vestibule, W, H, wallW, scale, showLabel = true
         fill="#FEF3E2" stroke="none" opacity={0.9}
       />
 
-      {/* Back wall — split around the interior door, or solid when the door is hidden.
-          Same colour as the main exterior walls so the amber door symbol reads
-          clearly against it, instead of blending into an orange-on-orange wall. */}
-      {showDoor ? (
-        <>
-          <line x1={backX1} y1={vTop} x2={openStart} y2={vTop}
-            stroke={WALL_C} strokeWidth={vestW} strokeLinecap="butt" />
-          <line x1={openEnd} y1={vTop} x2={backX2} y2={vTop}
-            stroke={WALL_C} strokeWidth={vestW} strokeLinecap="butt" />
-        </>
-      ) : (
-        <line x1={backX1} y1={vTop} x2={backX2} y2={vTop}
-          stroke={WALL_C} strokeWidth={vestW} strokeLinecap="butt" />
-      )}
+      {/* Back wall — split to leave a plain doorway gap into the vestibule.
+          Same colour as the main exterior walls. The swing leaf/arc is only
+          drawn when showDoor is set — at this footprint it tangles visually
+          with the front entry door's arc, so a plain gap reads more cleanly. */}
+      <line x1={backX1} y1={vTop} x2={openStart} y2={vTop}
+        stroke={WALL_C} strokeWidth={vestW} strokeLinecap="butt" />
+      <line x1={openEnd} y1={vTop} x2={backX2} y2={vTop}
+        stroke={WALL_C} strokeWidth={vestW} strokeLinecap="butt" />
 
       {/* Side wall */}
       <line x1={sideX} y1={vTop} x2={sideX} y2={H - inset}
