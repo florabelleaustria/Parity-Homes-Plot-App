@@ -36,6 +36,13 @@ interface FloorPlanSVGProps {
   mini?: boolean
   /** With `mini`: crop to the front or rear room so that wall's openings read large. */
   focusWall?: 'front' | 'rear'
+  /**
+   * Zoom in on the front or rear wall WITHOUT the tiny "mini" margins —
+   * keeps the full outline-dimension pad so dimension lines/leaders drawn
+   * outside the wall still fit. For a static, pre-zoomed view that needs no
+   * manual pan/zoom (e.g. tap-to-edit gap callouts).
+   */
+  cropWall?: 'front' | 'rear'
   /** Force outline dimension annotations on even in `mini` thumbnails. */
   showDims?: boolean
   /** Drawn after the floor fill but BEFORE wall openings (e.g. vestibule partitions). */
@@ -124,8 +131,8 @@ function renderWall(wall: WallSeg, openings: Opening[], wallW: number) {
   return <g key={`wall-${wall.side}`}>{parts}</g>
 }
 
-export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, staticView: staticViewProp, mini, focusWall, showDims, underlay, children }: FloorPlanSVGProps) {
-  const staticView = staticViewProp || mini
+export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, staticView: staticViewProp, mini, focusWall, cropWall, showDims, underlay, children }: FloorPlanSVGProps) {
+  const staticView = staticViewProp || mini || !!cropWall
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const svgRef = useRef<SVGSVGElement>(null)
@@ -160,6 +167,17 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
     return `${-pad} ${topY - pad} ${W + pad * 2} ${focus + pad * 2}`
   })()
   const [, , miniW, miniH] = miniViewBox.split(' ').map(Number)
+
+  // Zoomed-in static crop on the front/rear wall, keeping the full outline
+  // pad (so dimension lines/leaders drawn outside the wall still fit).
+  const cropVDepth = fd.interiorFeatures.vestibule ? ftInToInches(fd.interiorFeatures.vestibule.depth) : 48
+  const cropFocus = Math.min(H, Math.max(cropVDepth + 168, 220))
+  const cropViewBox = (() => {
+    if (!cropWall) return shape.viewBox
+    const pad = shape.pad
+    const topY = cropWall === 'front' ? H - cropFocus : 0
+    return `${-pad} ${topY - pad} ${W + pad * 2} ${cropFocus + pad * 2}`
+  })()
 
   const zvbW = vbW / zoom
   const zvbH = vbH / zoom
@@ -294,11 +312,14 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
         className={mini
           ? 'relative w-full rounded-xl bg-white overflow-hidden'
           : 'relative w-full rounded-2xl border border-neutral-200 bg-white overflow-hidden shadow-card ring-1 ring-black/[0.02]'}
-        style={mini ? { aspectRatio: `${miniW} / ${miniH}` } : { height: 'min(58vh, 460px)' }}
+        style={mini
+          ? { aspectRatio: `${miniW} / ${miniH}` }
+          : cropWall ? { aspectRatio: `${W + shape.pad * 2} / ${cropFocus + shape.pad * 2}` }
+          : { height: 'min(58vh, 460px)' }}
       >
         <svg
           ref={svgRef}
-          viewBox={mini ? miniViewBox : staticView ? shape.viewBox : zViewBox}
+          viewBox={mini ? miniViewBox : cropWall ? cropViewBox : staticView ? shape.viewBox : zViewBox}
           preserveAspectRatio="xMidYMid meet"
           className="w-full h-full"
           xmlns="http://www.w3.org/2000/svg"

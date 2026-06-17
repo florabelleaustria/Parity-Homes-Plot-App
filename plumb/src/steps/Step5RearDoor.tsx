@@ -112,7 +112,7 @@ export function Step5RearDoor() {
         <p className="text-xs text-neutral-500 mt-0.5 mb-3">
           Tap a chip to record the measured gap from each opening to the nearest corner.
         </p>
-        <OpeningGapPlan fd={floor} openings={floor.openings.filter(o => o.wall !== 'front')} />
+        <OpeningGapPlan fd={floor} openings={floor.openings.filter(o => o.wall !== 'front')} cropWall="rear" />
       </div>
     </div>
   )

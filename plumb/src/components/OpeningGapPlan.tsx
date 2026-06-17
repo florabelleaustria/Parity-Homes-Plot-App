@@ -12,7 +12,23 @@ interface Props {
   fd: FloorData
   /** Pre-filtered openings to show gap chips for (e.g. all front-wall openings). */
   openings: Opening[]
+  /** Zoom the plan in on this wall's room — no pan/zoom needed to reach the chips. */
+  cropWall?: 'front' | 'rear'
   hint?: string
+}
+
+/** Only the outermost opening on each wall gets a corner gap — an opening
+ *  sandwiched between two others has no adjacent corner to measure to. */
+function cornerOpenings(openings: Opening[]): Opening[] {
+  const byWall = new Map<string, Opening[]>()
+  for (const o of openings) byWall.set(o.wall, [...(byWall.get(o.wall) ?? []), o])
+  const out: Opening[] = []
+  for (const list of byWall.values()) {
+    const sorted = [...list].sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
+    out.push(sorted[0])
+    if (sorted.length > 1) out.push(sorted[sorted.length - 1])
+  }
+  return out
 }
 
 /**
@@ -20,15 +36,16 @@ interface Props {
  * on-site gap to the nearest corner. Purely an annotation — like the
  * chimney's gap chips, it never moves the drawn opening.
  */
-export function OpeningGapPlan({ fd, openings, hint }: Props) {
+export function OpeningGapPlan({ fd, openings, cropWall, hint }: Props) {
   const { updateOpening } = useSurveyStore()
   const [edit, setEdit] = useState<{ id: string; label: string; val: FtIn } | null>(null)
 
-  if (!openings.length) return null
+  const visible = cornerOpenings(openings)
+  if (!visible.length) return null
 
   return (
     <>
-      <FloorPlanSVG fd={fd} hint={hint}>
+      <FloorPlanSVG fd={fd} hint={hint} cropWall={cropWall}>
         {(ctx) => {
           const { wallList, scale, shape } = ctx
           const fs = scale * 0.030
@@ -37,12 +54,13 @@ export function OpeningGapPlan({ fd, openings, hint }: Props) {
 
           return (
             <>
-              {openings.map((op) => {
+              {visible.map((op) => {
                 const wall = wallList.find(w => w.side === op.wall)
                 if (!wall) return null
-                const start = ftInToInches(op.offsetFromEdge)
-                const w = ftInToInches(op.width)
-                // Anchor on the wall, at the opening's centre.
+                // Match the exact clamps FloorPlanSVG's renderWall() uses, so the
+                // leader anchors on the wall at the symbol's true rendered centre.
+                const start = Math.min(ftInToInches(op.offsetFromEdge), wall.len)
+                const w = Math.min(Math.max(ftInToInches(op.width), 6), wall.len - start)
                 const ax = wall.x1 + wall.ux * (start + w / 2)
                 const ay = wall.y1 + wall.uy * (start + w / 2)
                 // Leader runs straight out from the wall (away from the building),
