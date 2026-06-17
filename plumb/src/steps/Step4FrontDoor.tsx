@@ -4,6 +4,7 @@ import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { OpeningDetails } from '@/components/OpeningDetails'
+import { OpeningGapPlan } from '@/components/OpeningGapPlan'
 import { frontDoorWidthIn, frontOpenings, frontVestibule, planWidthIn } from '@/lib/openingPresets'
 import { defaultOpeningDims, ftInToInches } from '@/types/survey'
 import type { FloorData, OpeningSide } from '@/types/survey'
@@ -108,6 +109,14 @@ export function Step4FrontDoor() {
       </p>
 
       <OpeningDetails which="front" />
+
+      <div className="pt-2 border-t border-neutral-100">
+        <h3 className="text-sm font-semibold text-neutral-900">Gap to corner</h3>
+        <p className="text-xs text-neutral-500 mt-0.5 mb-3">
+          Tap a chip to record the measured gap from each opening to the nearest corner.
+        </p>
+        <OpeningGapPlan fd={floor} openings={floor.openings.filter(o => o.wall === 'front')} />
+      </div>
     </div>
   )
 }

@@ -34,6 +34,7 @@ export interface Opening {
   headerHeight: FtIn
   hingeRight?: boolean   // doors: hinge at the right end of the opening instead of left
   swingOut?: boolean     // doors: leaf swings outward (exterior) instead of inward
+  gap?: FtIn             // annotation: measured gap to the nearest corner (not to scale)
 }
 
 export interface OutlineDimensions {
