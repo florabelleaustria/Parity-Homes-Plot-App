@@ -165,8 +165,8 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     },
 
     setStep: (step) => set({ activeStep: step }),
-    setFloor: (floor) => set({ activeFloor: floor, activeStep: floor === 'f1' ? 1 : 7 }),
-    nextStep: () => set(s => ({ activeStep: Math.min(s.activeStep + 1, 8) })),
+    setFloor: (floor) => set({ activeFloor: floor, activeStep: floor === 'f1' ? 1 : 6 }),
+    nextStep: () => set(s => ({ activeStep: Math.min(s.activeStep + 1, 7) })),
     prevStep: () => set(s => ({ activeStep: Math.max(s.activeStep - 1, 1) })),
 
     setAddress: (address) => mutate(s => ({ ...s, address })),

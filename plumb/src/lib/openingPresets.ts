@@ -69,7 +69,7 @@ export function frontOpenings(W: number, side: OpeningSide, includeDoor: boolean
     id: mkId(), wall: 'front', type: 'door',
     offsetFromEdge: toFI(doorOff), width: toFI(doorW),
     sillHeight: toFI(0), headerHeight: toFI(doorH),
-    hingeRight: side === 'left', swingOut: false,
+    hingeRight: side === 'right', swingOut: false,
   }
   return [door, win1, win2]
 }
@@ -115,13 +115,18 @@ export function rearOpenings(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outlin
   const ww = Math.min(winW, Math.max(L * 0.3, 24))
   const dw = Math.min(doorW, L - ww - margin * 2)
 
+  // Centre the window in the leftover wall space beside the door (not flush to the far edge).
   let doorOff: number, winOff: number
   if (side === 'left') {
     doorOff = margin
-    winOff  = L - margin - ww
+    const remainStart = doorOff + dw + GAP
+    const remainEnd = L - margin
+    winOff = remainStart + (remainEnd - remainStart - ww) / 2
   } else {
-    winOff  = margin
     doorOff = L - margin - dw
+    const remainStart = margin
+    const remainEnd = doorOff - GAP
+    winOff = remainStart + (remainEnd - remainStart - ww) / 2
   }
 
   out.push({
@@ -135,7 +140,7 @@ export function rearOpenings(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outlin
       id: mkId(), wall: 'rear', type: 'door',
       offsetFromEdge: toFI(doorOff), width: toFI(dw),
       sillHeight: toFI(0), headerHeight: toFI(doorH),
-      hingeRight: side === 'right', swingOut: true,
+      hingeRight: side === 'right', swingOut: false,
     })
   }
 
