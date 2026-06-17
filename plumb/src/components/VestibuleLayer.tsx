@@ -1,8 +1,8 @@
 import { ftInToInches } from '@/types/survey'
 import type { VestibuleData } from '@/types/survey'
+import { DoorSVG, WALL_C } from '@/components/FloorPlanSVG'
 
-const VEST_C = '#C27C44'   // vestibule wall colour
-const DOOR_C = '#D4953A'   // door arc / leaf
+const VEST_C = '#C27C44'   // vestibule label colour
 
 interface Props {
   vestibule: VestibuleData
@@ -38,11 +38,6 @@ export function VestibuleLayer({ vestibule, W, H, wallW, scale, showLabel = true
   const vestCx  = (backX1 + backX2) / 2
   const openStart = vestCx - doorW / 2
   const openEnd   = vestCx + doorW / 2
-  const hingeX  = side === 'left' ? openStart : openEnd
-  const arcEndX = side === 'left' ? openEnd : openStart
-  const leafTipY = vTop - doorW
-  // Swing the leaf up into the main room (arc centred on the hinge).
-  const sweep: 0 | 1 = side === 'left' ? 0 : 1
 
   const fs = scale * 0.04
 
@@ -57,31 +52,31 @@ export function VestibuleLayer({ vestibule, W, H, wallW, scale, showLabel = true
         fill="#FEF3E2" stroke="none" opacity={0.9}
       />
 
-      {/* Back wall — split around the interior door, or solid when the door is hidden */}
+      {/* Back wall — split around the interior door, or solid when the door is hidden.
+          Same colour as the main exterior walls so the amber door symbol reads
+          clearly against it, instead of blending into an orange-on-orange wall. */}
       {showDoor ? (
         <>
           <line x1={backX1} y1={vTop} x2={openStart} y2={vTop}
-            stroke={VEST_C} strokeWidth={vestW} strokeLinecap="butt" />
+            stroke={WALL_C} strokeWidth={vestW} strokeLinecap="butt" />
           <line x1={openEnd} y1={vTop} x2={backX2} y2={vTop}
-            stroke={VEST_C} strokeWidth={vestW} strokeLinecap="butt" />
+            stroke={WALL_C} strokeWidth={vestW} strokeLinecap="butt" />
         </>
       ) : (
         <line x1={backX1} y1={vTop} x2={backX2} y2={vTop}
-          stroke={VEST_C} strokeWidth={vestW} strokeLinecap="butt" />
+          stroke={WALL_C} strokeWidth={vestW} strokeLinecap="butt" />
       )}
 
       {/* Side wall */}
       <line x1={sideX} y1={vTop} x2={sideX} y2={H - inset}
-        stroke={VEST_C} strokeWidth={vestW} strokeLinecap="butt" />
+        stroke={WALL_C} strokeWidth={vestW} strokeLinecap="butt" />
 
-      {/* Interior door — leaf + solid swing arc */}
+      {/* Interior door — drawn with the same DoorSVG symbol as every other door on the plan */}
       {showDoor && (
-        <>
-          <line x1={hingeX} y1={vTop} x2={hingeX} y2={leafTipY}
-            stroke={DOOR_C} strokeWidth={Math.max(vestW * 0.3, 1.5)} strokeLinecap="round" />
-          <path d={`M ${hingeX} ${leafTipY} A ${doorW} ${doorW} 0 0 ${sweep} ${arcEndX} ${vTop}`}
-            fill="none" stroke={DOOR_C} strokeWidth={Math.max(vestW * 0.22, 1)} />
-        </>
+        <DoorSVG
+          hx={openStart} hy={vTop} ux={1} uy={0} nx={0} ny={-1} w={doorW} sweep={0}
+          hingeRight={side === 'right'} swingOut={false}
+        />
       )}
 
       {showLabel && (

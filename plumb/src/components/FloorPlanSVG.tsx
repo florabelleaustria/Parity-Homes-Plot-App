@@ -9,7 +9,7 @@ import { CadGrid } from '@/components/CadGrid'
 import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
 
 // ─── visual constants ──────────────────────────────────────────────
-const WALL_C = '#2C3E50'
+export const WALL_C = '#2C3E50'
 const FILL_C = '#F7F2E8'
 const GREEN  = '#2C3E50'
 const ACCENT = '#D4953A'
@@ -44,7 +44,9 @@ interface FloorPlanSVGProps {
 }
 
 // ─── door / window symbols ─────────────────────────────────────────
-function DoorSVG({ hx, hy, ux, uy, nx, ny, w, sweep, hingeRight, swingOut }: {
+// Exported so VestibuleLayer can draw its interior door with the exact same
+// proportions/style as every other door symbol on the plan.
+export function DoorSVG({ hx, hy, ux, uy, nx, ny, w, sweep, hingeRight, swingOut }: {
   hx: number; hy: number; ux: number; uy: number; nx: number; ny: number; w: number; sweep: 0 | 1
   hingeRight?: boolean; swingOut?: boolean
 }) {

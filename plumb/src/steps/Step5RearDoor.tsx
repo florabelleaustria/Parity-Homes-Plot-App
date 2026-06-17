@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
+import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { OpeningDetails } from '@/components/OpeningDetails'
 import { rearOpenings } from '@/lib/openingPresets'
 import { defaultOpeningDims } from '@/types/survey'
@@ -68,7 +69,20 @@ export function Step5RearDoor() {
               )}
 
               <div className="rounded-xl overflow-hidden ring-1 ring-black/[0.04]">
-                <FloorPlanSVG fd={fd} mini showDims />
+                <FloorPlanSVG
+                  fd={fd}
+                  mini
+                  showDims
+                  underlay={({ W, H, wallW, scale }) =>
+                    fd.interiorFeatures.vestibule ? (
+                      <VestibuleLayer
+                        vestibule={fd.interiorFeatures.vestibule}
+                        W={W} H={H} wallW={wallW} scale={scale}
+                        showLabel={false}
+                      />
+                    ) : null
+                  }
+                />
               </div>
 
               <span

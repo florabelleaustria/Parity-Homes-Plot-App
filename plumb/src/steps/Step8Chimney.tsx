@@ -35,65 +35,10 @@ export function Step8Chimney({ onSkip }: { onSkip?: () => void }) {
   const [gapEdit, setGapEdit] = useState<{ id: string; field: 'gapAbove' | 'gapBelow'; val: FtIn } | null>(null)
   const draggedRef = useRef<Set<string>>(new Set())
 
-  if (!fd) return null
-
-  // ── Question phase ─────────────────────────────────────────────────
-  if (!questionDone) {
-    return (
-      <div className="flex flex-col gap-5">
-        <div>
-          <h2 className="text-lg font-semibold text-neutral-900">Chimney</h2>
-          <p className="text-sm text-neutral-500 mt-0.5">
-            Is there an existing chimney on this floor?
-          </p>
-        </div>
-        <div className="flex gap-3">
-          {(['Yes', 'No'] as const).map(opt => (
-            <button key={opt}
-              onClick={() => {
-                if (opt === 'Yes') {
-                  setNoChimneys(false)
-                  setQuestionDone(true)
-                } else {
-                  setNoChimneys(true)
-                  onSkip?.()
-                }
-              }}
-              className="flex-1 py-4 rounded-2xl text-base font-semibold border-2 border-neutral-200 bg-white text-neutral-700 hover:border-plot-400 hover:bg-plot-50 hover:text-plot-700 transition-all">
-              {opt}
-            </button>
-          ))}
-        </div>
-      </div>
-    )
-  }
-
-  const chimneys = fd.interiorFeatures.chimneys.filter(c => typeof c.xPct === 'number')
-
-  // ── helpers ────────────────────────────────────────────────────────
-  const visHalfExtents = (ch: typeof chimneys[number]) => {
-    const hw = ftInToInches(ch.thickness) / 2
-    const hl = ftInToInches(ch.length) / 2
-    const rot = ch.rotation ?? 0
-    const isVert = rot === 0 || rot === 180
-    return { halfX: isVert ? hw : hl, halfY: isVert ? hl : hw }
-  }
-
-  const rotateChimney = (id: string, dir: 1 | -1) => {
-    const ch = chimneys.find(c => c.id === id); if (!ch) return
-    const r = (((ch.rotation ?? 0) + dir * 90) % 360 + 360) % 360 as 0 | 90 | 180 | 270
-    updateChimney(id, { rotation: r })
-  }
-
-  const confirmAdd = () => {
-    const count = chimneys.length
-    addChimney({
-      xPct: 0.5 + (count % 3 - 1) * 0.15,
-      yPct: 0.25 + (count % 4) * 0.15,
-      length: newLength, thickness: newThickness, rotation: 0,
-    })
-    setAddSheet(false)
-  }
+  // Hooks must run unconditionally on every render — compute this before
+  // any early return so the question phase and the placement phase call
+  // the exact same hooks in the same order.
+  const chimneys = (fd?.interiorFeatures.chimneys ?? []).filter(c => typeof c.xPct === 'number')
 
   // ── drag ──────────────────────────────────────────────────────────
   const startDrag = useCallback((
@@ -127,6 +72,64 @@ export function Step8Chimney({ onSkip }: { onSkip?: () => void }) {
     window.addEventListener('mousemove', onMove); window.addEventListener('mouseup', onUp)
     window.addEventListener('touchmove', onMove, { passive: false }); window.addEventListener('touchend', onUp)
   }, [chimneys, updateChimney])
+
+  if (!fd) return null
+
+  // ── Question phase ─────────────────────────────────────────────────
+  if (!questionDone) {
+    return (
+      <div className="flex flex-col gap-5">
+        <div>
+          <h2 className="text-lg font-semibold text-neutral-900">Chimney</h2>
+          <p className="text-sm text-neutral-500 mt-0.5">
+            Is there an existing chimney that should be kept on this floor?
+          </p>
+        </div>
+        <div className="flex gap-3">
+          {(['Yes', 'No'] as const).map(opt => (
+            <button key={opt}
+              onClick={() => {
+                if (opt === 'Yes') {
+                  setNoChimneys(false)
+                  setQuestionDone(true)
+                } else {
+                  setNoChimneys(true)
+                  onSkip?.()
+                }
+              }}
+              className="flex-1 py-4 rounded-2xl text-base font-semibold border-2 border-neutral-200 bg-white text-neutral-700 hover:border-plot-400 hover:bg-plot-50 hover:text-plot-700 transition-all">
+              {opt}
+            </button>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  // ── helpers ────────────────────────────────────────────────────────
+  const visHalfExtents = (ch: typeof chimneys[number]) => {
+    const hw = ftInToInches(ch.thickness) / 2
+    const hl = ftInToInches(ch.length) / 2
+    const rot = ch.rotation ?? 0
+    const isVert = rot === 0 || rot === 180
+    return { halfX: isVert ? hw : hl, halfY: isVert ? hl : hw }
+  }
+
+  const rotateChimney = (id: string, dir: 1 | -1) => {
+    const ch = chimneys.find(c => c.id === id); if (!ch) return
+    const r = (((ch.rotation ?? 0) + dir * 90) % 360 + 360) % 360 as 0 | 90 | 180 | 270
+    updateChimney(id, { rotation: r })
+  }
+
+  const confirmAdd = () => {
+    const count = chimneys.length
+    addChimney({
+      xPct: 0.5 + (count % 3 - 1) * 0.15,
+      yPct: 0.25 + (count % 4) * 0.15,
+      length: newLength, thickness: newThickness, rotation: 0,
+    })
+    setAddSheet(false)
+  }
 
   return (
     <div className="flex flex-col gap-5">
