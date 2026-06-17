@@ -34,7 +34,6 @@ export interface Opening {
   headerHeight: FtIn
   hingeRight?: boolean   // doors: hinge at the right end of the opening instead of left
   swingOut?: boolean     // doors: leaf swings outward (exterior) instead of inward
-  gap?: FtIn             // annotation: measured gap to the nearest corner (not to scale)
 }
 
 export interface OutlineDimensions {
@@ -135,6 +134,9 @@ export interface FloorData {
   rearOpeningConfig: string
   openings: Opening[]
   interiorFeatures: FloorInteriorFeatures
+  /** Annotated wall-segment gaps (window-to-window, window-to-corner) keyed
+   *  by a stable segment id — see OpeningGapPlan. Not to scale. */
+  gapAnnotations?: Record<string, FtIn>
 }
 
 // ── Step notes ────────────────────────────────────────────────────
@@ -165,6 +167,7 @@ export interface Survey {
   stepNotes?: Record<string, StepNote>
   ceilingHeights?: Partial<Record<FloorKey, FtIn>>
   exteriorPhotos?: { facade?: string; rear?: string; side?: string }
+  gapAnnotations?: Partial<Record<FloorKey, Record<string, FtIn>>>
 }
 
 export const SURVEY_VERSION = 4
@@ -213,5 +216,6 @@ export function floorData(survey: Survey, key: FloorKey): FloorData {
     rearOpeningConfig: survey.rearOpeningConfig,
     openings: survey.openings[key] ?? [],
     interiorFeatures: survey.interiorFeatures?.[key] ?? emptyInteriorFeatures(),
+    gapAnnotations: survey.gapAnnotations?.[key] ?? {},
   }
 }

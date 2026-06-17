@@ -75,6 +75,7 @@ interface SurveyStore {
   updateOpening: (id: string, patch: Partial<Omit<Opening, 'id'>>) => void
   removeOpening: (id: string) => void
   copyOpeningsFromFloor: (sourceFloor: FloorKey) => void
+  setGapAnnotation: (segmentKey: string, val: FtIn) => void
 
   // interior features (per active floor)
   addChimney: (c: Omit<ChimneyData, 'id'>) => void
@@ -208,6 +209,16 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       mutateOpenings(list => list.map(o => o.id === id ? { ...o, ...patch } : o)),
     removeOpening: (id) =>
       mutateOpenings(list => list.filter(o => o.id !== id)),
+    setGapAnnotation: (segmentKey, val) => {
+      const floor = get().activeFloor
+      mutate(s => ({
+        ...s,
+        gapAnnotations: {
+          ...s.gapAnnotations,
+          [floor]: { ...(s.gapAnnotations?.[floor] ?? {}), [segmentKey]: val },
+        },
+      }))
+    },
     copyOpeningsFromFloor: (sourceFloor) => {
       const st = get()
       const survey = st.surveys.find(s => s.id === st.activeSurveyId)
