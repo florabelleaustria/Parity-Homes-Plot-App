@@ -7,7 +7,7 @@ import { ftInToInches, ftInLabel } from '@/types/survey'
 import type { FloorData, Opening, FtIn } from '@/types/survey'
 import type { WallSeg } from '@/lib/planUtils'
 
-const ACCENT = '#D4953A'
+const ACCENT = '#0E8C87'
 
 interface Props {
   fd: FloorData

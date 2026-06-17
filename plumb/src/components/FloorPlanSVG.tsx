@@ -12,7 +12,7 @@ import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
 export const WALL_C = '#2C3E50'
 const FILL_C = '#F7F2E8'
 const GREEN  = '#2C3E50'
-const ACCENT = '#D4953A'
+const ACCENT = '#0E8C87'
 
 export interface PlanCtx {
   wallList: WallSeg[]

@@ -9,7 +9,7 @@ import { X, Plus, RotateCcw, RotateCw, Trash2 } from 'lucide-react'
 
 const CHIMNEY_C = '#6B5E52'
 const DIM_C     = '#94A3B8'
-const ACCENT    = '#D4953A'
+const ACCENT    = '#0E8C87'
 
 function svgPt(svg: SVGSVGElement | null, cx: number, cy: number) {
   if (!svg) return null

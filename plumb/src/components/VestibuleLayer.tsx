@@ -2,7 +2,7 @@ import { ftInToInches } from '@/types/survey'
 import type { VestibuleData } from '@/types/survey'
 import { DoorSVG, WALL_C } from '@/components/FloorPlanSVG'
 
-const VEST_C = '#C27C44'   // vestibule label colour
+const VEST_C = '#3E7C77'   // vestibule label colour
 
 interface Props {
   vestibule: VestibuleData

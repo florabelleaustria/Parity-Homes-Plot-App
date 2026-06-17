@@ -8,12 +8,12 @@ import type { WallSeg } from '@/lib/planUtils'
 
 const WALL_C    = '#2C3E50'
 const FILL_C    = '#F7F2E8'
-const ACCENT    = '#D4953A'
+const ACCENT    = '#0E8C87'
 const WIN_C     = '#2C3E50'
 const DIM_C     = '#94A3B8'
 const DIM_TXT   = '#475569'
 const CHIMNEY_C = '#6B5E52'
-const VEST_C    = '#C27C44'
+const VEST_C    = '#3E7C77'
 const STAIR_C   = '#3A5FA3'
 
 /** A single floor rendered as a clean, static architectural plan with full

@@ -13,7 +13,7 @@ const WALL_C  = '#2C3E50'
 const FILL_C  = '#F7F2E8'
 const GREEN   = '#2C3E50'
 const DIM_C   = '#94A3B8'
-const ACCENT  = '#D4953A'
+const ACCENT  = '#0E8C87'
 
 const FIELD_NAME: Record<string, string> = {
   width: 'Width', length: 'Length',
@@ -645,8 +645,8 @@ export function InteractiveFloorPlan({
                   width={side==='left'?sideX-inset:(W-inset)-sideX} height={H-vTop-inset}
                   fill="#FEF3E2" opacity={0.6} />
                 <line x1={side==='left'?inset:sideX} y1={vTop}
-                  x2={side==='left'?sideX:W-inset} y2={vTop} stroke="#C27C44" strokeWidth={vestW} strokeLinecap="butt" opacity={0.85} />
-                <line x1={sideX} y1={vTop} x2={sideX} y2={H-inset} stroke="#C27C44" strokeWidth={vestW} strokeLinecap="butt" opacity={0.85} />
+                  x2={side==='left'?sideX:W-inset} y2={vTop} stroke="#3E7C77" strokeWidth={vestW} strokeLinecap="butt" opacity={0.85} />
+                <line x1={sideX} y1={vTop} x2={sideX} y2={H-inset} stroke="#3E7C77" strokeWidth={vestW} strokeLinecap="butt" opacity={0.85} />
               </g>
             )
           })()}

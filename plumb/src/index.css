@@ -12,17 +12,17 @@
   --color-neutral-800: #27272A;
   --color-neutral-900: #18181B;
 
-  /* Plot brand — warm amber (primary CTA / brand) */
-  --color-plot-50:  #FEF7EC;
-  --color-plot-100: #FCE9C7;
-  --color-plot-200: #F8D08A;
-  --color-plot-300: #F2B252;
-  --color-plot-400: #E0A246;
-  --color-plot-500: #D4953A;
-  --color-plot-600: #B07A2A;
-  --color-plot-700: #8B5F1F;
-  --color-plot-800: #6B4717;
-  --color-plot-900: #4A300F;
+  /* Plot brand — teal / soft cyan (primary CTA / brand) */
+  --color-plot-50:  #ECF8F7;
+  --color-plot-100: #CCEEEC;
+  --color-plot-200: #9CDED9;
+  --color-plot-300: #64C8C2;
+  --color-plot-400: #33AEA8;
+  --color-plot-500: #0E8C87;
+  --color-plot-600: #0B716D;
+  --color-plot-700: #0C5A57;
+  --color-plot-800: #0E4845;
+  --color-plot-900: #103A38;
 
   /* Slate — walls, structure, headers */
   --color-slate-50:  #F8FAFC;
@@ -69,7 +69,7 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   font-family: var(--font-sans);
-  background-color: #FAFAF7;
+  background-color: #F4F8F8;
   color: #1E293B;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -84,8 +84,8 @@ body {
 }
 
 /* Selection + focus polish */
-::selection { background: #F8D08A; color: #4A300F; }
-:focus-visible { outline: 2px solid var(--color-plot-400, #E0A246); outline-offset: 2px; }
+::selection { background: #9CDED9; color: #103A38; }
+:focus-visible { outline: 2px solid var(--color-plot-400, #33AEA8); outline-offset: 2px; }
 
 /* Refined scrollbars */
 * { scrollbar-width: thin; scrollbar-color: #D4D4D8 transparent; }
@@ -113,10 +113,19 @@ svg { shape-rendering: geometricPrecision; text-rendering: optimizeLegibility; }
 
 /* Faint blueprint grid used behind the dashboard / landing hero */
 .bg-blueprint {
-  background-color: #FAFAF7;
+  background-color: #F4F8F8;
   background-image:
-    linear-gradient(rgba(44,62,80,0.035) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(44,62,80,0.035) 1px, transparent 1px);
+    linear-gradient(rgba(16,58,56,0.04) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(16,58,56,0.04) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+/* Brighter blueprint grid for dark-teal hero surfaces */
+.bg-blueprint-dark {
+  background-color: #103A38;
+  background-image:
+    linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 
