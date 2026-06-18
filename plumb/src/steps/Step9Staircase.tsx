@@ -127,19 +127,33 @@ function StairShape({ sc, wallW }: { sc: StaircaseData; wallW: number }) {
   )
 }
 
-// Dimension chips beside a staircase (width on the right, length below)
+// Dimension chips beside a staircase. L-shape shows width + both leg lengths
+// (labelled) stacked to the right so the stair width is always readable.
 function DimChips({ sc, halfX, halfY, fs }: { sc: StaircaseData; halfX: number; halfY: number; fs: number }) {
-  const wl = ftInLabel(sc.width), ll = ftInLabel(sc.length)
-  const tw = (l: string) => l.length*fs*0.58+fs*0.8
   const th = fs*1.4
+  const tw = (l: string) => l.length*fs*0.55 + fs*0.9
+  const chip = (label: string, cx: number, cy: number, key: string) => (
+    <g key={key}>
+      <rect x={cx-tw(label)/2} y={cy-th/2} width={tw(label)} height={th} rx={th/2} fill={STAIR_C} />
+      <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central"
+        fontSize={fs} fontWeight="600" fill="white" fontFamily="system-ui,sans-serif">{label}</text>
+    </g>
+  )
+
+  if (sc.type === 'l-shaped') {
+    const labels = [
+      `W ${ftInLabel(sc.width)}`,
+      `L1 ${ftInLabel(sc.length)}`,
+      `L2 ${ftInLabel(sc.length2 ?? sc.length)}`,
+    ]
+    const gap = th*1.25
+    return <>{labels.map((lab, i) => chip(lab, halfX + fs*0.9 + tw(lab)/2, (i-1)*gap, `l${i}`))}</>
+  }
+
   return (
     <>
-      <rect x={halfX+fs*.6-tw(wl)/2} y={-th/2} width={tw(wl)} height={th} rx={th/2} fill={STAIR_C} />
-      <text x={halfX+fs*.6} y={0} textAnchor="middle" dominantBaseline="central"
-        fontSize={fs} fontWeight="600" fill="white" fontFamily="system-ui,sans-serif">{wl}</text>
-      <rect x={-tw(ll)/2} y={halfY+fs*.5} width={tw(ll)} height={th} rx={th/2} fill={STAIR_C} />
-      <text x={0} y={halfY+fs*.5+th/2} textAnchor="middle" dominantBaseline="central"
-        fontSize={fs} fontWeight="600" fill="white" fontFamily="system-ui,sans-serif">{ll}</text>
+      {chip(ftInLabel(sc.width), halfX + fs*0.6, 0, 'w')}
+      {chip(ftInLabel(sc.length), 0, halfY + fs*0.5 + th/2, 'l')}
     </>
   )
 }
@@ -147,8 +161,10 @@ function DimChips({ sc, halfX, halfY, fs }: { sc: StaircaseData; halfX: number; 
 // ── Component ────────────────────────────────────────────────────────
 
 export function Step9Staircase({ onSkip }: { onSkip?: () => void }) {
-  const { activeFloorData, setNoStaircases, addStaircase, updateStaircase, removeStaircase } = useSurveyStore()
+  const { activeFloorData, activeFloor, activeStep, activeSurvey, setNoStaircases, addStaircase, updateStaircase, removeStaircase, setStepNote } = useSurveyStore()
   const fd = activeFloorData()
+  const noteKey = `${activeFloor}-${activeStep}`
+  const note = activeSurvey()?.stepNotes?.[noteKey]?.note ?? ''
 
   // phase: 'question' = yes/no · 'list' = overview · 'edit' = position + dimensions
   const [phase, setPhase] = useState<'question'|'list'|'edit'>(() => {
@@ -443,6 +459,18 @@ export function Step9Staircase({ onSkip }: { onSkip?: () => void }) {
         className="flex items-center justify-center gap-2 w-full py-2.5 border-2 border-dashed border-plot-300 text-plot-600 rounded-xl text-sm font-semibold hover:bg-plot-50 transition-colors">
         <Plus size={15} /> Add Staircase
       </button>
+
+      {/* Additional notes (photo lives on each staircase, so no photo here) */}
+      <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+        <label className="text-sm font-semibold text-neutral-700">Additional notes</label>
+        <textarea
+          value={note}
+          onChange={e => setStepNote(noteKey, { note: e.target.value })}
+          placeholder="Anything else worth recording about the staircase…"
+          rows={3}
+          className="w-full mt-2 border border-neutral-300 rounded-xl px-3 py-2.5 text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-plot-300 focus:border-plot-400 transition-all bg-white resize-none"
+        />
+      </div>
     </div>
   )
 }
