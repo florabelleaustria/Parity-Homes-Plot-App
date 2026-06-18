@@ -171,10 +171,7 @@ export function SurveyPage() {
           </>
         ) : onBasement ? (
           <div className="flex flex-col gap-3">
-            <p className="text-xs text-neutral-500">
-              Basement shares the same footprint as Floor 1.
-            </p>
-            <Step12BasementDoor onSkip={handleNext} />
+            <Step12BasementDoor />
           </div>
         ) : (
           <div className="flex flex-col gap-3">

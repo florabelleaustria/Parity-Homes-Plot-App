@@ -65,8 +65,13 @@ export function defaultSideWindow(): SideWindowDim {
   return { width: { ft: 3, in: 0 }, height: { ft: 4, in: 0 }, gap: { ft: 0, in: 0 } }
 }
 
-/** Optional basement door, on the front or rear wall. */
-export interface BasementDoor { wall: 'front' | 'rear'; offset: FtIn; width: FtIn }
+/** Basement window size (the front/rear basement window openings). */
+export interface BasementWindowDim { width: FtIn; height: FtIn }
+export function defaultBasementWindow(): BasementWindowDim {
+  return { width: { ft: 3, in: 0 }, height: { ft: 2, in: 0 } }
+}
+/** Optional basement back door — on the rear wall, left or right. */
+export interface BasementRearDoor { side: 'left' | 'right'; width: FtIn }
 
 export function emptyOutline(): OutlineDimensions {
   return {
@@ -184,8 +189,10 @@ export interface Survey {
   rearOpeningConfig: string
   sideOpenings?: boolean          // keep the two side windows on the rear bump-out
   sideWindow?: SideWindowDim      // their size + corner gap
-  basementRearWindows?: boolean   // two rear windows on the basement (aligned to F1)
-  basementDoor?: BasementDoor     // optional door on the basement front/rear wall
+  basementRearWindows?: boolean       // two rear windows on the basement (aligned to F1)
+  basementFrontDoor?: FtIn            // front door (its width); replaces the middle front window
+  basementRearDoor?: BasementRearDoor // back door, left or right
+  basementWindow?: BasementWindowDim  // basement window size
   floorCount: 2 | 3
   hasBasement: boolean
   openings: Record<FloorKey, Opening[]>

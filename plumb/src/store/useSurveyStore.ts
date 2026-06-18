@@ -2,9 +2,9 @@ import { create } from 'zustand'
 import type {
   Survey, FloorKey, FloorData, Opening, OutlineDimensions, Layout, OpeningSide,
   ChimneyData, VestibuleData, StaircaseData, PartitionData, FloorInteriorFeatures, StepNote, FtIn,
-  OpeningDims, SideWindowDim, BasementDoor,
+  OpeningDims, SideWindowDim, BasementRearDoor, BasementWindowDim,
 } from '@/types/survey'
-import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultSideWindow } from '@/types/survey'
+import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultSideWindow, defaultBasementWindow } from '@/types/survey'
 import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
 import { buildAllFloorOpenings, frontVestibule, openingDimsOf } from '@/lib/openingPresets'
 
@@ -65,7 +65,9 @@ interface SurveyStore {
   setSideOpenings: (keep: boolean) => void
   setSideWindow: (patch: Partial<SideWindowDim>) => void
   setBasementRearWindows: (keep: boolean) => void
-  setBasementDoor: (door: BasementDoor | undefined) => void
+  setBasementFrontDoor: (width: FtIn | undefined) => void
+  setBasementRearDoor: (door: BasementRearDoor | undefined) => void
+  setBasementWindow: (patch: Partial<BasementWindowDim>) => void
   setOpeningDim: (kind: keyof OpeningDims, field: 'width' | 'height', value: FtIn) => void
   setVestibuleDim: (field: 'width' | 'depth', value: FtIn) => void
   setRearOpeningConfig: (config: string) => void
@@ -192,7 +194,10 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       { ...s, sideWindow: { ...defaultSideWindow(), ...s.sideWindow, ...patch } }, openingDimsOf(s))),
 
     setBasementRearWindows: (keep) => mutate(s => regenAll({ ...s, basementRearWindows: keep }, openingDimsOf(s))),
-    setBasementDoor: (door) => mutate(s => regenAll({ ...s, basementDoor: door }, openingDimsOf(s))),
+    setBasementFrontDoor: (width) => mutate(s => regenAll({ ...s, basementFrontDoor: width }, openingDimsOf(s))),
+    setBasementRearDoor: (door) => mutate(s => regenAll({ ...s, basementRearDoor: door }, openingDimsOf(s))),
+    setBasementWindow: (patch) => mutate(s => regenAll(
+      { ...s, basementWindow: { ...defaultBasementWindow(), ...s.basementWindow, ...patch } }, openingDimsOf(s))),
 
     setOpeningDim: (kind, field, value) => mutate(s => {
       const dims: OpeningDims = { ...(s.openingDims ?? defaultOpeningDims()) }

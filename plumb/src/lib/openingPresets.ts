@@ -1,5 +1,5 @@
-import type { Opening, OpeningSide, OpeningDims, Survey, VestibuleData, FloorData, FloorKey, SideWindowDim, BasementDoor } from '@/types/survey'
-import { ftInToInches, inchesToFtIn, defaultOpeningDims, defaultSideWindow, floorKeysFor } from '@/types/survey'
+import type { Opening, OpeningSide, OpeningDims, Survey, VestibuleData, FloorData, FloorKey, SideWindowDim, WallSide } from '@/types/survey'
+import { ftInToInches, inchesToFtIn, defaultOpeningDims, defaultSideWindow, defaultBasementWindow, floorKeysFor } from '@/types/survey'
 import { getShapePoints } from '@/lib/geometry'
 import { buildWalls, type WallSeg } from '@/lib/planUtils'
 
@@ -95,50 +95,74 @@ export function frontVestibule(side: OpeningSide, prev?: VestibuleData): Vestibu
   }
 }
 
-/** The basement's optional door, as a real Opening on its chosen wall. */
-function basementDoorOpening(cfg: BasementDoor): Opening {
+/** A basement door opening (sill 0, 6'8" header). */
+function bDoorOpening(wall: WallSide, offIn: number, widthIn: number, hingeRight: boolean): Opening {
   return {
-    id: mkId(), wall: cfg.wall, type: 'door',
-    offsetFromEdge: cfg.offset, width: cfg.width,
+    id: mkId(), wall, type: 'door',
+    offsetFromEdge: toFI(offIn), width: toFI(widthIn),
     sillHeight: toFI(0), headerHeight: toFI(80),
-    // Front door swings to the left (hinge on the right end of the opening).
-    hingeRight: cfg.wall === 'front', swingOut: false,
+    hingeRight, swingOut: false,
   }
 }
 
 /**
- * Basement openings. A front door sits in the MIDDLE — window · door · window;
- * otherwise the two front windows mirror the first floor. An optional rear door
- * sits left/right, plus optional rear windows.
+ * Basement openings:
+ *  · Front — two windows aligned to F1; if there's a front door it replaces the
+ *    left/middle window (door swings left), leaving one window on the right.
+ *  · Rear — optional two aligned windows; an optional back door (left/right),
+ *    placed clear of those windows and clear of the corners.
+ * Window size comes from the basement window dims.
  */
 function basementOpenings(
-  survey: Survey, dims: OpeningDims, W: number, bFront: Opening[], bRear: Opening[],
+  survey: Survey, _dims: OpeningDims, W: number, bFront: Opening[], bRear: Opening[],
 ): Opening[] {
-  const bd = survey.basementDoor
-  const winW = ftInToInches(dims.frontWindow.width)
-  const winH = ftInToInches(dims.frontWindow.height)
-  const frontLen = buildWalls(getShapePoints(survey.layout, survey.mirrored, survey.outline))
-    .find(w => w.side === 'front')?.len ?? W
-  const mkWin = (off: number, w: number): Opening => ({
-    id: mkId(), wall: 'front', type: 'window',
-    offsetFromEdge: toFI(off), width: toFI(w),
+  const bw = survey.basementWindow ?? defaultBasementWindow()
+  const winW = ftInToInches(bw.width), winH = ftInToInches(bw.height)
+  const walls = buildWalls(getShapePoints(survey.layout, survey.mirrored, survey.outline))
+  const rearLen = walls.find(w => w.side === 'rear')?.len ?? W
+  const centerOf = (o: Opening) => ftInToInches(o.offsetFromEdge) + ftInToInches(o.width) / 2
+  const mkWin = (wall: WallSide, center: number, w: number): Opening => ({
+    id: mkId(), wall, type: 'window',
+    offsetFromEdge: toFI(Math.max(0, center - w / 2)), width: toFI(w),
     sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + winH),
   })
 
   const out: Opening[] = []
-  if (bd?.wall === 'front') {
-    const dW = ftInToInches(bd.width)
-    const dOff = Math.max(0, (frontLen - dW) / 2)                       // door centred
-    const ww = Math.max(12, Math.min(winW, dOff - 2 * GAP))             // a window each side
-    out.push(mkWin(Math.max(GAP, (dOff - ww) / 2), ww))
-    const rStart = dOff + dW
-    out.push(mkWin(Math.min(frontLen - ww - GAP, rStart + ((frontLen - rStart) - ww) / 2), ww))
-    out.push(basementDoorOpening({ wall: 'front', offset: toFI(dOff), width: bd.width }))
+
+  // FRONT — windows centred on the F1 window centres (configurable width).
+  const frontCenters = bFront.map(centerOf).sort((a, b) => a - b)
+  if (survey.basementFrontDoor) {
+    const dW = ftInToInches(survey.basementFrontDoor)
+    const leftCenter  = frontCenters[0] ?? W * 0.35
+    const rightCenter = frontCenters[frontCenters.length - 1] ?? W * 0.7
+    out.push(bDoorOpening('front', Math.max(0, leftCenter - dW / 2), dW, true))  // door (left) swings left
+    out.push(mkWin('front', rightCenter, winW))                                  // one window on the right
   } else {
-    out.push(...toWindows(bFront))                                      // 2 windows aligned to F1
-    if (bd?.wall === 'rear') out.push(basementDoorOpening(bd))
+    for (const c of frontCenters) out.push(mkWin('front', c, winW))              // two windows aligned
   }
-  if (survey.basementRearWindows) out.push(...toWindows(bRear))
+
+  // REAR — windows aligned to F1; a back door replaces the rear window on its
+  // side (the other window stays), or sits clear of the corner if no windows.
+  const rearCenters = (survey.basementRearWindows ? bRear.map(centerOf) : []).sort((a, b) => a - b)
+  const rd = survey.basementRearDoor
+  if (rd) {
+    const dW = ftInToInches(rd.width)
+    if (rearCenters.length >= 2) {
+      const leftC = rearCenters[0], rightC = rearCenters[rearCenters.length - 1]
+      if (rd.side === 'left') {
+        out.push(bDoorOpening('rear', Math.max(6, leftC - dW / 2), dW, false))   // back-left
+        out.push(mkWin('rear', rightC, winW))                                    // window stays right
+      } else {
+        out.push(bDoorOpening('rear', Math.min(rearLen - dW - 6, rightC - dW / 2), dW, true))  // back-right swings the other way
+        out.push(mkWin('rear', leftC, winW))                                     // window stays left
+      }
+    } else {
+      const off = rd.side === 'left' ? 6 : Math.max(0, rearLen - dW - 6)         // corner margin, no overlap
+      out.push(bDoorOpening('rear', off, dW, rd.side === 'right'))
+    }
+  } else {
+    for (const c of rearCenters) out.push(mkWin('rear', c, winW))
+  }
   return out
 }
 
