@@ -135,8 +135,8 @@ function basementOpenings(
     const dW = ftInToInches(survey.basementFrontDoor)
     const leftCenter  = frontCenters[0] ?? W * 0.35
     const rightCenter = frontCenters[frontCenters.length - 1] ?? W * 0.7
-    out.push(bDoorOpening('front', Math.max(0, leftCenter - dW / 2), dW, true))  // door (left) swings left
-    out.push(mkWin('front', rightCenter, winW))                                  // one window on the right
+    out.push(bDoorOpening('front', Math.max(0, leftCenter - dW / 2), dW, false))  // door (left), swings to the right
+    out.push(mkWin('front', rightCenter, winW))                                   // one window on the right
   } else {
     for (const c of frontCenters) out.push(mkWin('front', c, winW))              // two windows aligned
   }

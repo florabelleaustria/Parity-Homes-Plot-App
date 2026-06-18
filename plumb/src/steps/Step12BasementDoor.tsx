@@ -44,38 +44,41 @@ export function Step12BasementDoor() {
         </p>
       </div>
 
-      {/* Rear windows */}
-      <div className="rounded-2xl border border-neutral-200 bg-white p-4">
-        <h3 className="text-sm font-semibold text-neutral-900 mb-2">Windows at the back?</h3>
-        <div className="flex gap-2">
-          <Choice active={!survey.basementRearWindows} onClick={() => setBasementRearWindows(false)}>No</Choice>
-          <Choice active={!!survey.basementRearWindows} onClick={() => setBasementRearWindows(true)}>Yes (2 windows)</Choice>
-        </div>
-      </div>
-
-      {/* Front door */}
+      {/* 1 — Front door */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4 flex flex-col gap-2">
-        <h3 className="text-sm font-semibold text-neutral-900">Front door?</h3>
+        <h3 className="text-sm font-semibold text-neutral-900">Is there a front door?</h3>
         <div className="flex gap-2">
-          <Choice active={!survey.basementFrontDoor} onClick={() => setBasementFrontDoor(undefined)}>None</Choice>
-          <Choice active={!!survey.basementFrontDoor} onClick={() => setBasementFrontDoor(survey.basementFrontDoor ?? DEFAULT_DOOR)}>Front door</Choice>
+          <Choice active={!survey.basementFrontDoor} onClick={() => setBasementFrontDoor(undefined)}>No</Choice>
+          <Choice active={!!survey.basementFrontDoor} onClick={() => setBasementFrontDoor(survey.basementFrontDoor ?? DEFAULT_DOOR)}>Yes</Choice>
         </div>
         {survey.basementFrontDoor && (
           <p className="text-xs text-neutral-400">Sits in the middle (replaces the middle window) — one window stays on the right.</p>
         )}
       </div>
 
-      {/* Back door */}
+      {/* 2 — Back door */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4 flex flex-col gap-2">
-        <h3 className="text-sm font-semibold text-neutral-900">Back door?</h3>
+        <h3 className="text-sm font-semibold text-neutral-900">Is there a back door?</h3>
         <div className="flex gap-2">
-          <Choice active={!rearDoor} onClick={() => setBasementRearDoor(undefined)}>None</Choice>
+          <Choice active={!rearDoor} onClick={() => setBasementRearDoor(undefined)}>No</Choice>
           <Choice active={rearDoor?.side === 'left'} onClick={() => setBasementRearDoor({ side: 'left', width: rearDoor?.width ?? DEFAULT_DOOR })}>Back left</Choice>
           <Choice active={rearDoor?.side === 'right'} onClick={() => setBasementRearDoor({ side: 'right', width: rearDoor?.width ?? DEFAULT_DOOR })}>Back right</Choice>
         </div>
       </div>
 
-      {/* Window size */}
+      {/* 3 — Back windows (aligned to the first floor) */}
+      <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+        <h3 className="text-sm font-semibold text-neutral-900 mb-2">Are there windows at the back?</h3>
+        <div className="flex gap-2">
+          <Choice active={!survey.basementRearWindows} onClick={() => setBasementRearWindows(false)}>No</Choice>
+          <Choice active={!!survey.basementRearWindows} onClick={() => setBasementRearWindows(true)}>Yes</Choice>
+        </div>
+        {survey.basementRearWindows && (
+          <p className="text-xs text-neutral-400 mt-2">Aligned with the first-floor openings.</p>
+        )}
+      </div>
+
+      {/* 4 — Window size */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4">
         <h3 className="text-sm font-semibold text-neutral-900 mb-2">Window size</h3>
         <div className="grid grid-cols-2 gap-2">
