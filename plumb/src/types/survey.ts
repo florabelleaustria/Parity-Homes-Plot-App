@@ -173,6 +173,7 @@ export interface Survey {
   outline: OutlineDimensions
   frontOpeningSide: OpeningSide
   rearOpeningConfig: string
+  sideOpenings?: boolean   // keep the two side windows on the rear bump-out
   floorCount: 2 | 3
   hasBasement: boolean
   openings: Record<FloorKey, Opening[]>

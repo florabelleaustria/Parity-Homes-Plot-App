@@ -1,0 +1,105 @@
+import { useState } from 'react'
+import { useSurveyStore } from '@/store/useSurveyStore'
+import { FloorPlanSVG } from '@/components/FloorPlanSVG'
+
+/**
+ * Side openings on the rear bump-out (F1 only, before the chimney step).
+ * Two questions — "are there side openings?" then "keep them?" — and if both
+ * yes, two windows are placed evenly on the bump-out's side wall (reflected to
+ * the upper floors). Answering no to either proceeds straight to the chimney.
+ */
+export function Step11SideOpenings({ onSkip }: { onSkip?: () => void }) {
+  const { activeFloorData, activeSurvey, activeFloor, activeStep, setSideOpenings, setStepNote } = useSurveyStore()
+  const fd = activeFloorData()
+  const survey = activeSurvey()
+
+  const [phase, setPhase] = useState<'q1' | 'q2' | 'show'>(survey?.sideOpenings === true ? 'show' : 'q1')
+
+  if (!fd || !survey) return null
+  const noteKey = `${activeFloor}-${activeStep}`
+  const note = survey.stepNotes?.[noteKey]?.note ?? ''
+
+  const YesNo = ({ onYes, onNo }: { onYes: () => void; onNo: () => void }) => (
+    <div className="flex gap-3">
+      <button onClick={onYes}
+        className="flex-1 py-4 rounded-2xl text-base font-semibold border-2 border-neutral-200 bg-white text-neutral-700 hover:border-plot-400 hover:bg-plot-50 hover:text-plot-700 transition-all">
+        Yes
+      </button>
+      <button onClick={onNo}
+        className="flex-1 py-4 rounded-2xl text-base font-semibold border-2 border-neutral-200 bg-white text-neutral-700 hover:border-plot-400 hover:bg-plot-50 hover:text-plot-700 transition-all">
+        No
+      </button>
+    </div>
+  )
+
+  // ── Q1 ────────────────────────────────────────────────────────────
+  if (phase === 'q1') {
+    return (
+      <div className="flex flex-col gap-5">
+        <div>
+          <h2 className="text-lg font-semibold text-neutral-900">Side Openings</h2>
+          <p className="text-sm text-neutral-500 mt-0.5">
+            Are there any existing side openings on the rear bump-out?
+          </p>
+        </div>
+        <YesNo
+          onYes={() => setPhase('q2')}
+          onNo={() => { setSideOpenings(false); onSkip?.() }}
+        />
+      </div>
+    )
+  }
+
+  // ── Q2 ────────────────────────────────────────────────────────────
+  if (phase === 'q2') {
+    return (
+      <div className="flex flex-col gap-5">
+        <div>
+          <h2 className="text-lg font-semibold text-neutral-900">Side Openings</h2>
+          <p className="text-sm text-neutral-500 mt-0.5">
+            Are we going to keep the existing side openings?
+          </p>
+          <button onClick={() => setPhase('q1')}
+            className="self-start text-xs text-neutral-400 underline mt-0.5">
+            Back
+          </button>
+        </div>
+        <YesNo
+          onYes={() => { setSideOpenings(true); setPhase('show') }}
+          onNo={() => { setSideOpenings(false); onSkip?.() }}
+        />
+      </div>
+    )
+  }
+
+  // ── SHOW ──────────────────────────────────────────────────────────
+  return (
+    <div className="flex flex-col gap-5">
+      <div>
+        <h2 className="text-lg font-semibold text-neutral-900">Side Openings</h2>
+        <p className="text-sm text-neutral-500 mt-0.5">
+          Two windows on the rear bump-out's side wall, spaced evenly. They carry
+          through to the upper floors.
+        </p>
+        <button onClick={() => setPhase('q1')}
+          className="self-start text-xs text-neutral-400 underline mt-0.5">
+          Change answer
+        </button>
+      </div>
+
+      <FloorPlanSVG fd={fd} />
+
+      {/* Additional notes */}
+      <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+        <label className="text-sm font-semibold text-neutral-700">Additional notes</label>
+        <textarea
+          value={note}
+          onChange={e => setStepNote(noteKey, { note: e.target.value })}
+          placeholder="Anything else worth recording about the side openings…"
+          rows={3}
+          className="w-full mt-2 border border-neutral-300 rounded-xl px-3 py-2.5 text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-plot-300 focus:border-plot-400 transition-all bg-white resize-none"
+        />
+      </div>
+    </div>
+  )
+}

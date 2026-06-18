@@ -5,7 +5,8 @@ import type { PlanCtx } from '@/components/FloorPlanSVG'
 import { FtInInput } from '@/components/FtInInput'
 import { ftInToInches, inchesToFtIn, ftInLabel } from '@/types/survey'
 import type { FtIn, PartitionData } from '@/types/survey'
-import { Trash2, Plus } from 'lucide-react'
+import { compressPhoto } from '@/lib/photo'
+import { Trash2, Plus, Camera, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const PART_C = '#0E8C87'   // teal interior partition
@@ -110,6 +111,7 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
   const [formLength, setFormLength] = useState<FtIn>(inchesToFtIn(96))
   // Geometry snapshot from the last render — used by drag + tap-to-place.
   const geomRef = useRef<{ W: number; H: number; points: Pt[]; inset: number } | null>(null)
+  const photoInputRef = useRef<HTMLInputElement>(null)
 
   const startDrag = useCallback((
     e: React.MouseEvent | React.TouchEvent, ctx: PlanCtx, p: PartitionData,
@@ -140,7 +142,18 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
   if (!fd) return null
   const partitions = fd.interiorFeatures.partitions ?? []
   const noteKey = `${activeFloor}-${activeStep}`
-  const note = activeSurvey()?.stepNotes?.[noteKey]?.note ?? ''
+  const stepNote = activeSurvey()?.stepNotes?.[noteKey]
+  const note = stepNote?.note ?? ''
+  const photoUrl = stepNote?.photoUrl
+
+  const onPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      try { setStepNote(noteKey, { photoUrl: await compressPhoto(file) }) }
+      catch (err) { console.error('Photo failed', err) }
+    }
+    e.target.value = ''
+  }
 
   // Tap the plan to drop the most-recently-added wall there (snapped).
   const handlePlanClick = (x: number, y: number, W: number, H: number) => {
@@ -282,6 +295,27 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
           ))}
         </div>
       )}
+
+      {/* Photo */}
+      <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+        {photoUrl ? (
+          <div className="relative">
+            <img src={photoUrl} alt="Partitions" className="w-full rounded-xl object-cover max-h-56" />
+            <button onClick={() => setStepNote(noteKey, { photoUrl: undefined })}
+              className="absolute top-2 right-2 flex items-center gap-1 bg-black/55 text-white text-xs font-medium px-2.5 py-1 rounded-lg hover:bg-black/75 transition-colors">
+              <X size={12} /> Remove
+            </button>
+          </div>
+        ) : (
+          <button onClick={() => photoInputRef.current?.click()}
+            className="w-full flex flex-col items-center justify-center gap-2 py-6 rounded-xl border-2 border-dashed border-neutral-300 text-neutral-500 hover:border-plot-400 hover:text-plot-600 transition-colors">
+            <Camera size={24} />
+            <span className="text-sm font-semibold">Add partitions photo</span>
+            <span className="text-xs text-neutral-400">Tap to take or choose a picture</span>
+          </button>
+        )}
+        <input ref={photoInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPhoto} />
+      </div>
 
       {/* Additional notes */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4">

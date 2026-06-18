@@ -117,16 +117,48 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
   const vestW = vestWidthIn(survey)
   const frontSide = survey.frontOpeningSide
   const rearSide = (survey.rearOpeningConfig as OpeningSide) ?? 'left'
+  const geom = { layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline }
   const f1Front = frontOpenings(W, frontSide, true, dims, vestW)
-  const f1Rear  = rearOpenings({ layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline }, rearSide, true, dims)
+  const f1Rear  = rearOpenings(geom, rearSide, true, dims)
+  const f1Side  = survey.sideOpenings ? sideOpeningWindows(geom, dims) : []
 
   const result: Record<FloorKey, Opening[]> = { basement: [], f1: [], f2: [], f3: [] }
   for (const key of floorKeysFor(survey)) {
-    if (key === 'f1')            result[key] = [...f1Front, ...f1Rear]
+    if (key === 'f1')            result[key] = [...f1Front, ...f1Rear, ...f1Side]
     else if (key === 'basement') result[key] = toWindows(f1Front)              // front windows only
-    else                         result[key] = [...toWindows(f1Front), ...toWindows(f1Rear)]
+    else                         result[key] = [...toWindows(f1Front), ...toWindows(f1Rear), ...toWindows(f1Side)]
   }
   return result
+}
+
+/**
+ * Side wall of the rear bump-out — the vertical step wall that touches the rear
+ * (the outer side of the rear wing on a p-/l-wall plan). Two evenly-spaced
+ * windows live here when the survey keeps its side openings.
+ */
+function bumpoutSideWall(walls: WallSeg[]): WallSeg | undefined {
+  return walls
+    .filter(w => w.side.startsWith('step') && Math.abs(w.ux) < 0.05)   // vertical step wall
+    .filter(w => Math.min(w.y1, w.y2) < 1)                             // touches the rear
+    .sort((a, b) => b.len - a.len)[0]
+}
+
+export function sideOpeningWindows(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outline'>, dims: OpeningDims): Opening[] {
+  const shape = getShapePoints(fd.layout, fd.mirrored, fd.outline)
+  const wall = bumpoutSideWall(buildWalls(shape))
+  if (!wall) return []
+  const L = wall.len
+  const winH = ftInToInches(dims.rearWindow.height)
+  // Two windows spread evenly, width clamped so they always fit the wall.
+  const w = Math.max(12, Math.min(ftInToInches(dims.rearWindow.width), (L - 3 * GAP) / 2))
+  if (w < 12 || L < 2 * w) return []
+  const gap = (L - 2 * w) / 3
+  const mk = (off: number): Opening => ({
+    id: mkId(), wall: wall.side, type: 'window',
+    offsetFromEdge: toFI(off), width: toFI(w),
+    sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + winH),
+  })
+  return [mk(gap), mk(2 * gap + w)]
 }
 
 /** The horizontal indent (step) wall in the rear half of a p-/l-wall plan, if any. */

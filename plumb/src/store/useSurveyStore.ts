@@ -62,6 +62,7 @@ interface SurveyStore {
   setFrontOpeningSide: (side: OpeningSide) => void
   setFrontDoorSide: (side: OpeningSide) => void
   setRearDoorSide: (side: OpeningSide) => void
+  setSideOpenings: (keep: boolean) => void
   setOpeningDim: (kind: keyof OpeningDims, field: 'width' | 'height', value: FtIn) => void
   setVestibuleDim: (field: 'width' | 'depth', value: FtIn) => void
   setRearOpeningConfig: (config: string) => void
@@ -167,8 +168,9 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     },
 
     setStep: (step) => set({ activeStep: step }),
-    setFloor: (floor) => set({ activeFloor: floor, activeStep: floor === 'f1' ? 1 : 6 }),
-    nextStep: () => set(s => ({ activeStep: Math.min(s.activeStep + 1, 8) })),
+    // Non-F1 floors start at the Chimney step (7); Side Openings (6) is F1-only.
+    setFloor: (floor) => set({ activeFloor: floor, activeStep: floor === 'f1' ? 1 : 7 }),
+    nextStep: () => set(s => ({ activeStep: Math.min(s.activeStep + 1, 9) })),
     prevStep: () => set(s => ({ activeStep: Math.max(s.activeStep - 1, 1) })),
 
     setAddress: (address) => mutate(s => ({ ...s, address })),
@@ -180,6 +182,8 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     setFrontDoorSide: (side) => mutate(s => regenFront(s, side, openingDimsOf(s))),
 
     setRearDoorSide: (side) => mutate(s => regenRear(s, side, openingDimsOf(s))),
+
+    setSideOpenings: (keep) => mutate(s => regenAll({ ...s, sideOpenings: keep }, openingDimsOf(s))),
 
     setOpeningDim: (kind, field, value) => mutate(s => {
       const dims: OpeningDims = { ...(s.openingDims ?? defaultOpeningDims()) }

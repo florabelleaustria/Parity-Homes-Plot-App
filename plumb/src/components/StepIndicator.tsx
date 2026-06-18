@@ -1,7 +1,7 @@
 import { cn } from '@/lib/utils'
 import type { Layout } from '@/types/survey'
 
-const STEP_LABELS = ['Layout', 'Orient', 'Outline', 'Front Door', 'Rear Door', 'Chimney', 'Staircase', 'Walls', 'Final']
+const STEP_LABELS = ['Layout', 'Orient', 'Outline', 'Front Door', 'Rear Door', 'Side', 'Chimney', 'Staircase', 'Walls', 'Final']
 
 interface StepIndicatorProps {
   currentStep: number
@@ -16,7 +16,7 @@ export function StepIndicator({ currentStep, layout, onStepClick, completedUpTo 
     <div className="flex items-center gap-1 w-full">
       {STEP_LABELS.map((label, i) => {
         const step = i + 1
-        const skip = (step === 2 && layout === 'flatback') || step < minStep
+        const skip = ((step === 2 || step === 6) && layout === 'flatback') || step < minStep
         const done = !skip && step < currentStep
         const active = step === currentStep && !skip
         const clickable = !skip && onStepClick && (done || step <= completedUpTo + 1)

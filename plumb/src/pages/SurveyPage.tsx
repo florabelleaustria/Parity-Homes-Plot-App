@@ -10,6 +10,7 @@ import { Step5RearDoor } from '@/steps/Step5RearDoor'
 import { Step8Chimney } from '@/steps/Step8Chimney'
 import { Step9Staircase } from '@/steps/Step9Staircase'
 import { Step10Partitions } from '@/steps/Step10Partitions'
+import { Step11SideOpenings } from '@/steps/Step11SideOpenings'
 import { StepFinal } from '@/steps/StepFinal'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
 import { ArrowLeft, ArrowRight, LogOut } from 'lucide-react'
@@ -17,16 +18,18 @@ import { floorKeysFor, FLOOR_LABEL } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
 // Step map (1-based, F1):
-//   1 Layout · 2 Orient · 3 Outline · 4 Front Door · 5 Rear Door · 6 Chimney
-//   · 7 Staircase · 8 Partitions · 9 Final
-// Non-F1 floors: start at step 6 (Chimney) → 7 (Staircase) → 8 (Partitions).
-const TOTAL_STEPS    = 9
+//   1 Layout · 2 Orient · 3 Outline · 4 Front Door · 5 Rear Door · 6 Side Openings
+//   · 7 Chimney · 8 Staircase · 9 Partitions · 10 Final
+// Side Openings (6) is F1-only and skipped on flatback (no bump-out).
+// Non-F1 floors: start at step 7 (Chimney) → 8 (Staircase) → 9 (Partitions).
+const TOTAL_STEPS    = 10
 const FRONTDOOR_STEP = 4
 const REARDOOR_STEP  = 5
-const CHIMNEY_STEP   = 6
-const STAIRCASE_STEP = 7
-const PARTITION_STEP = 8
-const FINAL_STEP     = 9
+const SIDEOPEN_STEP  = 6
+const CHIMNEY_STEP   = 7
+const STAIRCASE_STEP = 8
+const PARTITION_STEP = 9
+const FINAL_STEP     = 10
 
 function StepContent({ step, layout, onSkip }: { step: number; layout: string; onSkip: () => void }) {
   if (step === 1)               return <Step1Layout />
@@ -34,6 +37,7 @@ function StepContent({ step, layout, onSkip }: { step: number; layout: string; o
   if (step === 3)               return <Step3Outline />
   if (step === FRONTDOOR_STEP)  return <Step4FrontDoor />
   if (step === REARDOOR_STEP)   return <Step5RearDoor />
+  if (step === SIDEOPEN_STEP)   return <Step11SideOpenings onSkip={onSkip} />
   if (step === CHIMNEY_STEP)    return <Step8Chimney onSkip={onSkip} />
   if (step === STAIRCASE_STEP)  return <Step9Staircase onSkip={onSkip} />
   if (step === PARTITION_STEP)  return <Step10Partitions onSkip={onSkip} />
@@ -68,6 +72,8 @@ export function SurveyPage() {
 
     if (isF1) {
       if (layout === 'flatback' && activeStep === 1) { setStep(3); return }
+      // Flatback has no rear bump-out → skip Side Openings (rear door → chimney)
+      if (layout === 'flatback' && activeStep === REARDOOR_STEP) { setStep(CHIMNEY_STEP); return }
       if (activeStep < PARTITION_STEP) { nextStep(); return }
       // After partitions: next floor if exists, else go to Final step
       const next = keys[floorIdx + 1]
@@ -91,6 +97,8 @@ export function SurveyPage() {
     }
     if (isF1) {
       if (layout === 'flatback' && activeStep === 3) { setStep(1); return }
+      // Flatback skips Side Openings → chimney steps back to rear door
+      if (layout === 'flatback' && activeStep === CHIMNEY_STEP) { setStep(REARDOOR_STEP); return }
       prevStep()
     } else {
       if (activeStep > CHIMNEY_STEP) { prevStep(); return }
