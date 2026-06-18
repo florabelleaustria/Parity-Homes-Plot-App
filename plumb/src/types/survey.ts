@@ -59,6 +59,12 @@ export function defaultOpeningDims(): OpeningDims {
   }
 }
 
+/** Side windows on the rear bump-out: their size + the gap from each end corner. */
+export interface SideWindowDim { width: FtIn; height: FtIn; gap: FtIn }
+export function defaultSideWindow(): SideWindowDim {
+  return { width: { ft: 3, in: 0 }, height: { ft: 4, in: 0 }, gap: { ft: 0, in: 0 } }
+}
+
 export function emptyOutline(): OutlineDimensions {
   return {
     width: emptyFtIn(), length: emptyFtIn(),
@@ -173,7 +179,8 @@ export interface Survey {
   outline: OutlineDimensions
   frontOpeningSide: OpeningSide
   rearOpeningConfig: string
-  sideOpenings?: boolean   // keep the two side windows on the rear bump-out
+  sideOpenings?: boolean        // keep the two side windows on the rear bump-out
+  sideWindow?: SideWindowDim    // their size + corner gap
   floorCount: 2 | 3
   hasBasement: boolean
   openings: Record<FloorKey, Opening[]>

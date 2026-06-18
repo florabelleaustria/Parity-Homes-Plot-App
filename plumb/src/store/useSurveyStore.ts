@@ -2,9 +2,9 @@ import { create } from 'zustand'
 import type {
   Survey, FloorKey, FloorData, Opening, OutlineDimensions, Layout, OpeningSide,
   ChimneyData, VestibuleData, StaircaseData, PartitionData, FloorInteriorFeatures, StepNote, FtIn,
-  OpeningDims,
+  OpeningDims, SideWindowDim,
 } from '@/types/survey'
-import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims } from '@/types/survey'
+import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultSideWindow } from '@/types/survey'
 import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
 import { buildAllFloorOpenings, frontVestibule, openingDimsOf } from '@/lib/openingPresets'
 
@@ -63,6 +63,7 @@ interface SurveyStore {
   setFrontDoorSide: (side: OpeningSide) => void
   setRearDoorSide: (side: OpeningSide) => void
   setSideOpenings: (keep: boolean) => void
+  setSideWindow: (patch: Partial<SideWindowDim>) => void
   setOpeningDim: (kind: keyof OpeningDims, field: 'width' | 'height', value: FtIn) => void
   setVestibuleDim: (field: 'width' | 'depth', value: FtIn) => void
   setRearOpeningConfig: (config: string) => void
@@ -184,6 +185,9 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     setRearDoorSide: (side) => mutate(s => regenRear(s, side, openingDimsOf(s))),
 
     setSideOpenings: (keep) => mutate(s => regenAll({ ...s, sideOpenings: keep }, openingDimsOf(s))),
+
+    setSideWindow: (patch) => mutate(s => regenAll(
+      { ...s, sideWindow: { ...defaultSideWindow(), ...s.sideWindow, ...patch } }, openingDimsOf(s))),
 
     setOpeningDim: (kind, field, value) => mutate(s => {
       const dims: OpeningDims = { ...(s.openingDims ?? defaultOpeningDims()) }

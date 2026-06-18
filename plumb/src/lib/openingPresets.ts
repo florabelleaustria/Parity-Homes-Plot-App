@@ -1,5 +1,5 @@
-import type { Opening, OpeningSide, OpeningDims, Survey, VestibuleData, FloorData, FloorKey } from '@/types/survey'
-import { ftInToInches, inchesToFtIn, defaultOpeningDims, floorKeysFor } from '@/types/survey'
+import type { Opening, OpeningSide, OpeningDims, Survey, VestibuleData, FloorData, FloorKey, SideWindowDim } from '@/types/survey'
+import { ftInToInches, inchesToFtIn, defaultOpeningDims, defaultSideWindow, floorKeysFor } from '@/types/survey'
 import { getShapePoints } from '@/lib/geometry'
 import { buildWalls, type WallSeg } from '@/lib/planUtils'
 
@@ -120,13 +120,16 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
   const geom = { layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline }
   const f1Front = frontOpenings(W, frontSide, true, dims, vestW)
   const f1Rear  = rearOpenings(geom, rearSide, true, dims)
-  const f1Side  = survey.sideOpenings ? sideOpeningWindows(geom, dims) : []
+  const f1Side  = survey.sideOpenings ? sideOpeningWindows(geom, survey.sideWindow ?? defaultSideWindow()) : []
 
   const result: Record<FloorKey, Opening[]> = { basement: [], f1: [], f2: [], f3: [] }
   for (const key of floorKeysFor(survey)) {
     if (key === 'f1')            result[key] = [...f1Front, ...f1Rear, ...f1Side]
     else if (key === 'basement') result[key] = toWindows(f1Front)              // front windows only
-    else                         result[key] = [...toWindows(f1Front), ...toWindows(f1Rear), ...toWindows(f1Side)]
+    // Side openings sit on the rear bump-out (a 2-storey ell) — carry them to
+    // the 2nd floor only, not the 3rd.
+    else if (key === 'f2')       result[key] = [...toWindows(f1Front), ...toWindows(f1Rear), ...toWindows(f1Side)]
+    else                         result[key] = [...toWindows(f1Front), ...toWindows(f1Rear)]
   }
   return result
 }
@@ -143,22 +146,26 @@ function bumpoutSideWall(walls: WallSeg[]): WallSeg | undefined {
     .sort((a, b) => b.len - a.len)[0]
 }
 
-export function sideOpeningWindows(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outline'>, dims: OpeningDims): Opening[] {
+export function sideOpeningWindows(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outline'>, cfg: SideWindowDim): Opening[] {
   const shape = getShapePoints(fd.layout, fd.mirrored, fd.outline)
   const wall = bumpoutSideWall(buildWalls(shape))
   if (!wall) return []
   const L = wall.len
-  const winH = ftInToInches(dims.rearWindow.height)
-  // Two windows spread evenly, width clamped so they always fit the wall.
-  const w = Math.max(12, Math.min(ftInToInches(dims.rearWindow.width), (L - 3 * GAP) / 2))
+  const winH = ftInToInches(cfg.height)
+  // Window width clamped so two always fit; if a corner gap is given, anchor the
+  // windows that far from each end, otherwise spread them evenly.
+  const w = Math.max(12, Math.min(ftInToInches(cfg.width), (L - 3 * GAP) / 2))
   if (w < 12 || L < 2 * w) return []
-  const gap = (L - 2 * w) / 3
+  const gap = ftInToInches(cfg.gap)
+  let off1: number, off2: number
+  if (gap > 0 && 2 * gap + 2 * w <= L) { off1 = gap; off2 = L - gap - w }
+  else { const g = (L - 2 * w) / 3; off1 = g; off2 = 2 * g + w }
   const mk = (off: number): Opening => ({
     id: mkId(), wall: wall.side, type: 'window',
     offsetFromEdge: toFI(off), width: toFI(w),
     sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + winH),
   })
-  return [mk(gap), mk(2 * gap + w)]
+  return [mk(off1), mk(off2)]
 }
 
 /** The horizontal indent (step) wall in the rear half of a p-/l-wall plan, if any. */

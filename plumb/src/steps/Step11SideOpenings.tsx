@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
+import { FtInInput } from '@/components/FtInInput'
+import { defaultSideWindow } from '@/types/survey'
 
 /**
  * Side openings on the rear bump-out (F1 only, before the chimney step).
@@ -9,7 +11,7 @@ import { FloorPlanSVG } from '@/components/FloorPlanSVG'
  * the upper floors). Answering no to either proceeds straight to the chimney.
  */
 export function Step11SideOpenings({ onSkip }: { onSkip?: () => void }) {
-  const { activeFloorData, activeSurvey, activeFloor, activeStep, setSideOpenings, setStepNote } = useSurveyStore()
+  const { activeFloorData, activeSurvey, activeFloor, activeStep, setSideOpenings, setSideWindow, setStepNote } = useSurveyStore()
   const fd = activeFloorData()
   const survey = activeSurvey()
 
@@ -78,8 +80,8 @@ export function Step11SideOpenings({ onSkip }: { onSkip?: () => void }) {
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Side Openings</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          Two windows on the rear bump-out's side wall, spaced evenly. They carry
-          through to the upper floors.
+          Two windows on the rear bump-out's side wall. They carry through to the
+          2nd floor.
         </p>
         <button onClick={() => setPhase('q1')}
           className="self-start text-xs text-neutral-400 underline mt-0.5">
@@ -88,6 +90,21 @@ export function Step11SideOpenings({ onSkip }: { onSkip?: () => void }) {
       </div>
 
       <FloorPlanSVG fd={fd} />
+
+      {/* Side window dimensions + corner gap */}
+      {(() => {
+        const sw = survey.sideWindow ?? defaultSideWindow()
+        return (
+          <div className="rounded-2xl border border-neutral-200 bg-white p-4 flex flex-col gap-3">
+            <h3 className="text-sm font-semibold text-neutral-900">Side window size &amp; gap</h3>
+            <div className="grid grid-cols-2 gap-2">
+              <FtInInput compact label="Width" value={sw.width} onChange={v => setSideWindow({ width: v })} />
+              <FtInInput compact label="Height" value={sw.height} onChange={v => setSideWindow({ height: v })} />
+            </div>
+            <FtInInput compact label="Gap from corner" value={sw.gap} onChange={v => setSideWindow({ gap: v })} />
+          </div>
+        )
+      })()}
 
       {/* Additional notes */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4">
