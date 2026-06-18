@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type {
   Survey, FloorKey, FloorData, Opening, OutlineDimensions, Layout, OpeningSide,
-  ChimneyData, VestibuleData, StaircaseData, FloorInteriorFeatures, StepNote, FtIn,
+  ChimneyData, VestibuleData, StaircaseData, PartitionData, FloorInteriorFeatures, StepNote, FtIn,
   OpeningDims,
 } from '@/types/survey'
 import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims } from '@/types/survey'
@@ -84,6 +84,10 @@ interface SurveyStore {
   addStaircase:    (s: Omit<StaircaseData, 'id'>) => void
   updateStaircase: (id: string, patch: Partial<Omit<StaircaseData, 'id'>>) => void
   removeStaircase: (id: string) => void
+  setNoPartitions: (val: boolean) => void
+  addPartition:    (p: Omit<PartitionData, 'id'>) => void
+  updatePartition: (id: string, patch: Partial<Omit<PartitionData, 'id'>>) => void
+  removePartition: (id: string) => void
   setNotes: (notes: string) => void
   setStepNote: (key: string, patch: Partial<StepNote>) => void
   setCeilingHeight: (floor: FloorKey, v: FtIn) => void
@@ -164,7 +168,7 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
 
     setStep: (step) => set({ activeStep: step }),
     setFloor: (floor) => set({ activeFloor: floor, activeStep: floor === 'f1' ? 1 : 6 }),
-    nextStep: () => set(s => ({ activeStep: Math.min(s.activeStep + 1, 7) })),
+    nextStep: () => set(s => ({ activeStep: Math.min(s.activeStep + 1, 8) })),
     prevStep: () => set(s => ({ activeStep: Math.max(s.activeStep - 1, 1) })),
 
     setAddress: (address) => mutate(s => ({ ...s, address })),
@@ -249,6 +253,19 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     removeStaircase: (id) => mutateInterior(f => ({
       ...f,
       staircases: (f.staircases ?? []).filter(s => s.id !== id),
+    })),
+    setNoPartitions: (val) => mutateInterior(f => ({ ...f, noPartitions: val })),
+    addPartition: (p) => mutateInterior(f => ({
+      ...f,
+      partitions: [...(f.partitions ?? []), { ...p, id: crypto.randomUUID() }],
+    })),
+    updatePartition: (id, patch) => mutateInterior(f => ({
+      ...f,
+      partitions: (f.partitions ?? []).map(p => p.id === id ? { ...p, ...patch } : p),
+    })),
+    removePartition: (id) => mutateInterior(f => ({
+      ...f,
+      partitions: (f.partitions ?? []).filter(p => p.id !== id),
     })),
     setNotes: (notes) => mutate(s => ({ ...s, notes })),
     setCeilingHeight: (floor, v) =>

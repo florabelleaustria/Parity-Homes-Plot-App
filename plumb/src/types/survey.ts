@@ -104,13 +104,23 @@ export interface StaircaseData {
   photoUrl?: string         // on-site photo of the staircase
 }
 
+/** An interior partition wall — a measured line between two plan points. */
+export interface PartitionData {
+  id: string
+  x1Pct: number; y1Pct: number   // start point as fractions of plan W/H
+  x2Pct: number; y2Pct: number   // end point as fractions of plan W/H
+  length?: FtIn                   // measured length (annotation)
+}
+
 export interface FloorInteriorFeatures {
   chimneys: ChimneyData[]
   vestibule?: VestibuleData
   staircase?: StaircaseData   // legacy (v4 data) — read-only; new data uses staircases[]
   staircases?: StaircaseData[]
+  partitions?: PartitionData[]
   noStaircases?: boolean      // user explicitly confirmed no staircase on this floor
   noChimneys?: boolean        // user explicitly confirmed no chimneys on this floor
+  noPartitions?: boolean      // user explicitly confirmed no interior partitions on this floor
 }
 
 export function emptyInteriorFeatures(): FloorInteriorFeatures {

@@ -9,6 +9,7 @@ import { Step4FrontDoor } from '@/steps/Step4FrontDoor'
 import { Step5RearDoor } from '@/steps/Step5RearDoor'
 import { Step8Chimney } from '@/steps/Step8Chimney'
 import { Step9Staircase } from '@/steps/Step9Staircase'
+import { Step10Partitions } from '@/steps/Step10Partitions'
 import { StepFinal } from '@/steps/StepFinal'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
 import { ArrowLeft, ArrowRight, LogOut } from 'lucide-react'
@@ -16,14 +17,16 @@ import { floorKeysFor, FLOOR_LABEL } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
 // Step map (1-based, F1):
-//   1 Layout · 2 Orient · 3 Outline · 4 Front Door · 5 Rear Door · 6 Chimney · 7 Staircase · 8 Final
-// Non-F1 floors: start at step 6 (Chimney) → 7 (Staircase) only.
-const TOTAL_STEPS    = 8
+//   1 Layout · 2 Orient · 3 Outline · 4 Front Door · 5 Rear Door · 6 Chimney
+//   · 7 Staircase · 8 Partitions · 9 Final
+// Non-F1 floors: start at step 6 (Chimney) → 7 (Staircase) → 8 (Partitions).
+const TOTAL_STEPS    = 9
 const FRONTDOOR_STEP = 4
 const REARDOOR_STEP  = 5
 const CHIMNEY_STEP   = 6
 const STAIRCASE_STEP = 7
-const FINAL_STEP     = 8
+const PARTITION_STEP = 8
+const FINAL_STEP     = 9
 
 function StepContent({ step, layout, onSkip }: { step: number; layout: string; onSkip: () => void }) {
   if (step === 1)               return <Step1Layout />
@@ -33,6 +36,7 @@ function StepContent({ step, layout, onSkip }: { step: number; layout: string; o
   if (step === REARDOOR_STEP)   return <Step5RearDoor />
   if (step === CHIMNEY_STEP)    return <Step8Chimney onSkip={onSkip} />
   if (step === STAIRCASE_STEP)  return <Step9Staircase onSkip={onSkip} />
+  if (step === PARTITION_STEP)  return <Step10Partitions onSkip={onSkip} />
   if (step === FINAL_STEP)      return <StepFinal />
   return null
 }
@@ -64,14 +68,14 @@ export function SurveyPage() {
 
     if (isF1) {
       if (layout === 'flatback' && activeStep === 1) { setStep(3); return }
-      if (activeStep < STAIRCASE_STEP) { nextStep(); return }
-      // After staircase: next floor if exists, else go to Final step
+      if (activeStep < PARTITION_STEP) { nextStep(); return }
+      // After partitions: next floor if exists, else go to Final step
       const next = keys[floorIdx + 1]
       if (next) setFloor(next)
       else setStep(FINAL_STEP)
     } else {
-      // Non-F1: Chimney → Staircase, then next floor or Final
-      if (activeStep < STAIRCASE_STEP) { nextStep(); return }
+      // Non-F1: Chimney → Staircase → Partitions, then next floor or Final
+      if (activeStep < PARTITION_STEP) { nextStep(); return }
       const next = keys[floorIdx + 1]
       if (next) setFloor(next)
       else setStep(FINAL_STEP)
@@ -80,9 +84,9 @@ export function SurveyPage() {
 
   const handlePrev = () => {
     if (onFinal) {
-      // Go back to last floor's staircase step
+      // Go back to last floor's partitions step
       setFloor(keys[keys.length - 1])
-      setStep(STAIRCASE_STEP)
+      setStep(PARTITION_STEP)
       return
     }
     if (isF1) {
@@ -98,13 +102,9 @@ export function SurveyPage() {
 
   const nextLabel = onFinal
     ? 'Finish Survey'
-    : isLastFloor && activeStep === STAIRCASE_STEP
+    : isLastFloor && activeStep === PARTITION_STEP
       ? 'Final Details'
-      : isF1
-        ? 'Next'
-        : isLastFloor && activeStep === STAIRCASE_STEP
-          ? 'Final Details'
-          : 'Next'
+      : 'Next'
 
   return (
     <div className="flex flex-col min-h-screen bg-neutral-50">
@@ -156,10 +156,11 @@ export function SurveyPage() {
         ) : (
           <div className="flex flex-col gap-3">
             <p className="text-xs text-neutral-500">
-              {FLOOR_LABEL[activeFloor]} shares the {activeFloor === 'f3' ? 'rectangular' : 'same'} footprint as Floor 1.
+              {FLOOR_LABEL[activeFloor]} shares the same footprint as Floor 1.
             </p>
-            {activeStep === CHIMNEY_STEP   && <Step8Chimney   onSkip={handleNext} />}
-            {activeStep === STAIRCASE_STEP && <Step9Staircase onSkip={handleNext} />}
+            {activeStep === CHIMNEY_STEP   && <Step8Chimney    onSkip={handleNext} />}
+            {activeStep === STAIRCASE_STEP && <Step9Staircase  onSkip={handleNext} />}
+            {activeStep === PARTITION_STEP && <Step10Partitions onSkip={handleNext} />}
           </div>
         )}
       </main>
