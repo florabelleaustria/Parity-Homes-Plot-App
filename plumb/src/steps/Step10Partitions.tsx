@@ -9,14 +9,74 @@ import { Trash2, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const PART_C = '#0E8C87'   // teal interior partition
+const GRID = 6             // snap step (inches)
+const SNAP = 10            // snap-to-wall tolerance (inches)
+const snapG = (v: number) => Math.round(v / GRID) * GRID
 
-const clamp = (v: number) => Math.max(0.05, Math.min(0.95, v))
+type Pt = { x: number; y: number }
 
 function svgPointOf(svg: SVGSVGElement | null, cx: number, cy: number) {
   if (!svg) return null
   const pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy
   const ctm = svg.getScreenCTM(); if (!ctm) return null
   return pt.matrixTransform(ctm.inverse())
+}
+
+// Interior span of the footprint along a wall's axis, at a given cross-position.
+// For 'h' we scan the vertical edges that cross y=cross; for 'v', the horizontal
+// edges that cross x=cross. Inset by the wall thickness so ends meet the inner face.
+function spanAt(points: Pt[], orientation: 'h' | 'v', cross: number, inset: number): [number, number] | null {
+  const hits: number[] = []
+  for (let i = 0; i < points.length; i++) {
+    const a = points[i], b = points[(i + 1) % points.length]
+    if (orientation === 'h') {
+      if (Math.abs(a.x - b.x) < 0.5) {                      // vertical edge
+        const lo = Math.min(a.y, b.y), hi = Math.max(a.y, b.y)
+        if (cross >= lo - 0.5 && cross <= hi + 0.5) hits.push(a.x)
+      }
+    } else if (Math.abs(a.y - b.y) < 0.5) {                 // horizontal edge
+      const lo = Math.min(a.x, b.x), hi = Math.max(a.x, b.x)
+      if (cross >= lo - 0.5 && cross <= hi + 0.5) hits.push(a.y)
+    }
+  }
+  if (hits.length < 2) return null
+  const lo = Math.min(...hits) + inset, hi = Math.max(...hits) - inset
+  return hi > lo ? [lo, hi] : null
+}
+
+// Snap a dragged/tapped centre to the grid + the footprint, anchoring an end to
+// a wall when it's near, and fitting wall-to-wall once it reaches both faces.
+function snapWall(p: PartitionData, rcx: number, rcy: number, W: number, H: number, points: Pt[], inset: number)
+  : { cx: number; cy: number; length: FtIn } {
+  const L = ftInToInches(p.length)
+  if (p.orientation === 'h') {
+    const cy = Math.max(GRID, Math.min(H - GRID, snapG(rcy)))
+    let cx = snapG(rcx), length = p.length
+    const span = spanAt(points, 'h', cy, inset)
+    if (span) {
+      const [lo, hi] = span, full = hi - lo, half = L / 2
+      if (L >= full - 1) { cx = (lo + hi) / 2; length = inchesToFtIn(Math.round(full)) }
+      else {
+        if (Math.abs((cx - half) - lo) < SNAP) cx = lo + half
+        else if (Math.abs((cx + half) - hi) < SNAP) cx = hi - half
+        cx = Math.max(lo + half, Math.min(hi - half, cx))
+      }
+    }
+    return { cx, cy, length }
+  }
+  const cx = Math.max(GRID, Math.min(W - GRID, snapG(rcx)))
+  let cy = snapG(rcy), length = p.length
+  const span = spanAt(points, 'v', cx, inset)
+  if (span) {
+    const [lo, hi] = span, full = hi - lo, half = L / 2
+    if (L >= full - 1) { cy = (lo + hi) / 2; length = inchesToFtIn(Math.round(full)) }
+    else {
+      if (Math.abs((cy - half) - lo) < SNAP) cy = lo + half
+      else if (Math.abs((cy + half) - hi) < SNAP) cy = hi - half
+      cy = Math.max(lo + half, Math.min(hi - half, cy))
+    }
+  }
+  return { cx, cy, length }
 }
 
 // Endpoints of a wall in plan (inch) coords.
@@ -30,7 +90,9 @@ function ends(p: PartitionData, W: number, H: number) {
 
 /**
  * Interior partitions step. Yes/No first; then pick the wall's orientation,
- * enter its length, and it drops onto the plan — drag it into position.
+ * enter its length, and it drops onto the plan. Drag it (or tap the plan) to
+ * position — it snaps to a grid and to the building walls, and fits
+ * wall-to-wall when it reaches both faces.
  */
 export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
   const {
@@ -46,14 +108,15 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
   })
   const [formOrient, setFormOrient] = useState<'h' | 'v'>('h')
   const [formLength, setFormLength] = useState<FtIn>(inchesToFtIn(96))
-  const planDimsRef = useRef<{ W: number; H: number } | null>(null)
+  // Geometry snapshot from the last render — used by drag + tap-to-place.
+  const geomRef = useRef<{ W: number; H: number; points: Pt[]; inset: number } | null>(null)
 
-  // Drag the whole wall by its centre.
   const startDrag = useCallback((
     e: React.MouseEvent | React.TouchEvent, ctx: PlanCtx, p: PartitionData,
   ) => {
     e.stopPropagation()
     const svgEl = ctx.svgRef.current; const W = ctx.W, H = ctx.H
+    const points = ctx.shape.points as Pt[]; const inset = ctx.wallW * 0.5
     const getP = (ev: MouseEvent | TouchEvent) => {
       const cl = 'touches' in ev ? ev.touches[0] : ev
       return svgPointOf(svgEl, cl.clientX, cl.clientY)
@@ -63,7 +126,8 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
     const dx = sp0.x - p.xPct * W, dy = sp0.y - p.yPct * H
     const onMove = (ev: MouseEvent | TouchEvent) => {
       const sp = getP(ev); if (!sp) return
-      updatePartition(p.id, { xPct: clamp((sp.x - dx) / W), yPct: clamp((sp.y - dy) / H) })
+      const { cx, cy, length } = snapWall(p, sp.x - dx, sp.y - dy, W, H, points, inset)
+      updatePartition(p.id, { xPct: cx / W, yPct: cy / H, length })
     }
     const onUp = () => {
       window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp)
@@ -78,15 +142,17 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
   const noteKey = `${activeFloor}-${activeStep}`
   const note = activeSurvey()?.stepNotes?.[noteKey]?.note ?? ''
 
-  // Drop a new wall near the middle (staggered so they don't stack exactly).
+  // Tap the plan to drop the most-recently-added wall there (snapped).
+  const handlePlanClick = (x: number, y: number, W: number, H: number) => {
+    const g = geomRef.current; const p = partitions[partitions.length - 1]
+    if (!g || !p) return
+    const { cx, cy, length } = snapWall(p, x, y, W, H, g.points, g.inset)
+    updatePartition(p.id, { xPct: cx / W, yPct: cy / H, length })
+  }
+
   const addWall = () => {
     const n = partitions.length
-    addPartition({
-      orientation: formOrient,
-      length: formLength,
-      xPct: 0.5,
-      yPct: 0.35 + (n % 4) * 0.1,
-    })
+    addPartition({ orientation: formOrient, length: formLength, xPct: 0.5, yPct: 0.35 + (n % 4) * 0.1 })
   }
 
   // ── PHASE: QUESTION ───────────────────────────────────────────────
@@ -121,7 +187,7 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Interior Partitions</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          Pick the wall direction and length, add it, then drag it into place.
+          Pick the direction and length, add it, then drag it — it snaps to the walls.
         </p>
         <button onClick={() => setPhase('question')}
           className="self-start text-xs text-neutral-400 underline mt-0.5">
@@ -147,11 +213,11 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
         </button>
       </div>
 
-      {/* Plan — drag each wall to position */}
-      <FloorPlanSVG fd={fd}
-        hint={partitions.length === 0 ? 'Add a wall above, then drag it here' : 'Drag a wall to reposition'}>
+      {/* Plan — drag (or tap) to position; snaps to grid + walls */}
+      <FloorPlanSVG fd={fd} onPlanClick={handlePlanClick}
+        hint={partitions.length === 0 ? 'Add a wall above, then drag or tap to place it' : 'Drag a wall — or tap the plan to drop the latest one'}>
         {(ctx) => {
-          planDimsRef.current = { W: ctx.W, H: ctx.H }
+          geomRef.current = { W: ctx.W, H: ctx.H, points: ctx.shape.points as Pt[], inset: ctx.wallW * 0.5 }
           const { W, H, scale, wallW } = ctx
           const fs = scale * 0.03
           return (
@@ -162,7 +228,6 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
                 const label = ftInLabel(p.length)
                 const tw = label.length * fs * 0.58 + fs * 0.8
                 const th = fs * 1.4
-                // Push the length chip off the wall (above H-walls, right of V-walls).
                 const lx = p.orientation === 'h' ? mx : mx + th
                 const ly = p.orientation === 'h' ? my - th : my
                 return (
@@ -174,7 +239,8 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
                       strokeWidth={Math.max(scale * 0.05, 16)} strokeLinecap="round"
                       style={{ cursor: 'grab' }}
                       onMouseDown={e => startDrag(e, ctx, p)}
-                      onTouchStart={e => startDrag(e, ctx, p)} />
+                      onTouchStart={e => startDrag(e, ctx, p)}
+                      onClick={e => e.stopPropagation()} />
                     {/* Length chip */}
                     <g style={{ pointerEvents: 'none' }}>
                       <rect x={lx - tw / 2} y={ly - th / 2} width={tw} height={th} rx={th / 2}
