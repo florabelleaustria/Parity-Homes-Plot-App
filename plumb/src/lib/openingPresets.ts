@@ -101,8 +101,45 @@ function basementDoorOpening(cfg: BasementDoor): Opening {
     id: mkId(), wall: cfg.wall, type: 'door',
     offsetFromEdge: cfg.offset, width: cfg.width,
     sillHeight: toFI(0), headerHeight: toFI(80),
-    hingeRight: false, swingOut: false,
+    // Front door swings to the left (hinge on the right end of the opening).
+    hingeRight: cfg.wall === 'front', swingOut: false,
   }
+}
+
+/**
+ * Basement openings. A front door sits in the MIDDLE — window · door · window;
+ * otherwise the two front windows mirror the first floor. An optional rear door
+ * sits left/right, plus optional rear windows.
+ */
+function basementOpenings(
+  survey: Survey, dims: OpeningDims, W: number, bFront: Opening[], bRear: Opening[],
+): Opening[] {
+  const bd = survey.basementDoor
+  const winW = ftInToInches(dims.frontWindow.width)
+  const winH = ftInToInches(dims.frontWindow.height)
+  const frontLen = buildWalls(getShapePoints(survey.layout, survey.mirrored, survey.outline))
+    .find(w => w.side === 'front')?.len ?? W
+  const mkWin = (off: number, w: number): Opening => ({
+    id: mkId(), wall: 'front', type: 'window',
+    offsetFromEdge: toFI(off), width: toFI(w),
+    sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + winH),
+  })
+
+  const out: Opening[] = []
+  if (bd?.wall === 'front') {
+    const dW = ftInToInches(bd.width)
+    const dOff = Math.max(0, (frontLen - dW) / 2)                       // door centred
+    const ww = Math.max(12, Math.min(winW, dOff - 2 * GAP))             // a window each side
+    out.push(mkWin(Math.max(GAP, (dOff - ww) / 2), ww))
+    const rStart = dOff + dW
+    out.push(mkWin(Math.min(frontLen - ww - GAP, rStart + ((frontLen - rStart) - ww) / 2), ww))
+    out.push(basementDoorOpening({ wall: 'front', offset: toFI(dOff), width: bd.width }))
+  } else {
+    out.push(...toWindows(bFront))                                      // 2 windows aligned to F1
+    if (bd?.wall === 'rear') out.push(basementDoorOpening(bd))
+  }
+  if (survey.basementRearWindows) out.push(...toWindows(bRear))
+  return out
 }
 
 /**
@@ -131,16 +168,16 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
   const f1Front = frontOpenings(W, frontSide, true, dims, vestW)
   const f1Rear  = rearOpenings(geom, rearSide, true, dims)
   const f1Side  = survey.sideOpenings ? sideOpeningWindows(geom, survey.sideWindow ?? defaultSideWindow()) : []
-  const bDoor   = survey.basementDoor ? [basementDoorOpening(survey.basementDoor)] : []
   // Basement only mirrors the two front windows (never the front door position);
   // optionally two rear windows aligned to the F1 rear openings.
   const bFront  = f1Front.filter(o => o.type === 'window')
   const bRear   = survey.basementRearWindows ? f1Rear.filter(o => o.wall === 'rear') : []
+  const basementOps = basementOpenings(survey, dims, W, bFront, bRear)
 
   const result: Record<FloorKey, Opening[]> = { basement: [], f1: [], f2: [], f3: [] }
   for (const key of floorKeysFor(survey)) {
     if (key === 'f1')            result[key] = [...f1Front, ...f1Rear, ...f1Side]
-    else if (key === 'basement') result[key] = [...toWindows(bFront), ...toWindows(bRear), ...bDoor]
+    else if (key === 'basement') result[key] = basementOps
     // Side openings sit on the rear bump-out (a 2-storey ell) — carry them to
     // the 2nd floor only, not the 3rd.
     else if (key === 'f2')       result[key] = [...toWindows(f1Front), ...toWindows(f1Rear), ...toWindows(f1Side)]

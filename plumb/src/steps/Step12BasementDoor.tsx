@@ -18,11 +18,11 @@ function svgPointOf(svg: SVGSVGElement | null, cx: number, cy: number) {
   return pt.matrixTransform(ctm.inverse())
 }
 
+// Front door always sits in the middle; back door goes left or right.
 const POSITIONS = [
-  { wall: 'front' as const, side: 'left'  as const, label: 'Front left'  },
-  { wall: 'front' as const, side: 'right' as const, label: 'Front right' },
-  { wall: 'rear'  as const, side: 'left'  as const, label: 'Back left'   },
-  { wall: 'rear'  as const, side: 'right' as const, label: 'Back right'  },
+  { wall: 'front' as const, side: 'mid'   as const, label: 'Front (middle)' },
+  { wall: 'rear'  as const, side: 'left'  as const, label: 'Back left'      },
+  { wall: 'rear'  as const, side: 'right' as const, label: 'Back right'     },
 ]
 
 /**
@@ -89,14 +89,17 @@ export function Step12BasementDoor({ onSkip }: { onSkip?: () => void }) {
     return Math.max(0, Math.min(len - wIn, Math.round(off)))
   }
 
-  const placeAt = (wall: 'front' | 'rear', side: 'left' | 'right') => {
+  const placeAt = (wall: 'front' | 'rear', side: 'mid' | 'left' | 'right') => {
     const width = survey.basementDoor?.width ?? { ft: 3, in: 0 }
-    setBasementDoor({ wall, width, offset: inchesToFtIn(clearOffset(wall, side, ftInToInches(width))) })
+    // Front door is centred (handled in the opening generator); rear left/right.
+    const off = wall === 'front' ? 0 : clearOffset(wall, side === 'right' ? 'right' : 'left', ftInToInches(width))
+    setBasementDoor({ wall, width, offset: inchesToFtIn(off) })
   }
 
   const bd = survey.basementDoor
-  const activePos = (wall: 'front' | 'rear', side: 'left' | 'right') => {
+  const activePos = (wall: 'front' | 'rear', side: 'mid' | 'left' | 'right') => {
     if (!bd || bd.wall !== wall) return false
+    if (wall === 'front') return side === 'mid'
     const center = ftInToInches(bd.offset) + ftInToInches(bd.width) / 2
     return (center < wallLen(wall) / 2 ? 'left' : 'right') === side
   }
@@ -152,7 +155,7 @@ export function Step12BasementDoor({ onSkip }: { onSkip?: () => void }) {
           <p className="text-sm text-neutral-500 mt-0.5">Are we going to keep the existing door?</p>
           <button onClick={() => setPhase('q1')} className="self-start text-xs text-neutral-400 underline mt-0.5">Back</button>
         </div>
-        <YesNo onYes={() => { placeAt('front', 'left'); setPhase('place') }} onNo={() => { setBasementDoor(undefined); onSkip?.() }} />
+        <YesNo onYes={() => { placeAt('front', 'mid'); setPhase('place') }} onNo={() => { setBasementDoor(undefined); onSkip?.() }} />
       </div>
     )
   }
@@ -165,14 +168,15 @@ export function Step12BasementDoor({ onSkip }: { onSkip?: () => void }) {
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Basement Door</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          Pick a corner and width — it's placed clear of the windows. Drag along the wall to fine-tune.
+          A front door sits in the middle (between the windows); a back door goes
+          left or right and can be dragged to fine-tune.
         </p>
         <button onClick={() => setPhase('q1')} className="self-start text-xs text-neutral-400 underline mt-0.5">Change answer</button>
       </div>
 
       {/* Position + width */}
       <div className="flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
-        <div className="grid grid-cols-2 gap-2">
+        <div className="grid grid-cols-3 gap-2">
           {POSITIONS.map(({ wall, side, label }) => (
             <button key={label} onClick={() => placeAt(wall, side)}
               className={cn('py-2.5 rounded-xl text-sm font-semibold border-2 transition-all',
@@ -189,10 +193,11 @@ export function Step12BasementDoor({ onSkip }: { onSkip?: () => void }) {
           }} />
       </div>
 
-      {/* Plan — drag the door along its wall */}
-      <FloorPlanSVG fd={fd} hint="Drag the door along the wall to position it">
+      {/* Plan — the rear door can be dragged along its wall (front door is centred) */}
+      <FloorPlanSVG fd={fd} hint={bd.wall === 'rear' ? 'Drag the door along the wall to position it' : undefined}>
         {(ctx) => {
           planDimsRef.current = { W: ctx.W, H: ctx.H }
+          if (bd.wall !== 'rear') return null
           const wall = ctx.wallList.find(w => w.side === bd.wall)
           if (!wall) return null
           const wIn = ftInToInches(bd.width)
