@@ -182,9 +182,10 @@ export interface Survey {
   outline: OutlineDimensions
   frontOpeningSide: OpeningSide
   rearOpeningConfig: string
-  sideOpenings?: boolean        // keep the two side windows on the rear bump-out
-  sideWindow?: SideWindowDim    // their size + corner gap
-  basementDoor?: BasementDoor   // optional door on the basement front/rear wall
+  sideOpenings?: boolean          // keep the two side windows on the rear bump-out
+  sideWindow?: SideWindowDim      // their size + corner gap
+  basementRearWindows?: boolean   // two rear windows on the basement (aligned to F1)
+  basementDoor?: BasementDoor     // optional door on the basement front/rear wall
   floorCount: 2 | 3
   hasBasement: boolean
   openings: Record<FloorKey, Opening[]>

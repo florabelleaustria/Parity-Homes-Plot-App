@@ -64,6 +64,7 @@ interface SurveyStore {
   setRearDoorSide: (side: OpeningSide) => void
   setSideOpenings: (keep: boolean) => void
   setSideWindow: (patch: Partial<SideWindowDim>) => void
+  setBasementRearWindows: (keep: boolean) => void
   setBasementDoor: (door: BasementDoor | undefined) => void
   setOpeningDim: (kind: keyof OpeningDims, field: 'width' | 'height', value: FtIn) => void
   setVestibuleDim: (field: 'width' | 'depth', value: FtIn) => void
@@ -190,6 +191,7 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     setSideWindow: (patch) => mutate(s => regenAll(
       { ...s, sideWindow: { ...defaultSideWindow(), ...s.sideWindow, ...patch } }, openingDimsOf(s))),
 
+    setBasementRearWindows: (keep) => mutate(s => regenAll({ ...s, basementRearWindows: keep }, openingDimsOf(s))),
     setBasementDoor: (door) => mutate(s => regenAll({ ...s, basementDoor: door }, openingDimsOf(s))),
 
     setOpeningDim: (kind, field, value) => mutate(s => {

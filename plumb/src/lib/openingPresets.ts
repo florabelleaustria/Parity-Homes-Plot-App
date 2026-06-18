@@ -132,12 +132,15 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
   const f1Rear  = rearOpenings(geom, rearSide, true, dims)
   const f1Side  = survey.sideOpenings ? sideOpeningWindows(geom, survey.sideWindow ?? defaultSideWindow()) : []
   const bDoor   = survey.basementDoor ? [basementDoorOpening(survey.basementDoor)] : []
+  // Basement only mirrors the two front windows (never the front door position);
+  // optionally two rear windows aligned to the F1 rear openings.
+  const bFront  = f1Front.filter(o => o.type === 'window')
+  const bRear   = survey.basementRearWindows ? f1Rear.filter(o => o.wall === 'rear') : []
 
   const result: Record<FloorKey, Opening[]> = { basement: [], f1: [], f2: [], f3: [] }
   for (const key of floorKeysFor(survey)) {
     if (key === 'f1')            result[key] = [...f1Front, ...f1Rear, ...f1Side]
-    // Basement: front windows only (reflected from F1) + an optional door.
-    else if (key === 'basement') result[key] = [...toWindows(f1Front), ...bDoor]
+    else if (key === 'basement') result[key] = [...toWindows(bFront), ...toWindows(bRear), ...bDoor]
     // Side openings sit on the rear bump-out (a 2-storey ell) — carry them to
     // the 2nd floor only, not the 3rd.
     else if (key === 'f2')       result[key] = [...toWindows(f1Front), ...toWindows(f1Rear), ...toWindows(f1Side)]

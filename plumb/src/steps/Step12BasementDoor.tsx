@@ -18,17 +18,28 @@ function svgPointOf(svg: SVGSVGElement | null, cx: number, cy: number) {
   return pt.matrixTransform(ctm.inverse())
 }
 
+const POSITIONS = [
+  { wall: 'front' as const, side: 'left'  as const, label: 'Front left'  },
+  { wall: 'front' as const, side: 'right' as const, label: 'Front right' },
+  { wall: 'rear'  as const, side: 'left'  as const, label: 'Back left'   },
+  { wall: 'rear'  as const, side: 'right' as const, label: 'Back right'  },
+]
+
 /**
- * Basement door step (basement only — no chimney/staircase/partitions there).
- * Asks if there's an existing door and whether to keep it; if so, the door is
- * placed on the front or rear wall and can be dragged along it.
+ * Basement step (no chimney/staircase/partitions). First asks about rear
+ * windows, then about a door. The door can sit front/back × left/right and is
+ * auto-placed clear of the front windows; it can then be dragged along its wall.
  */
 export function Step12BasementDoor({ onSkip }: { onSkip?: () => void }) {
-  const { activeFloorData, activeSurvey, activeFloor, activeStep, setBasementDoor, setStepNote } = useSurveyStore()
+  const {
+    activeFloorData, activeSurvey, activeFloor, activeStep,
+    setBasementRearWindows, setBasementDoor, setStepNote,
+  } = useSurveyStore()
   const fd = activeFloorData()
   const survey = activeSurvey()
 
-  const [phase, setPhase] = useState<'q1' | 'q2' | 'place'>(survey?.basementDoor ? 'place' : 'q1')
+  const [phase, setPhase] = useState<'rear' | 'q1' | 'q2' | 'place'>(
+    survey?.basementDoor ? 'place' : survey?.basementRearWindows !== undefined ? 'q1' : 'rear')
 
   const startDrag = useCallback((e: React.MouseEvent | React.TouchEvent, ctx: PlanCtx, wallSide: string, widthIn: number) => {
     e.stopPropagation()
@@ -59,10 +70,36 @@ export function Step12BasementDoor({ onSkip }: { onSkip?: () => void }) {
   const note = survey.stepNotes?.[noteKey]?.note ?? ''
   const walls = buildWalls(getShapePoints(fd.layout, fd.mirrored, fd.outline))
   const wallLen = (side: 'front' | 'rear') => walls.find(w => w.side === side)?.len ?? 0
-  const centeredOffset = (side: 'front' | 'rear', wIn: number) =>
-    inchesToFtIn(Math.max(0, Math.round((wallLen(side) - wIn) / 2)))
 
-  const startPlacing = () => setBasementDoor({ wall: 'front', width: { ft: 3, in: 0 }, offset: centeredOffset('front', 36) })
+  // Place a door of width wIn on `wall`, in the left/right-most gap that clears
+  // the existing windows on that wall.
+  const clearOffset = (wall: 'front' | 'rear', side: 'left' | 'right', wIn: number): number => {
+    const len = wallLen(wall)
+    const wins = fd.openings
+      .filter(o => o.wall === wall && o.type === 'window')
+      .map(o => ({ s: ftInToInches(o.offsetFromEdge), e: ftInToInches(o.offsetFromEdge) + ftInToInches(o.width) }))
+      .sort((a, b) => a.s - b.s)
+    const segs: [number, number][] = []
+    let cur = 0
+    for (const { s, e } of wins) { if (s - cur >= wIn) segs.push([cur, s]); cur = Math.max(cur, e) }
+    if (len - cur >= wIn) segs.push([cur, len])
+    if (!segs.length) return Math.max(0, Math.round((len - wIn) / 2))
+    const seg = side === 'left' ? segs[0] : segs[segs.length - 1]
+    const off = side === 'left' ? seg[0] : seg[1] - wIn
+    return Math.max(0, Math.min(len - wIn, Math.round(off)))
+  }
+
+  const placeAt = (wall: 'front' | 'rear', side: 'left' | 'right') => {
+    const width = survey.basementDoor?.width ?? { ft: 3, in: 0 }
+    setBasementDoor({ wall, width, offset: inchesToFtIn(clearOffset(wall, side, ftInToInches(width))) })
+  }
+
+  const bd = survey.basementDoor
+  const activePos = (wall: 'front' | 'rear', side: 'left' | 'right') => {
+    if (!bd || bd.wall !== wall) return false
+    const center = ftInToInches(bd.offset) + ftInToInches(bd.width) / 2
+    return (center < wallLen(wall) / 2 ? 'left' : 'right') === side
+  }
 
   const YesNo = ({ onYes, onNo }: { onYes: () => void; onNo: () => void }) => (
     <div className="flex gap-3">
@@ -73,20 +110,40 @@ export function Step12BasementDoor({ onSkip }: { onSkip?: () => void }) {
     </div>
   )
 
-  // ── Q1 ────────────────────────────────────────────────────────────
+  // ── REAR WINDOWS QUESTION ─────────────────────────────────────────
+  if (phase === 'rear') {
+    return (
+      <div className="flex flex-col gap-5">
+        <div>
+          <h2 className="text-lg font-semibold text-neutral-900">Basement</h2>
+          <p className="text-sm text-neutral-500 mt-0.5">
+            Are there any window openings at the back of the basement?
+            <span className="block text-xs text-neutral-400 mt-1">If yes, two windows aligned to the 1st floor are added.</span>
+          </p>
+        </div>
+        <YesNo
+          onYes={() => { setBasementRearWindows(true); setPhase('q1') }}
+          onNo={() => { setBasementRearWindows(false); setPhase('q1') }}
+        />
+      </div>
+    )
+  }
+
+  // ── DOOR Q1 ───────────────────────────────────────────────────────
   if (phase === 'q1') {
     return (
       <div className="flex flex-col gap-5">
         <div>
           <h2 className="text-lg font-semibold text-neutral-900">Basement Door</h2>
           <p className="text-sm text-neutral-500 mt-0.5">Is there an existing door in the basement?</p>
+          <button onClick={() => setPhase('rear')} className="self-start text-xs text-neutral-400 underline mt-0.5">Back</button>
         </div>
         <YesNo onYes={() => setPhase('q2')} onNo={() => { setBasementDoor(undefined); onSkip?.() }} />
       </div>
     )
   }
 
-  // ── Q2 ────────────────────────────────────────────────────────────
+  // ── DOOR Q2 ───────────────────────────────────────────────────────
   if (phase === 'q2') {
     return (
       <div className="flex flex-col gap-5">
@@ -95,13 +152,12 @@ export function Step12BasementDoor({ onSkip }: { onSkip?: () => void }) {
           <p className="text-sm text-neutral-500 mt-0.5">Are we going to keep the existing door?</p>
           <button onClick={() => setPhase('q1')} className="self-start text-xs text-neutral-400 underline mt-0.5">Back</button>
         </div>
-        <YesNo onYes={() => { startPlacing(); setPhase('place') }} onNo={() => { setBasementDoor(undefined); onSkip?.() }} />
+        <YesNo onYes={() => { placeAt('front', 'left'); setPhase('place') }} onNo={() => { setBasementDoor(undefined); onSkip?.() }} />
       </div>
     )
   }
 
   // ── PLACE ─────────────────────────────────────────────────────────
-  const bd = survey.basementDoor
   if (!bd) return null
 
   return (
@@ -109,19 +165,18 @@ export function Step12BasementDoor({ onSkip }: { onSkip?: () => void }) {
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Basement Door</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          Choose the wall and width, then drag the door along it to position.
+          Pick a corner and width — it's placed clear of the windows. Drag along the wall to fine-tune.
         </p>
         <button onClick={() => setPhase('q1')} className="self-start text-xs text-neutral-400 underline mt-0.5">Change answer</button>
       </div>
 
-      {/* Wall + width */}
+      {/* Position + width */}
       <div className="flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
-        <div className="flex gap-2">
-          {([['front', 'Front'], ['rear', 'Back']] as const).map(([key, label]) => (
-            <button key={key}
-              onClick={() => setBasementDoor({ wall: key, width: bd.width, offset: centeredOffset(key, ftInToInches(bd.width)) })}
-              className={cn('flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all',
-                bd.wall === key ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-500 hover:border-plot-300')}>
+        <div className="grid grid-cols-2 gap-2">
+          {POSITIONS.map(({ wall, side, label }) => (
+            <button key={label} onClick={() => placeAt(wall, side)}
+              className={cn('py-2.5 rounded-xl text-sm font-semibold border-2 transition-all',
+                activePos(wall, side) ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-500 hover:border-plot-300')}>
               {label}
             </button>
           ))}
@@ -144,7 +199,7 @@ export function Step12BasementDoor({ onSkip }: { onSkip?: () => void }) {
           const offIn = ftInToInches(bd.offset)
           const cx = wall.x1 + wall.ux * (offIn + wIn / 2)
           const cy = wall.y1 + wall.uy * (offIn + wIn / 2)
-          const hh = Math.max(ctx.scale * 0.05, 16)   // grab thickness across the wall
+          const hh = Math.max(ctx.scale * 0.05, 16)
           return (
             <rect x={cx - wIn / 2} y={cy - hh / 2} width={wIn} height={hh}
               fill="transparent" style={{ cursor: 'grab' }}
@@ -160,7 +215,7 @@ export function Step12BasementDoor({ onSkip }: { onSkip?: () => void }) {
         <textarea
           value={note}
           onChange={e => setStepNote(noteKey, { note: e.target.value })}
-          placeholder="Anything else worth recording about the basement door…"
+          placeholder="Anything else worth recording about the basement…"
           rows={3}
           className="w-full mt-2 border border-neutral-300 rounded-xl px-3 py-2.5 text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-plot-300 focus:border-plot-400 transition-all bg-white resize-none"
         />
