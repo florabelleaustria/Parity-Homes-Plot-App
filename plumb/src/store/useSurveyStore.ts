@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type {
   Survey, FloorKey, FloorData, Opening, OutlineDimensions, Layout, OpeningSide,
   ChimneyData, VestibuleData, StaircaseData, PartitionData, FloorInteriorFeatures, StepNote, FtIn,
-  OpeningDims, SideWindowDim,
+  OpeningDims, SideWindowDim, BasementDoor,
 } from '@/types/survey'
 import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultSideWindow } from '@/types/survey'
 import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
@@ -64,6 +64,7 @@ interface SurveyStore {
   setRearDoorSide: (side: OpeningSide) => void
   setSideOpenings: (keep: boolean) => void
   setSideWindow: (patch: Partial<SideWindowDim>) => void
+  setBasementDoor: (door: BasementDoor | undefined) => void
   setOpeningDim: (kind: keyof OpeningDims, field: 'width' | 'height', value: FtIn) => void
   setVestibuleDim: (field: 'width' | 'depth', value: FtIn) => void
   setRearOpeningConfig: (config: string) => void
@@ -188,6 +189,8 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
 
     setSideWindow: (patch) => mutate(s => regenAll(
       { ...s, sideWindow: { ...defaultSideWindow(), ...s.sideWindow, ...patch } }, openingDimsOf(s))),
+
+    setBasementDoor: (door) => mutate(s => regenAll({ ...s, basementDoor: door }, openingDimsOf(s))),
 
     setOpeningDim: (kind, field, value) => mutate(s => {
       const dims: OpeningDims = { ...(s.openingDims ?? defaultOpeningDims()) }

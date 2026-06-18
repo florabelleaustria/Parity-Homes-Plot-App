@@ -11,6 +11,7 @@ import { Step8Chimney } from '@/steps/Step8Chimney'
 import { Step9Staircase } from '@/steps/Step9Staircase'
 import { Step10Partitions } from '@/steps/Step10Partitions'
 import { Step11SideOpenings } from '@/steps/Step11SideOpenings'
+import { Step12BasementDoor } from '@/steps/Step12BasementDoor'
 import { StepFinal } from '@/steps/StepFinal'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
 import { ArrowLeft, ArrowRight, LogOut } from 'lucide-react'
@@ -61,14 +62,20 @@ export function SurveyPage() {
   const isLastFloor = floorIdx === keys.length - 1
   const onFinal    = activeStep === FINAL_STEP
 
+  const onBasement = activeFloor === 'basement'
+
   const canGoBack = onFinal
     ? true
     : isF1
       ? activeStep > 1
-      : (activeStep > CHIMNEY_STEP || floorIdx > 0)
+      : onBasement
+        ? true
+        : (activeStep > CHIMNEY_STEP || floorIdx > 0)
 
   const handleNext = () => {
     if (onFinal) { completeSurvey(); return }
+    // Basement is a single door step — wrap up to Final.
+    if (onBasement) { setStep(FINAL_STEP); return }
 
     if (isF1) {
       if (layout === 'flatback' && activeStep === 1) { setStep(3); return }
@@ -95,6 +102,7 @@ export function SurveyPage() {
       setStep(PARTITION_STEP)
       return
     }
+    if (onBasement) { setFloor('f1'); return }
     if (isF1) {
       if (layout === 'flatback' && activeStep === 3) { setStep(1); return }
       // Flatback skips Side Openings → chimney steps back to rear door
@@ -161,6 +169,13 @@ export function SurveyPage() {
           <>
             <StepContent step={activeStep} layout={layout} onSkip={handleNext} />
           </>
+        ) : onBasement ? (
+          <div className="flex flex-col gap-3">
+            <p className="text-xs text-neutral-500">
+              Basement shares the same footprint as Floor 1.
+            </p>
+            <Step12BasementDoor onSkip={handleNext} />
+          </div>
         ) : (
           <div className="flex flex-col gap-3">
             <p className="text-xs text-neutral-500">

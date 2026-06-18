@@ -1,4 +1,4 @@
-import type { Opening, OpeningSide, OpeningDims, Survey, VestibuleData, FloorData, FloorKey, SideWindowDim } from '@/types/survey'
+import type { Opening, OpeningSide, OpeningDims, Survey, VestibuleData, FloorData, FloorKey, SideWindowDim, BasementDoor } from '@/types/survey'
 import { ftInToInches, inchesToFtIn, defaultOpeningDims, defaultSideWindow, floorKeysFor } from '@/types/survey'
 import { getShapePoints } from '@/lib/geometry'
 import { buildWalls, type WallSeg } from '@/lib/planUtils'
@@ -95,6 +95,16 @@ export function frontVestibule(side: OpeningSide, prev?: VestibuleData): Vestibu
   }
 }
 
+/** The basement's optional door, as a real Opening on its chosen wall. */
+function basementDoorOpening(cfg: BasementDoor): Opening {
+  return {
+    id: mkId(), wall: cfg.wall, type: 'door',
+    offsetFromEdge: cfg.offset, width: cfg.width,
+    sillHeight: toFI(0), headerHeight: toFI(80),
+    hingeRight: false, swingOut: false,
+  }
+}
+
 /**
  * Convert door openings to windows at the same position. Upper floors and the
  * basement get a window wherever the first floor has a door, so openings line
@@ -121,11 +131,13 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
   const f1Front = frontOpenings(W, frontSide, true, dims, vestW)
   const f1Rear  = rearOpenings(geom, rearSide, true, dims)
   const f1Side  = survey.sideOpenings ? sideOpeningWindows(geom, survey.sideWindow ?? defaultSideWindow()) : []
+  const bDoor   = survey.basementDoor ? [basementDoorOpening(survey.basementDoor)] : []
 
   const result: Record<FloorKey, Opening[]> = { basement: [], f1: [], f2: [], f3: [] }
   for (const key of floorKeysFor(survey)) {
     if (key === 'f1')            result[key] = [...f1Front, ...f1Rear, ...f1Side]
-    else if (key === 'basement') result[key] = toWindows(f1Front)              // front windows only
+    // Basement: front windows only (reflected from F1) + an optional door.
+    else if (key === 'basement') result[key] = [...toWindows(f1Front), ...bDoor]
     // Side openings sit on the rear bump-out (a 2-storey ell) — carry them to
     // the 2nd floor only, not the 3rd.
     else if (key === 'f2')       result[key] = [...toWindows(f1Front), ...toWindows(f1Rear), ...toWindows(f1Side)]
