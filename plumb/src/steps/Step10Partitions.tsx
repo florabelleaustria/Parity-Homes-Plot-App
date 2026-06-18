@@ -3,12 +3,14 @@ import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import type { PlanCtx } from '@/components/FloorPlanSVG'
 import { FtInInput } from '@/components/FtInInput'
-import { inchesToFtIn, ftInLabel } from '@/types/survey'
-import { Trash2 } from 'lucide-react'
+import { ftInToInches, inchesToFtIn, ftInLabel } from '@/types/survey'
+import type { FtIn, PartitionData } from '@/types/survey'
+import { Trash2, Plus } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 const PART_C = '#0E8C87'   // teal interior partition
 
-const clamp = (v: number) => Math.max(0.02, Math.min(0.98, v))
+const clamp = (v: number) => Math.max(0.05, Math.min(0.95, v))
 
 function svgPointOf(svg: SVGSVGElement | null, cx: number, cy: number) {
   if (!svg) return null
@@ -17,10 +19,18 @@ function svgPointOf(svg: SVGSVGElement | null, cx: number, cy: number) {
   return pt.matrixTransform(ctm.inverse())
 }
 
+// Endpoints of a wall in plan (inch) coords.
+function ends(p: PartitionData, W: number, H: number) {
+  const cx = p.xPct * W, cy = p.yPct * H
+  const L = ftInToInches(p.length)
+  return p.orientation === 'h'
+    ? { x1: cx - L / 2, y1: cy, x2: cx + L / 2, y2: cy }
+    : { x1: cx, y1: cy - L / 2, x2: cx, y2: cy + L / 2 }
+}
+
 /**
- * Interior partitions step. Yes/No first, then draw each wall by tapping its
- * start point and its end point on the plan. Endpoints can be dragged to nudge,
- * and each wall carries a measured length.
+ * Interior partitions step. Yes/No first; then pick the wall's orientation,
+ * enter its length, and it drops onto the plan — drag it into position.
  */
 export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
   const {
@@ -34,13 +44,13 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
     const parts = feat?.partitions ?? []
     return (feat?.noPartitions !== undefined || parts.length > 0) ? 'place' : 'question'
   })
-  // First tap of a new wall (SVG/inch coords); null = waiting for a start point.
-  const [pendingStart, setPendingStart] = useState<{ x: number; y: number } | null>(null)
+  const [formOrient, setFormOrient] = useState<'h' | 'v'>('h')
+  const [formLength, setFormLength] = useState<FtIn>(inchesToFtIn(96))
   const planDimsRef = useRef<{ W: number; H: number } | null>(null)
 
-  // Drag one endpoint of an existing wall.
-  const startDragEnd = useCallback((
-    e: React.MouseEvent | React.TouchEvent, ctx: PlanCtx, id: string, which: 1 | 2,
+  // Drag the whole wall by its centre.
+  const startDrag = useCallback((
+    e: React.MouseEvent | React.TouchEvent, ctx: PlanCtx, p: PartitionData,
   ) => {
     e.stopPropagation()
     const svgEl = ctx.svgRef.current; const W = ctx.W, H = ctx.H
@@ -48,10 +58,12 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
       const cl = 'touches' in ev ? ev.touches[0] : ev
       return svgPointOf(svgEl, cl.clientX, cl.clientY)
     }
+    const sp0 = getP('touches' in e.nativeEvent ? e.nativeEvent : e.nativeEvent as MouseEvent)
+    if (!sp0) return
+    const dx = sp0.x - p.xPct * W, dy = sp0.y - p.yPct * H
     const onMove = (ev: MouseEvent | TouchEvent) => {
       const sp = getP(ev); if (!sp) return
-      const xPct = clamp(sp.x / W), yPct = clamp(sp.y / H)
-      updatePartition(id, which === 1 ? { x1Pct: xPct, y1Pct: yPct } : { x2Pct: xPct, y2Pct: yPct })
+      updatePartition(p.id, { xPct: clamp((sp.x - dx) / W), yPct: clamp((sp.y - dy) / H) })
     }
     const onUp = () => {
       window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp)
@@ -66,18 +78,15 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
   const noteKey = `${activeFloor}-${activeStep}`
   const note = activeSurvey()?.stepNotes?.[noteKey]?.note ?? ''
 
-  // Tap to draw: first tap = start, second tap = end → commit the wall.
-  const handlePlanClick = (x: number, y: number, W: number, H: number) => {
-    planDimsRef.current = { W, H }
-    if (!pendingStart) { setPendingStart({ x, y }); return }
-    const lenIn = Math.hypot(x - pendingStart.x, y - pendingStart.y)
-    if (lenIn < 12) { setPendingStart({ x, y }); return }   // too close — reset the start
+  // Drop a new wall near the middle (staggered so they don't stack exactly).
+  const addWall = () => {
+    const n = partitions.length
     addPartition({
-      x1Pct: clamp(pendingStart.x / W), y1Pct: clamp(pendingStart.y / H),
-      x2Pct: clamp(x / W), y2Pct: clamp(y / H),
-      length: inchesToFtIn(Math.round(lenIn)),
+      orientation: formOrient,
+      length: formLength,
+      xPct: 0.5,
+      yPct: 0.35 + (n % 4) * 0.1,
     })
-    setPendingStart(null)
   }
 
   // ── PHASE: QUESTION ───────────────────────────────────────────────
@@ -112,7 +121,7 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Interior Partitions</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          Tap where a wall starts, then tap where it ends. Drag an end dot to nudge it.
+          Pick the wall direction and length, add it, then drag it into place.
         </p>
         <button onClick={() => setPhase('question')}
           className="self-start text-xs text-neutral-400 underline mt-0.5">
@@ -120,70 +129,83 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
         </button>
       </div>
 
-      <FloorPlanSVG fd={fd} onPlanClick={handlePlanClick}
-        hint={pendingStart ? 'Tap the wall’s end point' : 'Tap the wall’s start point'}>
+      {/* Add-wall form */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
+        <div className="flex gap-2">
+          {([['h', 'Horizontal'], ['v', 'Vertical']] as const).map(([key, label]) => (
+            <button key={key} onClick={() => setFormOrient(key)}
+              className={cn('flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all',
+                formOrient === key ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-500 hover:border-plot-300')}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <FtInInput compact label="Length" value={formLength} onChange={setFormLength} />
+        <button onClick={addWall}
+          className="flex items-center justify-center gap-2 w-full py-2.5 bg-plot-500 hover:bg-plot-600 text-white rounded-xl text-sm font-semibold transition-colors">
+          <Plus size={15} /> Add wall to plan
+        </button>
+      </div>
+
+      {/* Plan — drag each wall to position */}
+      <FloorPlanSVG fd={fd}
+        hint={partitions.length === 0 ? 'Add a wall above, then drag it here' : 'Drag a wall to reposition'}>
         {(ctx) => {
           planDimsRef.current = { W: ctx.W, H: ctx.H }
           const { W, H, scale, wallW } = ctx
           const fs = scale * 0.03
-          const r = scale * 0.013
           return (
             <>
               {partitions.map((p, i) => {
-                const x1 = p.x1Pct * W, y1 = p.y1Pct * H
-                const x2 = p.x2Pct * W, y2 = p.y2Pct * H
+                const { x1, y1, x2, y2 } = ends(p, W, H)
                 const mx = (x1 + x2) / 2, my = (y1 + y2) / 2
-                const label = ftInLabel(p.length ?? inchesToFtIn(Math.round(Math.hypot(x2 - x1, y2 - y1))))
+                const label = ftInLabel(p.length)
                 const tw = label.length * fs * 0.58 + fs * 0.8
                 const th = fs * 1.4
+                // Push the length chip off the wall (above H-walls, right of V-walls).
+                const lx = p.orientation === 'h' ? mx : mx + th
+                const ly = p.orientation === 'h' ? my - th : my
                 return (
                   <g key={p.id}>
                     <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={PART_C}
                       strokeWidth={Math.max(wallW * 0.8, 3)} strokeLinecap="round" />
-                    {/* Length chip at the midpoint */}
+                    {/* Fat transparent hit area for dragging */}
+                    <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent"
+                      strokeWidth={Math.max(scale * 0.05, 16)} strokeLinecap="round"
+                      style={{ cursor: 'grab' }}
+                      onMouseDown={e => startDrag(e, ctx, p)}
+                      onTouchStart={e => startDrag(e, ctx, p)} />
+                    {/* Length chip */}
                     <g style={{ pointerEvents: 'none' }}>
-                      <rect x={mx - tw / 2} y={my - th / 2} width={tw} height={th} rx={th / 2}
+                      <rect x={lx - tw / 2} y={ly - th / 2} width={tw} height={th} rx={th / 2}
                         fill="white" stroke={PART_C} strokeWidth={scale * 0.004} />
-                      <text x={mx} y={my} textAnchor="middle" dominantBaseline="central"
+                      <text x={lx} y={ly} textAnchor="middle" dominantBaseline="central"
                         fontSize={fs} fontWeight="600" fill={PART_C} fontFamily="system-ui,sans-serif">
                         {label}
                       </text>
                     </g>
-                    {/* Draggable endpoints */}
-                    {([[x1, y1, 1], [x2, y2, 2]] as const).map(([cx, cy, which]) => (
-                      <circle key={which} cx={cx} cy={cy} r={r} fill="white" stroke={PART_C}
-                        strokeWidth={scale * 0.006} style={{ cursor: 'grab' }}
-                        onMouseDown={e => startDragEnd(e, ctx, p.id, which)}
-                        onTouchStart={e => startDragEnd(e, ctx, p.id, which)}
-                        onClick={e => e.stopPropagation()} />
-                    ))}
-                    {/* Number badge near the start */}
-                    <text x={x1} y={y1 - r * 1.8} textAnchor="middle" fontSize={fs * 0.9}
+                    <text x={x1} y={y1} dx={p.orientation === 'h' ? -fs : 0} dy={p.orientation === 'h' ? 0 : -fs}
+                      textAnchor="middle" dominantBaseline="central" fontSize={fs * 0.9}
                       fontWeight="700" fill={PART_C} fontFamily="system-ui,sans-serif"
                       style={{ pointerEvents: 'none' }}>{i + 1}</text>
                   </g>
                 )
               })}
-
-              {/* Pending start point */}
-              {pendingStart && (
-                <circle cx={pendingStart.x} cy={pendingStart.y} r={r * 1.1} fill={PART_C}
-                  stroke="white" strokeWidth={scale * 0.005} style={{ pointerEvents: 'none' }} />
-              )}
             </>
           )
         }}
       </FloorPlanSVG>
 
-      {/* Wall list — measured lengths + delete */}
+      {/* Wall list */}
       {partitions.length > 0 && (
         <div className="flex flex-col gap-2">
           {partitions.map((p, i) => (
             <div key={p.id} className="flex items-center gap-3 bg-white border border-neutral-200 rounded-xl px-3 py-2">
-              <span className="text-sm font-semibold text-neutral-700 w-14 flex-shrink-0">Wall {i + 1}</span>
+              <span className="text-sm font-semibold text-neutral-700 w-24 flex-shrink-0">
+                Wall {i + 1} <span className="font-normal text-neutral-400">· {p.orientation === 'h' ? 'Horiz' : 'Vert'}</span>
+              </span>
               <div className="flex-1">
-                <FtInInput compact label="Length"
-                  value={p.length ?? { ft: 0, in: 0 }}
+                <FtInInput compact label="Length" value={p.length}
                   onChange={v => updatePartition(p.id, { length: v })} />
               </div>
               <button onClick={() => removePartition(p.id)}

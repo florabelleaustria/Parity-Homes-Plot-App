@@ -104,12 +104,14 @@ export interface StaircaseData {
   photoUrl?: string         // on-site photo of the staircase
 }
 
-/** An interior partition wall — a measured line between two plan points. */
+/** An interior partition wall — an axis-aligned segment of a measured length,
+ *  positioned by its centre and dragged into place. */
 export interface PartitionData {
   id: string
-  x1Pct: number; y1Pct: number   // start point as fractions of plan W/H
-  x2Pct: number; y2Pct: number   // end point as fractions of plan W/H
-  length?: FtIn                   // measured length (annotation)
+  orientation: 'h' | 'v'   // horizontal or vertical run
+  length: FtIn             // measured length (drawn to scale)
+  xPct: number             // centre x as a fraction of plan width
+  yPct: number             // centre y as a fraction of plan height
 }
 
 export interface FloorInteriorFeatures {
