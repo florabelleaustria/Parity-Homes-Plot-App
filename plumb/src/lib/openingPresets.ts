@@ -178,9 +178,51 @@ function toWindows(openings: Opening[]): Opening[] {
 }
 
 /**
+ * Re-space a wall's windows so the bare-wall gaps between them (and out to each
+ * corner) are equal. Upper floors use this so the row of windows reads as evenly
+ * spaced instead of inheriting the ground floor's door position near a corner.
+ */
+function evenSpaced(windows: Opening[], wallLen: number): Opening[] {
+  const n = windows.length
+  if (!n) return windows
+  const sorted = [...windows].sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
+  const widths = sorted.map(o => Math.min(ftInToInches(o.width), wallLen))
+  const gap = (wallLen - widths.reduce((a, b) => a + b, 0)) / (n + 1)
+  if (gap <= 0) return sorted   // too tight to redistribute — leave as drawn
+  let pos = gap
+  return sorted.map((o, i) => {
+    const placed = { ...o, offsetFromEdge: toFI(pos) }
+    pos += widths[i] + gap
+    return placed
+  })
+}
+
+/**
+ * Upper-floor windows (F2/F3): the F1 openings carried up as windows, but with
+ * the front and rear walls re-spaced to equal gaps (the side/step-wall windows
+ * keep their configured spacing). `includeSide` carries the bump-out side
+ * windows up to the 2nd floor only.
+ */
+function upperFloorOpenings(
+  f1Front: Opening[], f1Rear: Opening[], f1Side: Opening[], walls: WallSeg[], includeSide: boolean,
+): Opening[] {
+  const frontLen = walls.find(w => w.side === 'front')?.len
+  const rearLen  = walls.filter(w => w.side === 'rear').sort((a, b) => b.len - a.len)[0]?.len
+
+  const front = frontLen ? evenSpaced(toWindows(f1Front), frontLen) : toWindows(f1Front)
+  const rearWins = toWindows(f1Rear)
+  const rearMain = rearWins.filter(o => o.wall === 'rear')
+  const rearStep = rearWins.filter(o => o.wall !== 'rear')   // indent (step-wall) window — leave it
+  const rear = rearLen ? [...evenSpaced(rearMain, rearLen), ...rearStep] : rearWins
+
+  return includeSide ? [...front, ...rear, ...toWindows(f1Side)] : [...front, ...rear]
+}
+
+/**
  * Openings for every floor, derived so they align in elevation:
  *  · F1        — doors + windows as drawn.
- *  · F2 / F3   — every F1 opening, doors converted to windows (same place).
+ *  · F2 / F3   — every F1 opening as a window, but the front/rear walls re-spaced
+ *               to equal gaps (no door, so the row reads evenly distributed).
  *  · Basement  — only the front openings, as windows.
  */
 export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record<FloorKey, Opening[]> {
@@ -189,6 +231,7 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
   const frontSide = survey.frontOpeningSide
   const rearSide = (survey.rearOpeningConfig as OpeningSide) ?? 'left'
   const geom = { layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline }
+  const walls = buildWalls(getShapePoints(survey.layout, survey.mirrored, survey.outline))
   // Rear openings are only generated once the rear-door step has been reached, so
   // the front-door step never shows openings on the back wall. Older surveys that
   // already have rear openings on F1 keep them.
@@ -208,8 +251,8 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
     else if (key === 'basement') result[key] = basementOps
     // Side openings sit on the rear bump-out (a 2-storey ell) — carry them to
     // the 2nd floor only, not the 3rd.
-    else if (key === 'f2')       result[key] = [...toWindows(f1Front), ...toWindows(f1Rear), ...toWindows(f1Side)]
-    else                         result[key] = [...toWindows(f1Front), ...toWindows(f1Rear)]
+    else if (key === 'f2')       result[key] = upperFloorOpenings(f1Front, f1Rear, f1Side, walls, true)
+    else                         result[key] = upperFloorOpenings(f1Front, f1Rear, f1Side, walls, false)
   }
   return result
 }

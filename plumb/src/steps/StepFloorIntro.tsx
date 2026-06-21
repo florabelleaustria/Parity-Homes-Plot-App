@@ -29,7 +29,7 @@ export function StepFloorIntro() {
         <Layers size={16} className="text-plot-600 mt-0.5 shrink-0" />
         <p className="text-xs text-plot-700 leading-relaxed">
           The <span className="font-semibold">{label}</span> shares the same footprint as the
-          1st floor. The first-floor doors carry up here as windows, aligned in elevation.
+          1st floor. The first-floor doors carry up here as windows, spaced evenly across each wall.
         </p>
       </div>
 
