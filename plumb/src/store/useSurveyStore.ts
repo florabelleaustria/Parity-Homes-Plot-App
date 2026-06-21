@@ -100,6 +100,9 @@ interface SurveyStore {
   setStepNote: (key: string, patch: Partial<StepNote>) => void
   setCeilingHeight: (floor: FloorKey, v: FtIn) => void
   setExteriorPhoto: (view: 'facade' | 'rear' | 'side', dataUrl: string | undefined) => void
+  addAttachment: (dataUrl: string) => void
+  removeAttachment: (index: number) => void
+  setFinalComments: (text: string) => void
 
   activeSurvey: () => Survey | undefined
   activeFloorData: () => FloorData | undefined
@@ -293,6 +296,11 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       mutate(s => ({ ...s, ceilingHeights: { ...(s.ceilingHeights ?? {}), [floor]: v } })),
     setExteriorPhoto: (view, dataUrl) =>
       mutate(s => ({ ...s, exteriorPhotos: { ...(s.exteriorPhotos ?? {}), [view]: dataUrl } })),
+    addAttachment: (dataUrl) =>
+      mutate(s => ({ ...s, attachments: [...(s.attachments ?? []), dataUrl] })),
+    removeAttachment: (index) =>
+      mutate(s => ({ ...s, attachments: (s.attachments ?? []).filter((_, i) => i !== index) })),
+    setFinalComments: (text) => mutate(s => ({ ...s, finalComments: text })),
     setStepNote: (key, patch) => mutate(s => ({
       ...s,
       stepNotes: {

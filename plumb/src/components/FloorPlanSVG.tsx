@@ -43,6 +43,12 @@ interface FloorPlanSVGProps {
    * manual pan/zoom (e.g. tap-to-edit gap callouts).
    */
   cropWall?: 'front' | 'rear'
+  /**
+   * Static, pre-zoomed view of the WHOLE plan that fills its frame like a photo
+   * (no manual zoom needed). Tight margin around the building + aspect-ratio
+   * sizing, so the plan reads large without panning/zooming.
+   */
+  fit?: boolean
   /** Force outline dimension annotations on even in `mini` thumbnails. */
   showDims?: boolean
   /** Drawn after the floor fill but BEFORE wall openings (e.g. vestibule partitions). */
@@ -131,8 +137,8 @@ function renderWall(wall: WallSeg, openings: Opening[], wallW: number) {
   return <g key={`wall-${wall.side}`}>{parts}</g>
 }
 
-export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, staticView: staticViewProp, mini, focusWall, cropWall, showDims, underlay, children }: FloorPlanSVGProps) {
-  const staticView = staticViewProp || mini || !!cropWall
+export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, staticView: staticViewProp, mini, focusWall, cropWall, fit, showDims, underlay, children }: FloorPlanSVGProps) {
+  const staticView = staticViewProp || mini || !!cropWall || !!fit
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
   const svgRef = useRef<SVGSVGElement>(null)
@@ -187,6 +193,13 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
     return { x: -cropSide, y: -cropLead, w, h: cropFocus + cropLead + cropBack }
   })()
   const cropViewBox = `${cropBox.x} ${cropBox.y} ${cropBox.w} ${cropBox.h}`
+
+  // Fitted whole-plan view: a tight margin around the building — just enough to
+  // hold the outline dimension labels — sized by aspect ratio so it fills the
+  // frame (the building reads large without any manual zoom).
+  const fitPad = shape.pad * 0.66
+  const fitViewBox = `${-fitPad} ${-fitPad} ${W + fitPad * 2} ${H + fitPad * 2}`
+  const [, , fitW, fitH] = fitViewBox.split(' ').map(Number)
 
   const zvbW = vbW / zoom
   const zvbH = vbH / zoom
@@ -324,11 +337,12 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
         style={mini
           ? { aspectRatio: `${miniW} / ${miniH}` }
           : cropWall ? { aspectRatio: `${cropBox.w} / ${cropBox.h}` }
+          : fit ? { aspectRatio: `${fitW} / ${fitH}`, maxHeight: 'min(70vh, 560px)', margin: '0 auto' }
           : { height: 'min(58vh, 460px)' }}
       >
         <svg
           ref={svgRef}
-          viewBox={mini ? miniViewBox : cropWall ? cropViewBox : staticView ? shape.viewBox : zViewBox}
+          viewBox={mini ? miniViewBox : cropWall ? cropViewBox : fit ? fitViewBox : staticView ? shape.viewBox : zViewBox}
           preserveAspectRatio="xMidYMid meet"
           className="w-full h-full"
           xmlns="http://www.w3.org/2000/svg"

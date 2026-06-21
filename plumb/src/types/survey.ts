@@ -203,6 +203,8 @@ export interface Survey {
   stepNotes?: Record<string, StepNote>
   ceilingHeights?: Partial<Record<FloorKey, FtIn>>
   exteriorPhotos?: { facade?: string; rear?: string; side?: string }
+  attachments?: string[]          // optional extra photos/attachments added on the final step
+  finalComments?: string          // free-text further comments on the final step
   gapAnnotations?: Partial<Record<FloorKey, Record<string, FtIn>>>
 }
 

@@ -33,7 +33,7 @@ export function StepFloorIntro() {
         </p>
       </div>
 
-      <FloorPlanSVG fd={fd} />
+      <FloorPlanSVG fd={fd} fit />
 
       <p className="text-xs text-neutral-400 text-center">
         Openings are carried up from the 1st floor · tap Next for the chimney, staircase &amp; partitions.

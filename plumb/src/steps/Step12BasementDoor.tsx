@@ -87,8 +87,8 @@ export function Step12BasementDoor() {
         </div>
       </div>
 
-      {/* Static plan preview */}
-      <FloorPlanSVG fd={fd} staticView />
+      {/* Static plan preview — fitted so it reads large without zooming */}
+      <FloorPlanSVG fd={fd} fit />
 
       {/* Additional notes */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4">

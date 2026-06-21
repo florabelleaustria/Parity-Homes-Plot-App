@@ -1,12 +1,13 @@
 import { useMemo } from 'react'
 import type { Survey, FloorKey, Opening } from '@/types/survey'
 import { FLOOR_LABEL, floorData, floorKeysFor, ftInToInches, ftInLabel, inchesToFtIn } from '@/types/survey'
-import { getShapePoints, pointsToPath } from '@/lib/geometry'
+import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
 
 const WALL_C  = '#2C3E50'
 const FILL_C  = '#F7F2E8'
 const GREEN   = '#2C3E50'
 const DIM_C   = '#94A3B8'
+const TXT_C   = '#64748B'
 const ACCENT  = '#0E8C87'
 const CHIMNEY_C = '#6B5E52'
 
@@ -53,17 +54,17 @@ function buildWalls(shape: ReturnType<typeof getShapePoints>): WallSeg[] {
   }).filter(Boolean) as WallSeg[]
 }
 
-function renderWallStatic(wall: WallSeg, openings: Opening[], wallW: number, scale: number) {
+// Draws the opening symbols only — NO per-opening measurements (those live in
+// the table below; the plan keeps only the overall outline dimensions).
+function renderWallStatic(wall: WallSeg, openings: Opening[], wallW: number) {
   const { x1, y1, ux, uy, nx, ny, len, sweep } = wall
   const ops = openings.filter(o => o.wall === wall.side && ftInToInches(o.offsetFromEdge) >= 0)
     .sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
   if (!ops.length) return null
 
-  const dimFs = scale * 0.038
   const parts: React.ReactNode[] = []
   parts.push(<line key="erase" x1={x1} y1={y1} x2={x1+ux*len} y2={y1+uy*len} stroke="white" strokeWidth={wallW+1.5} />)
 
-  const boundaries: number[] = [0]
   let pos = 0
   ops.forEach((op, i) => {
     const start = Math.min(ftInToInches(op.offsetFromEdge), len)
@@ -71,11 +72,16 @@ function renderWallStatic(wall: WallSeg, openings: Opening[], wallW: number, sca
     if (start > pos) parts.push(<line key={`p${i}`} x1={x1+ux*pos} y1={y1+uy*pos} x2={x1+ux*start} y2={y1+uy*start} stroke={WALL_C} strokeWidth={wallW} />)
     const hx = x1+ux*start, hy = y1+uy*start
     if (op.type === 'door') {
-      const tx = hx+nx*w, ty = hy+ny*w
-      const ex = hx+ux*w, ey = hy+uy*w
+      const ehx = op.hingeRight ? hx + ux*w : hx
+      const ehy = op.hingeRight ? hy + uy*w : hy
+      const eux = op.hingeRight ? -ux : ux
+      const euy = op.hingeRight ? -uy : uy
+      const eSweep: 0 | 1 = op.hingeRight ? (1 - sweep) as 0 | 1 : sweep
+      const tx = ehx+nx*w, ty = ehy+ny*w
+      const ex = ehx+eux*w, ey = ehy+euy*w
       parts.push(<g key={`d${i}`}>
-        <line x1={hx} y1={hy} x2={tx} y2={ty} stroke={ACCENT} strokeWidth={Math.max(w*0.04,1.4)} strokeLinecap="round" />
-        <path d={`M ${tx} ${ty} A ${w} ${w} 0 0 ${sweep} ${ex} ${ey}`} fill="none" stroke={ACCENT} strokeWidth={Math.max(w*0.03,1)} strokeDasharray={`${w*0.12} ${w*0.08}`} />
+        <line x1={ehx} y1={ehy} x2={tx} y2={ty} stroke={ACCENT} strokeWidth={Math.max(w*0.04,1.4)} strokeLinecap="round" />
+        <path d={`M ${tx} ${ty} A ${w} ${w} 0 0 ${eSweep} ${ex} ${ey}`} fill="none" stroke={ACCENT} strokeWidth={Math.max(w*0.03,1)} strokeDasharray={`${w*0.12} ${w*0.08}`} />
       </g>)
     } else {
       const ex = hx+ux*w, ey = hy+uy*w
@@ -86,30 +92,21 @@ function renderWallStatic(wall: WallSeg, openings: Opening[], wallW: number, sca
         <line x1={hx-nx*o2} y1={hy-ny*o2} x2={ex-nx*o2} y2={ey-ny*o2} stroke={GREEN} strokeWidth={Math.max(wallW*0.25,1.2)} />
       </g>)
     }
-    boundaries.push(start, start+w)
     pos = start+w
   })
   if (pos < len - 0.01) parts.push(<line key="tail" x1={x1+ux*pos} y1={y1+uy*pos} x2={x1+ux*len} y2={y1+uy*len} stroke={WALL_C} strokeWidth={wallW} />)
-  boundaries.push(len)
+  return <g key={`wall-${wall.side}`}>{parts}</g>
+}
 
-  const ex2 = -nx, ey2 = -ny
-  const d = wallW * 4.0
-  const uniq = Array.from(new Set(boundaries.map(b => Math.round(b)))).sort((a,b) => a-b)
-  const dims: React.ReactNode[] = []
-  for (let i = 0; i < uniq.length-1; i++) {
-    const a = uniq[i], b2 = uniq[i+1]
-    if (b2-a < 1) continue
-    const ax = x1+ux*a+ex2*d, ay = y1+uy*a+ey2*d
-    const bx2 = x1+ux*b2+ex2*d, by2 = y1+uy*b2+ey2*d
-    const mx = (ax+bx2)/2+ex2*dimFs*0.9, my = (ay+by2)/2+ey2*dimFs*0.9
-    dims.push(<g key={`dim${a}-${b2}`}>
-      <line x1={ax} y1={ay} x2={bx2} y2={by2} stroke={DIM_C} strokeWidth={scale*0.005} />
-      <line x1={ax+uy*scale*0.012} y1={ay-ux*scale*0.012} x2={ax-uy*scale*0.012} y2={ay+ux*scale*0.012} stroke={DIM_C} strokeWidth={scale*0.005} />
-      <line x1={bx2+uy*scale*0.012} y1={by2-ux*scale*0.012} x2={bx2-uy*scale*0.012} y2={by2+ux*scale*0.012} stroke={DIM_C} strokeWidth={scale*0.005} />
-      <text x={mx} y={my} textAnchor="middle" dominantBaseline="central" fontSize={dimFs} fill={ACCENT} fontFamily="system-ui,sans-serif">{ftInLabel(inchesToFtIn(b2-a))}</text>
-    </g>)
-  }
-  return <g key={`wall-${wall.side}`}>{parts}{dims}</g>
+/** Opening height = header − sill (doors have sill 0, so this is the door height). */
+function openingHeight(o: Opening): string {
+  const h = ftInToInches(o.headerHeight) - ftInToInches(o.sillHeight)
+  return h > 0 ? ftInLabel(inchesToFtIn(h)) : '—'
+}
+
+function doorDetail(o: Opening): string {
+  if (o.type !== 'door') return ''
+  return `hinge ${o.hingeRight ? 'right' : 'left'}, swings ${o.swingOut ? 'out' : 'in'}`
 }
 
 function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }) {
@@ -119,24 +116,48 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
   const W = shape.width, H = shape.height
   const scale = Math.max(W, H)
   const wallW = scale * 0.03
+  const fs = scale * 0.05
+  const sw = scale * 0.005
   const wallList = useMemo(() => buildWalls(shape), [shape])
+  const dims = useMemo(() => getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape), [fd.layout, fd.mirrored, fd.outline, shape])
+
+  const ceiling = survey.ceilingHeights?.[floorKey]
+  const feats = fd.interiorFeatures
+  const gapAnns = survey.gapAnnotations?.[floorKey] ?? {}
+  const gapList = Object.entries(gapAnns).filter(([, v]) => ftInToInches(v) > 0)
+  const floorNotes = Object.entries(survey.stepNotes ?? {})
+    .filter(([k, v]) => k.startsWith(`${floorKey}-`) && v.note?.trim())
+
+  const featureLines: string[] = []
+  if (feats.vestibule) featureLines.push(`Vestibule — ${ftInLabel(feats.vestibule.width)} wide × ${ftInLabel(feats.vestibule.depth)} deep (${feats.vestibule.side ?? 'left'})`)
+  for (const c of feats.chimneys) featureLines.push(`Chimney — ${ftInLabel(c.length)} × ${ftInLabel(c.thickness)}`)
+  for (const s of (feats.staircases ?? [])) featureLines.push(`Staircase (${s.type}) — ${ftInLabel(s.width)} × ${ftInLabel(s.length)}`)
+  for (const p of (feats.partitions ?? [])) featureLines.push(`Partition (${p.orientation === 'h' ? 'horizontal' : 'vertical'}) — ${ftInLabel(p.length)}`)
 
   return (
-    <div className="print-floor-section">
-      <h3 className="print-floor-label">{FLOOR_LABEL[floorKey]}</h3>
+    <section className="print-page">
+      <div className="print-page-head">
+        <span className="print-logo-sm">Plot</span>
+        <span className="print-addr-sm">{survey.address || 'Property Survey'}</span>
+      </div>
+      <h2 className="print-floor-title">
+        {FLOOR_LABEL[floorKey]}
+        {ceiling && <span className="print-floor-ceil"> · Ceiling {ftInLabel(ceiling)}</span>}
+      </h2>
+
       <svg viewBox={shape.viewBox} preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"
-        style={{ width: '100%', maxWidth: 320, height: 'auto', maxHeight: 380, display: 'block', margin: '0 auto' }}>
+        className="print-plan-svg">
         <path d={path} fill={FILL_C} stroke="none" />
         <path d={path} fill="none" stroke={WALL_C} strokeWidth={wallW} strokeLinejoin="miter" />
-        {/* Chimneys — floating inside plan */}
-        {fd.interiorFeatures.chimneys.map(ch => {
+        {/* Chimneys */}
+        {feats.chimneys.map(ch => {
           const cx = ch.xPct * W, cy = ch.yPct * H
           const hw = ftInToInches(ch.thickness) / 2, hl = ftInToInches(ch.length) / 2
           return <rect key={ch.id} x={cx-hw} y={cy-hl} width={hw*2} height={hl*2} fill={CHIMNEY_C} opacity={0.88} />
         })}
-        {/* Vestibule — interior corner (back wall + side wall inside building); drawn before openings */}
-        {fd.interiorFeatures.vestibule && (() => {
-          const v = fd.interiorFeatures.vestibule!
+        {/* Vestibule */}
+        {feats.vestibule && (() => {
+          const v = feats.vestibule!
           const wIn = ftInToInches(v.width), dIn = ftInToInches(v.depth)
           const side = v.side ?? 'left'
           const inset = wallW / 2
@@ -155,7 +176,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
           )
         })()}
         {/* Staircases */}
-        {(fd.interiorFeatures.staircases ?? []).map(sc => {
+        {(feats.staircases ?? []).map(sc => {
           const cx = sc.xPct * W, cy = sc.yPct * H
           const hw = ftInToInches(sc.width) / 2, hl = ftInToInches(sc.length) / 2
           return (
@@ -164,27 +185,146 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
             </g>
           )
         })}
-        {wallList.filter(w => fd.openings.some(o => o.wall === w.side)).map(w => renderWallStatic(w, fd.openings, wallW, scale))}
+        {/* Partitions */}
+        {(feats.partitions ?? []).map(p => {
+          const cx = p.xPct * W, cy = p.yPct * H
+          const half = ftInToInches(p.length) / 2
+          const x1 = p.orientation === 'h' ? cx - half : cx
+          const x2 = p.orientation === 'h' ? cx + half : cx
+          const y1 = p.orientation === 'h' ? cy : cy - half
+          const y2 = p.orientation === 'h' ? cy : cy + half
+          return <line key={p.id} x1={x1} y1={y1} x2={x2} y2={y2} stroke={WALL_C} strokeWidth={wallW*0.7} strokeLinecap="round" />
+        })}
+        {/* Opening symbols — no per-opening measurements */}
+        {wallList.filter(w => fd.openings.some(o => o.wall === w.side)).map(w => renderWallStatic(w, fd.openings, wallW))}
+
+        {/* Overall outline dimensions only */}
+        {dims.map(a => (
+          <g key={a.key}>
+            <line x1={a.lx1} y1={a.ly1} x2={a.lx2} y2={a.ly2}
+              stroke={DIM_C} strokeWidth={sw} strokeDasharray={`${scale*0.018} ${scale*0.011}`} />
+            {a.axis === 'h' ? (
+              <>
+                <line x1={a.lx1} y1={a.ly1 - scale*0.018} x2={a.lx1} y2={a.ly1 + scale*0.018} stroke={DIM_C} strokeWidth={sw} />
+                <line x1={a.lx2} y1={a.ly2 - scale*0.018} x2={a.lx2} y2={a.ly2 + scale*0.018} stroke={DIM_C} strokeWidth={sw} />
+              </>
+            ) : (
+              <>
+                <line x1={a.lx1 - scale*0.018} y1={a.ly1} x2={a.lx1 + scale*0.018} y2={a.ly1} stroke={DIM_C} strokeWidth={sw} />
+                <line x1={a.lx2 - scale*0.018} y1={a.ly2} x2={a.lx2 + scale*0.018} y2={a.ly2} stroke={DIM_C} strokeWidth={sw} />
+              </>
+            )}
+            <text x={a.svgX} y={a.svgY} textAnchor="middle" dominantBaseline="central"
+              fontSize={fs * 0.72} fontWeight="700" fill={TXT_C} fontFamily="system-ui,sans-serif">{a.label}</text>
+          </g>
+        ))}
+
         <text x={W/2} y={-shape.pad*0.45} textAnchor="middle" fontSize={scale*0.045} fill="#94A3B8" letterSpacing="0.1em">REAR WALL</text>
         <text x={W/2} y={H+shape.pad*0.75} textAnchor="middle" fontSize={scale*0.045} fill="#94A3B8" letterSpacing="0.1em">FRONT · STREET</text>
       </svg>
-      {/* Opening list */}
+
+      {/* ── Opening schedule ── */}
       {fd.openings.length > 0 && (
-        <table className="print-opening-table">
-          <thead><tr><th>Wall</th><th>Type</th><th>Width</th><th>Offset</th></tr></thead>
-          <tbody>
-            {fd.openings.map(o => (
-              <tr key={o.id}>
-                <td style={{ textTransform: 'capitalize' }}>{o.wall}</td>
-                <td style={{ textTransform: 'capitalize' }}>{o.type}</td>
-                <td>{ftInLabel(o.width)}</td>
-                <td>{ftInLabel(o.offsetFromEdge)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+        <>
+          <h3 className="print-section-label">Openings</h3>
+          <table className="print-opening-table">
+            <thead><tr><th>Wall</th><th>Type</th><th>Width</th><th>Height</th><th>From corner</th><th>Detail</th></tr></thead>
+            <tbody>
+              {fd.openings.map(o => (
+                <tr key={o.id}>
+                  <td style={{ textTransform: 'capitalize' }}>{o.wall.replace('-', ' ')}</td>
+                  <td style={{ textTransform: 'capitalize' }}>{o.type}</td>
+                  <td>{ftInLabel(o.width)}</td>
+                  <td>{openingHeight(o)}</td>
+                  <td>{ftInLabel(o.offsetFromEdge)}</td>
+                  <td>{doorDetail(o)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </>
       )}
-    </div>
+
+      {/* ── Measured wall gaps ── */}
+      {gapList.length > 0 && (
+        <p className="print-line">
+          <span className="print-feature-label">Measured gaps: </span>
+          {gapList.map(([k, v], i) => (
+            <span key={k}>{i > 0 ? ' · ' : ''}{k.split(':')[0]} {ftInLabel(v)}</span>
+          ))}
+        </p>
+      )}
+
+      {/* ── Interior features ── */}
+      {featureLines.length > 0 && (
+        <>
+          <h3 className="print-section-label">Interior features</h3>
+          <ul className="print-list">
+            {featureLines.map((l, i) => <li key={i}>{l}</li>)}
+          </ul>
+        </>
+      )}
+
+      {/* ── Floor notes ── */}
+      {floorNotes.length > 0 && (
+        <p className="print-line">
+          <span className="print-feature-label">Notes: </span>
+          {floorNotes.map(([, v]) => v.note).join(' · ')}
+        </p>
+      )}
+    </section>
+  )
+}
+
+function AppendixPage({ survey }: { survey: Survey }) {
+  const photos = survey.exteriorPhotos ?? {}
+  const photoEntries = (['facade', 'rear', 'side'] as const).filter(k => photos[k])
+  const attachments = survey.attachments ?? []
+  const comments = survey.finalComments || survey.notes
+  if (!photoEntries.length && !attachments.length && !comments) return null
+
+  return (
+    <section className="print-page">
+      <div className="print-page-head">
+        <span className="print-logo-sm">Plot</span>
+        <span className="print-addr-sm">{survey.address || 'Property Survey'}</span>
+      </div>
+      <h2 className="print-floor-title">Photos &amp; Notes</h2>
+
+      {photoEntries.length > 0 && (
+        <>
+          <h3 className="print-section-label">Exterior photos</h3>
+          <div className="print-photo-grid">
+            {photoEntries.map(k => (
+              <figure key={k} className="print-photo">
+                <img src={photos[k]} alt={k} />
+                <figcaption>{k}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </>
+      )}
+
+      {attachments.length > 0 && (
+        <>
+          <h3 className="print-section-label">Additional attachments</h3>
+          <div className="print-photo-grid">
+            {attachments.map((src, i) => (
+              <figure key={i} className="print-photo">
+                <img src={src} alt={`Attachment ${i + 1}`} />
+              </figure>
+            ))}
+          </div>
+        </>
+      )}
+
+      {comments && (
+        <>
+          <h3 className="print-section-label">Further comments</h3>
+          <p className="print-line">{comments}</p>
+        </>
+      )}
+    </section>
   )
 }
 
@@ -194,27 +334,9 @@ export function PrintAllFloors({ survey }: { survey: Survey }) {
 
   return (
     <div className="print-view">
-      {/* Header */}
-      <div className="print-header">
-        <div className="print-logo">Plot</div>
-        <div className="print-meta">
-          <div className="print-address">{survey.address || 'Property Survey'}</div>
-          <div className="print-date">Survey date: {today}</div>
-        </div>
-      </div>
-
-      {/* Floors grid */}
-      <div className="print-floors-grid">
-        {keys.map(k => <FloorPrint key={k} survey={survey} floorKey={k} />)}
-      </div>
-
-      {survey.notes && (
-        <div className="print-features">
-          <div className="print-notes">
-            <span className="print-feature-label">Notes: </span>{survey.notes}
-          </div>
-        </div>
-      )}
+      <p className="print-date-line">Survey date: {today}</p>
+      {keys.map(k => <FloorPrint key={k} survey={survey} floorKey={k} />)}
+      <AppendixPage survey={survey} />
     </div>
   )
 }

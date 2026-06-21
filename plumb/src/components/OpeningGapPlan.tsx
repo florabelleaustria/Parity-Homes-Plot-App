@@ -73,7 +73,7 @@ export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false
 
   return (
     <>
-      <FloorPlanSVG fd={fd} hint={hint} cropWall={cropWall}>
+      <FloorPlanSVG fd={fd} hint={hint} cropWall={cropWall} fit={!cropWall}>
         {(ctx) => {
           const { wallList, scale, shape } = ctx
           const segments = wallSegments(openings, wallList, includeDoorGaps)

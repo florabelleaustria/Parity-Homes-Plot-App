@@ -3,7 +3,7 @@ import { useSurveyStore } from '@/store/useSurveyStore'
 import { FtInInput } from '@/components/FtInInput'
 import { floorKeysFor, FLOOR_LABEL, emptyFtIn } from '@/types/survey'
 import type { FloorKey } from '@/types/survey'
-import { Camera, X } from 'lucide-react'
+import { Camera, X, Paperclip } from 'lucide-react'
 
 const PHOTO_VIEWS = [
   { key: 'facade' as const, label: 'Facade',    desc: 'Front street-facing view' },
@@ -34,15 +34,17 @@ function compressPhoto(file: File): Promise<string> {
 }
 
 export function StepFinal() {
-  const { activeSurvey, setCeilingHeight, setExteriorPhoto } = useSurveyStore()
+  const { activeSurvey, setCeilingHeight, setExteriorPhoto, addAttachment, removeAttachment, setFinalComments } = useSurveyStore()
   const survey = activeSurvey()
   const fileRefs = useRef<Partial<Record<string, HTMLInputElement | null>>>({})
+  const attachRef = useRef<HTMLInputElement | null>(null)
 
   if (!survey) return null
 
   const floorKeys   = floorKeysFor(survey)
   const heights     = survey.ceilingHeights   ?? {}
   const photos      = survey.exteriorPhotos   ?? {}
+  const attachments = survey.attachments      ?? []
 
   const handlePhoto = async (view: 'facade' | 'rear' | 'side', e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -50,6 +52,15 @@ export function StepFinal() {
     try {
       setExteriorPhoto(view, await compressPhoto(file))
     } catch { /* ignore compression errors */ }
+    e.target.value = ''
+  }
+
+  const handleAttachments = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(e.target.files ?? [])
+    for (const file of files) {
+      try { addAttachment(await compressPhoto(file)) }
+      catch { /* ignore compression errors */ }
+    }
     e.target.value = ''
   }
 
@@ -133,6 +144,59 @@ export function StepFinal() {
             </div>
           ))}
         </div>
+      </div>
+
+      {/* ── Additional attachments (optional) ────────────────────── */}
+      <div>
+        <h3 className="text-sm font-semibold text-neutral-800 mb-1">Additional Attachments <span className="font-normal text-neutral-400">(optional)</span></h3>
+        <p className="text-xs text-neutral-400 mb-3">
+          Any extra photos worth keeping — interior shots, details, anything else.
+        </p>
+        {attachments.length > 0 && (
+          <div className="grid grid-cols-3 gap-2 mb-3">
+            {attachments.map((src, i) => (
+              <div key={i} className="relative rounded-xl overflow-hidden border border-neutral-200">
+                <img src={src} alt={`Attachment ${i + 1}`} className="w-full h-24 object-cover" />
+                <button
+                  onClick={() => removeAttachment(i)}
+                  className="absolute top-1 right-1 bg-black/55 text-white p-1 rounded-lg"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            ))}
+          </div>
+        )}
+        <button
+          onClick={() => attachRef.current?.click()}
+          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-neutral-300 text-neutral-500 hover:border-plot-400 hover:text-plot-600 transition-colors"
+        >
+          <Paperclip size={16} />
+          <span className="text-sm font-semibold">Add attachment</span>
+        </button>
+        <input
+          ref={attachRef}
+          type="file"
+          accept="image/*"
+          multiple
+          className="hidden"
+          onChange={handleAttachments}
+        />
+      </div>
+
+      {/* ── Further comments (optional) ──────────────────────────── */}
+      <div>
+        <h3 className="text-sm font-semibold text-neutral-800 mb-1">Further Comments <span className="font-normal text-neutral-400">(optional)</span></h3>
+        <p className="text-xs text-neutral-400 mb-3">
+          Anything else worth noting about the property before exporting.
+        </p>
+        <textarea
+          value={survey.finalComments ?? ''}
+          onChange={e => setFinalComments(e.target.value)}
+          placeholder="Further comments…"
+          rows={4}
+          className="w-full border border-neutral-300 rounded-xl px-3 py-2.5 text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-plot-300 focus:border-plot-400 transition-all bg-white resize-none"
+        />
       </div>
     </div>
   )
