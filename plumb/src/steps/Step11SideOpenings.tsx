@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
-import { FloorPlanSVG } from '@/components/FloorPlanSVG'
+import { OpeningGapPlan } from '@/components/OpeningGapPlan'
 import { FtInInput } from '@/components/FtInInput'
+import { sideOpeningWallSide } from '@/lib/openingPresets'
 import { defaultSideWindow } from '@/types/survey'
 
 /**
@@ -89,8 +90,6 @@ export function Step11SideOpenings({ onSkip }: { onSkip?: () => void }) {
         </button>
       </div>
 
-      <FloorPlanSVG fd={fd} />
-
       {/* Side window dimensions + corner gap */}
       {(() => {
         const sw = survey.sideWindow ?? defaultSideWindow()
@@ -102,6 +101,22 @@ export function Step11SideOpenings({ onSkip }: { onSkip?: () => void }) {
               <FtInInput compact label="Height" value={sw.height} onChange={v => setSideWindow({ height: v })} />
             </div>
             <FtInInput compact label="Gap from corner" value={sw.gap} onChange={v => setSideWindow({ gap: v })} />
+          </div>
+        )
+      })()}
+
+      {/* Tap-to-record window gaps on the side wall (same as the front/rear steps) */}
+      {(() => {
+        const sideWall = sideOpeningWallSide(fd)
+        const sideOps = fd.openings.filter(o => o.wall === sideWall)
+        if (!sideOps.length) return null
+        return (
+          <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+            <h3 className="text-sm font-semibold text-neutral-900">Window gaps</h3>
+            <p className="text-xs text-neutral-500 mt-0.5 mb-3">
+              Tap a chip to record the gap between the windows and out to each corner.
+            </p>
+            <OpeningGapPlan fd={fd} openings={sideOps} />
           </div>
         )
       })()}

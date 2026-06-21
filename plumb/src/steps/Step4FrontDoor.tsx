@@ -31,17 +31,21 @@ export function Step4FrontDoor() {
   const W = planWidthIn(survey)
   const dims = survey.openingDims ?? defaultOpeningDims()
 
-  // Build a preview FloorData for each side without touching the store.
+  // Build a preview FloorData for each side without touching the store. Only the
+  // FRONT wall is shown here — the rear is asked on the next step, so we never
+  // draw rear/side openings on this screen even if they already exist.
   const variant = (side: OpeningSide): FloorData => {
     const vestibule = frontVestibule(side, floor.interiorFeatures.vestibule)
     const vestW = ftInToInches(vestibule.width)
-    const others = floor.openings.filter(o => o.wall !== 'front')
     return {
       ...floor,
-      openings: [...others, ...frontOpenings(W, side, true, dims, vestW)],
+      openings: frontOpenings(W, side, true, dims, vestW),
       interiorFeatures: { ...floor.interiorFeatures, vestibule },
     }
   }
+
+  // Front-only floor for the gap crop, so the cropped plan never hints at the rear.
+  const frontOnly: FloorData = { ...floor, openings: floor.openings.filter(o => o.wall === 'front') }
 
   return (
     <div className="flex flex-col gap-4">
@@ -115,7 +119,7 @@ export function Step4FrontDoor() {
           <p className="text-xs text-neutral-500 mt-0.5 mb-3">
             Tap a chip to record the gap between the windows and out to the corner.
           </p>
-          <OpeningGapPlan fd={floor} openings={floor.openings.filter(o => o.wall === 'front')} cropWall="front" />
+          <OpeningGapPlan fd={frontOnly} openings={frontOnly.openings} cropWall="front" />
         </div>
       } />
     </div>

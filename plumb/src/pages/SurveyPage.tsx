@@ -12,6 +12,7 @@ import { Step9Staircase } from '@/steps/Step9Staircase'
 import { Step10Partitions } from '@/steps/Step10Partitions'
 import { Step11SideOpenings } from '@/steps/Step11SideOpenings'
 import { Step12BasementDoor } from '@/steps/Step12BasementDoor'
+import { StepFloorIntro } from '@/steps/StepFloorIntro'
 import { StepFinal } from '@/steps/StepFinal'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
 import { ArrowLeft, ArrowRight, LogOut } from 'lucide-react'
@@ -22,11 +23,12 @@ import { cn } from '@/lib/utils'
 //   1 Layout · 2 Orient · 3 Outline · 4 Front Door · 5 Rear Door · 6 Side Openings
 //   · 7 Chimney · 8 Staircase · 9 Partitions · 10 Final
 // Side Openings (6) is F1-only and skipped on flatback (no bump-out).
-// Non-F1 floors: start at step 7 (Chimney) → 8 (Staircase) → 9 (Partitions).
+// Non-F1 floors: open on a plan overview (step 6) → 7 Chimney → 8 Staircase → 9 Partitions.
 const TOTAL_STEPS    = 10
 const FRONTDOOR_STEP = 4
 const REARDOOR_STEP  = 5
 const SIDEOPEN_STEP  = 6
+const FLOORINTRO_STEP = 6   // upper floors reuse step 6 as the plan overview
 const CHIMNEY_STEP   = 7
 const STAIRCASE_STEP = 8
 const PARTITION_STEP = 9
@@ -70,7 +72,7 @@ export function SurveyPage() {
       ? activeStep > 1
       : onBasement
         ? true
-        : (activeStep > CHIMNEY_STEP || floorIdx > 0)
+        : (activeStep > FLOORINTRO_STEP || floorIdx > 0)
 
   const handleNext = () => {
     if (onFinal) { completeSurvey(); return }
@@ -109,8 +111,8 @@ export function SurveyPage() {
       if (layout === 'flatback' && activeStep === CHIMNEY_STEP) { setStep(REARDOOR_STEP); return }
       prevStep()
     } else {
-      if (activeStep > CHIMNEY_STEP) { prevStep(); return }
-      // At chimney on non-F1 → back to previous floor
+      if (activeStep > FLOORINTRO_STEP) { prevStep(); return }
+      // At the plan overview on non-F1 → back to previous floor
       const prev = keys[floorIdx - 1]
       if (prev) setFloor(prev)
     }
@@ -173,6 +175,8 @@ export function SurveyPage() {
           <div className="flex flex-col gap-3">
             <Step12BasementDoor />
           </div>
+        ) : activeStep === FLOORINTRO_STEP ? (
+          <StepFloorIntro />
         ) : (
           <div className="flex flex-col gap-3">
             <p className="text-xs text-neutral-500">

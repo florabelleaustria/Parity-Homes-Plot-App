@@ -187,6 +187,7 @@ export interface Survey {
   outline: OutlineDimensions
   frontOpeningSide: OpeningSide
   rearOpeningConfig: string
+  rearDoorSet?: boolean           // the rear door step has been reached — only then are rear openings generated
   sideOpenings?: boolean          // keep the two side windows on the rear bump-out
   sideWindow?: SideWindowDim      // their size + corner gap
   basementRearWindows?: boolean       // two rear windows on the basement (aligned to F1)

@@ -189,8 +189,12 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
   const frontSide = survey.frontOpeningSide
   const rearSide = (survey.rearOpeningConfig as OpeningSide) ?? 'left'
   const geom = { layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline }
+  // Rear openings are only generated once the rear-door step has been reached, so
+  // the front-door step never shows openings on the back wall. Older surveys that
+  // already have rear openings on F1 keep them.
+  const rearSet = survey.rearDoorSet ?? (survey.openings?.f1 ?? []).some(o => o.wall === 'rear')
   const f1Front = frontOpenings(W, frontSide, true, dims, vestW)
-  const f1Rear  = rearOpenings(geom, rearSide, true, dims)
+  const f1Rear  = rearSet ? rearOpenings(geom, rearSide, true, dims) : []
   const f1Side  = survey.sideOpenings ? sideOpeningWindows(geom, survey.sideWindow ?? defaultSideWindow()) : []
   // Basement only mirrors the two front windows (never the front door position);
   // optionally two rear windows aligned to the F1 rear openings.
@@ -220,6 +224,11 @@ function bumpoutSideWall(walls: WallSeg[]): WallSeg | undefined {
     .filter(w => w.side.startsWith('step') && Math.abs(w.ux) < 0.05)   // vertical step wall
     .filter(w => Math.min(w.y1, w.y2) < 1)                             // touches the rear
     .sort((a, b) => b.len - a.len)[0]
+}
+
+/** The wall id (side) carrying the rear bump-out's side windows, if any. */
+export function sideOpeningWallSide(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outline'>): string | undefined {
+  return bumpoutSideWall(buildWalls(getShapePoints(fd.layout, fd.mirrored, fd.outline)))?.side
 }
 
 export function sideOpeningWindows(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outline'>, cfg: SideWindowDim): Opening[] {

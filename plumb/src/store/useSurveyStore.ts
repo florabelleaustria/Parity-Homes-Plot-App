@@ -31,7 +31,9 @@ function regenFront(survey: Survey, side: OpeningSide, dims: OpeningDims): Surve
 }
 
 function regenRear(survey: Survey, side: OpeningSide, dims: OpeningDims): Survey {
-  return regenAll({ ...survey, rearOpeningConfig: side }, dims)
+  // Reaching the rear-door step is what unlocks rear-wall openings (see
+  // buildAllFloorOpenings) — the front-door step never shows them.
+  return regenAll({ ...survey, rearOpeningConfig: side, rearDoorSet: true }, dims)
 }
 
 interface SurveyStore {
@@ -173,8 +175,9 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     },
 
     setStep: (step) => set({ activeStep: step }),
-    // Non-F1 floors start at the Chimney step (7); Side Openings (6) is F1-only.
-    setFloor: (floor) => set({ activeFloor: floor, activeStep: floor === 'f1' ? 1 : 7 }),
+    // Non-F1 floors open on a plan overview (step 6) before the Chimney step (7).
+    // (Step 6 is Side Openings on F1, the floor-plan intro on upper floors.)
+    setFloor: (floor) => set({ activeFloor: floor, activeStep: floor === 'f1' ? 1 : 6 }),
     nextStep: () => set(s => ({ activeStep: Math.min(s.activeStep + 1, 9) })),
     prevStep: () => set(s => ({ activeStep: Math.max(s.activeStep - 1, 1) })),
 
