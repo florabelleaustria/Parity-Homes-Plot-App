@@ -2,8 +2,10 @@ import { useState, useCallback, useRef } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import type { PlanCtx } from '@/components/FloorPlanSVG'
+import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { FtInInput } from '@/components/FtInInput'
-import { ftInToInches, inchesToFtIn, ftInLabel } from '@/types/survey'
+import { frontDoorWidthIn } from '@/lib/openingPresets'
+import { ftInToInches, inchesToFtIn, ftInLabel, defaultOpeningDims } from '@/types/survey'
 import type { FtIn, PartitionData } from '@/types/survey'
 import { compressPhoto } from '@/lib/photo'
 import { Trash2, Plus, Camera, X } from 'lucide-react'
@@ -228,7 +230,15 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
 
       {/* Plan — drag (or tap) to position; snaps to grid + walls */}
       <FloorPlanSVG fd={fd} onPlanClick={handlePlanClick}
-        hint={partitions.length === 0 ? 'Add a wall above, then drag or tap to place it' : 'Drag a wall — or tap the plan to drop the latest one'}>
+        hint={partitions.length === 0 ? 'Add a wall above, then drag or tap to place it' : 'Drag a wall — or tap the plan to drop the latest one'}
+        underlay={(ctx) => fd.interiorFeatures.vestibule ? (
+          <VestibuleLayer
+            vestibule={fd.interiorFeatures.vestibule}
+            W={ctx.W} H={ctx.H} wallW={ctx.wallW} scale={ctx.scale}
+            showLabel={false} showDoor
+            doorWidthIn={frontDoorWidthIn(activeSurvey()?.openingDims ?? defaultOpeningDims(), ftInToInches(fd.interiorFeatures.vestibule.width))}
+          />
+        ) : null}>
         {(ctx) => {
           geomRef.current = { W: ctx.W, H: ctx.H, points: ctx.shape.points as Pt[], inset: ctx.wallW * 0.5 }
           const { W, H, scale, wallW } = ctx

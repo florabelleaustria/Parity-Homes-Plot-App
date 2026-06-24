@@ -3,6 +3,7 @@ import type {
   Survey, FloorKey, FloorData, Opening, OutlineDimensions, Layout, OpeningSide,
   ChimneyData, VestibuleData, StaircaseData, PartitionData, FloorInteriorFeatures, StepNote, FtIn,
   OpeningDims, SideWindowDim, BasementRearDoor, BasementWindowDim, TransomFlags, ThirdFloorFootprint,
+  TransomKey, OpeningDim, BasementType,
 } from '@/types/survey'
 import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultSideWindow, defaultBasementWindow } from '@/types/survey'
 import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
@@ -51,6 +52,7 @@ interface SurveyStore {
   viewSurvey: (id: string) => void
   renameSurvey: (id: string, address: string) => void
   removeSurvey: (id: string) => void
+  removeSurveys: (ids: string[]) => void
   setStep: (step: number) => void
   setFloor: (floor: FloorKey) => void
   nextStep: () => void
@@ -60,6 +62,8 @@ interface SurveyStore {
   setAddress: (address: string) => void
   setSurveyorName: (name: string) => void
   setTransom: (patch: Partial<TransomFlags>) => void
+  setTransomDim: (key: TransomKey, dim: OpeningDim) => void
+  setBasementType: (type: BasementType | undefined) => void
   setThirdFloorFootprint: (footprint: ThirdFloorFootprint) => void
   setThirdFloorRoofDeck: (has: boolean) => void
   setLayout: (layout: Layout) => void
@@ -181,6 +185,14 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       set({ surveys, activeSurveyId, page: activeSurveyId ? 'survey' : 'dashboard' })
     },
 
+    removeSurveys: (ids) => {
+      const drop = new Set(ids)
+      let surveys = get().surveys
+      for (const id of ids) surveys = deleteSurvey(id, surveys)
+      const activeSurveyId = get().activeSurveyId && drop.has(get().activeSurveyId!) ? null : get().activeSurveyId
+      set({ surveys, activeSurveyId })
+    },
+
     setStep: (step) => set({ activeStep: step }),
     // Non-F1 floors open on a plan overview (step 6) before the Chimney step (7).
     // (Step 6 is Side Openings on F1, the floor-plan intro on upper floors.)
@@ -191,6 +203,8 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     setAddress: (address) => mutate(s => ({ ...s, address })),
     setSurveyorName: (name) => mutate(s => ({ ...s, surveyorName: name })),
     setTransom: (patch) => mutate(s => ({ ...s, transoms: { ...s.transoms, ...patch } })),
+    setTransomDim: (key, dim) => mutate(s => ({ ...s, transomDims: { ...s.transomDims, [key]: dim } })),
+    setBasementType: (type) => mutate(s => ({ ...s, basementType: type, hasBasement: !!type })),
     setThirdFloorFootprint: (footprint) =>
       mutate(s => regenAll({ ...s, thirdFloorFootprint: footprint }, openingDimsOf(s))),
     setThirdFloorRoofDeck: (has) => mutate(s => ({ ...s, thirdFloorRoofDeck: has })),

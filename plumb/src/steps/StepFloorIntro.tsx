@@ -38,10 +38,10 @@ export function StepFloorIntro() {
       {showFootprint && (
         <div className="rounded-2xl border border-neutral-200 bg-white p-4 flex flex-col gap-3">
           <div>
-            <h3 className="text-sm font-semibold text-neutral-900">Third-floor footprint</h3>
+            <h3 className="text-sm font-semibold text-neutral-900">Does the 3rd floor share the 2nd-floor footprint?</h3>
             <p className="text-xs text-neutral-400 mt-0.5">
-              Most homes keep the same footprint on every floor — but sometimes the rear
-              bump-out becomes a roof terrace.
+              Sometimes the rear bump-out runs all the way up to the 3rd floor; sometimes it
+              stops at the 2nd, leaving the 3rd as just the front block.
             </p>
           </div>
           <div className="grid grid-cols-2 gap-2">
@@ -51,15 +51,15 @@ export function StepFloorIntro() {
                 !isFlat ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-500 hover:border-plot-300')}
             >
               Same as 2nd floor
-              <span className="block text-xs font-normal opacity-70">Full L/P footprint</span>
+              <span className="block text-xs font-normal opacity-70">Bump-out continues up</span>
             </button>
             <button
               onClick={() => setThirdFloorFootprint('flat')}
               className={cn('py-2.5 px-2 rounded-xl text-sm font-semibold border-2 transition-all',
                 isFlat ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-500 hover:border-plot-300')}
             >
-              Flat footprint
-              <span className="block text-xs font-normal opacity-70">Front block only</span>
+              Bump-out ends at 2nd
+              <span className="block text-xs font-normal opacity-70">3rd is front block</span>
             </button>
           </div>
           {isFlat && (
@@ -77,8 +77,8 @@ export function StepFloorIntro() {
         <p className="text-xs text-plot-700 leading-relaxed">
           {isFlat ? (
             <>
-              The <span className="font-semibold">{label}</span> is a flat rectangle over the front
-              block{survey.thirdFloorRoofDeck ? ', with a rooftop deck over the rear' : ' — the rear bump-out becomes open roof'}.
+              The <span className="font-semibold">{label}</span> is just the front block — the rear
+              bump-out stops at the 2nd floor{survey.thirdFloorRoofDeck ? ', with a rooftop deck over it' : ''}.
             </>
           ) : (
             <>

@@ -6,13 +6,14 @@ import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { OpeningDetails } from '@/components/OpeningDetails'
 import { OpeningGapPlan } from '@/components/OpeningGapPlan'
 import { TransomToggle } from '@/components/TransomToggle'
+import { FtInInput } from '@/components/FtInInput'
 import { frontDoorWidthIn, rearOpenings } from '@/lib/openingPresets'
-import { defaultOpeningDims, ftInToInches } from '@/types/survey'
-import type { FloorData, OpeningSide } from '@/types/survey'
+import { defaultOpeningDims, defaultTransomDim, ftInToInches } from '@/types/survey'
+import type { FloorData, OpeningSide, FtIn } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
 export function Step5RearDoor() {
-  const { activeSurvey, activeFloorData, setRearDoorSide, setTransom } = useSurveyStore()
+  const { activeSurvey, activeFloorData, setRearDoorSide, setTransom, setTransomDim } = useSurveyStore()
   const survey = activeSurvey()
   const floor = activeFloorData()
 
@@ -115,9 +116,16 @@ export function Step5RearDoor() {
           value={!!survey.transoms?.rearDoor}
           onChange={v => setTransom({ rearDoor: v })}
         />
-        <p className="text-xs text-neutral-400">
-          Note: transoms are typically only kept for historic-fabric homes.
-        </p>
+        {survey.transoms?.rearDoor && (() => {
+          const dim = survey.transomDims?.rearDoor ?? defaultTransomDim()
+          const set = (field: 'width' | 'height', v: FtIn) => setTransomDim('rearDoor', { ...dim, [field]: v })
+          return (
+            <div className="grid grid-cols-2 gap-2">
+              <FtInInput compact label="Transom width" value={dim.width} onChange={v => set('width', v)} />
+              <FtInInput compact label="Transom height" value={dim.height} onChange={v => set('height', v)} />
+            </div>
+          )
+        })()}
       </div>
 
       <OpeningDetails which="rear" interlude={

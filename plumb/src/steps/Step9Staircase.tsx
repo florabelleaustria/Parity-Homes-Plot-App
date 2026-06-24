@@ -460,7 +460,7 @@ export function Step9Staircase({ onSkip }: { onSkip?: () => void }) {
       {staircases.length >= 1 && (
         <div className="rounded-2xl border border-neutral-200 bg-white p-4">
           <TransomToggle
-            label="Is there a second existing staircase that we have to keep?"
+            label="Is there an additional staircase?"
             value={staircases.length >= 2}
             onChange={v => { if (v && staircases.length < 2) addAndEdit() }}
           />

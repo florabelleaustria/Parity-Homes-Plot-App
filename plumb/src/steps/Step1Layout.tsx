@@ -41,7 +41,7 @@ function LayoutIcon({ layout }: { layout: Layout }) {
 }
 
 export function Step1Layout() {
-  const { activeSurvey, setLayout, setAddress, setSurveyorName, setFloorCount, setHasBasement, nextStep } = useSurveyStore()
+  const { activeSurvey, setLayout, setAddress, setSurveyorName, setFloorCount, setBasementType, nextStep } = useSurveyStore()
   const survey = activeSurvey()
 
   if (!survey) return null
@@ -86,36 +86,42 @@ export function Step1Layout() {
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Structure</h2>
         <p className="text-sm text-neutral-500 mt-0.5">How many floors, and is there a basement?</p>
-        <div className="flex gap-3 mt-3">
-          <div className="flex-1">
-            <label className="text-xs font-medium text-neutral-600">Above-grade floors</label>
-            <div className="flex gap-2 mt-1">
-              {([2, 3] as const).map(n => (
-                <button
-                  key={n}
-                  onClick={() => setFloorCount(n)}
-                  className={cn('flex-1 py-2 rounded-xl text-sm font-semibold transition-all border-2',
-                    survey.floorCount === n ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-600 hover:border-plot-300')}
-                >
-                  {n} Floors
-                </button>
-              ))}
-            </div>
+        <div className="mt-3">
+          <label className="text-xs font-medium text-neutral-600">Above-grade floors</label>
+          <div className="flex gap-2 mt-1">
+            {([2, 3] as const).map(n => (
+              <button
+                key={n}
+                onClick={() => setFloorCount(n)}
+                className={cn('flex-1 py-2 rounded-xl text-sm font-semibold transition-all border-2',
+                  survey.floorCount === n ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-600 hover:border-plot-300')}
+              >
+                {n} Floors
+              </button>
+            ))}
           </div>
-          <div className="flex-1">
-            <label className="text-xs font-medium text-neutral-600">Basement</label>
-            <div className="flex gap-2 mt-1">
-              {([['Yes', true], ['No', false]] as const).map(([lbl, val]) => (
+        </div>
+        <div className="mt-3">
+          <label className="text-xs font-medium text-neutral-600">Basement</label>
+          <div className="grid grid-cols-3 gap-2 mt-1">
+            {([
+              ['english',  'English',  'Street-level'],
+              ['standard', 'Standard', 'Below grade'],
+              [undefined,  'No',       'None'],
+            ] as const).map(([val, label, sub]) => {
+              const active = val === undefined ? !survey.hasBasement : survey.basementType === val
+              return (
                 <button
-                  key={lbl}
-                  onClick={() => setHasBasement(val)}
-                  className={cn('flex-1 py-2 rounded-xl text-sm font-semibold transition-all border-2',
-                    survey.hasBasement === val ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-600 hover:border-plot-300')}
+                  key={label}
+                  onClick={() => setBasementType(val)}
+                  className={cn('py-2 px-1 rounded-xl text-sm font-semibold transition-all border-2 flex flex-col items-center',
+                    active ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-600 hover:border-plot-300')}
                 >
-                  {lbl}
+                  {label}
+                  <span className="text-[11px] font-normal opacity-70">{sub}</span>
                 </button>
-              ))}
-            </div>
+              )
+            })}
           </div>
         </div>
       </div>

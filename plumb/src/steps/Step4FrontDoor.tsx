@@ -6,13 +6,14 @@ import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { OpeningDetails } from '@/components/OpeningDetails'
 import { OpeningGapPlan } from '@/components/OpeningGapPlan'
 import { TransomToggle } from '@/components/TransomToggle'
+import { FtInInput } from '@/components/FtInInput'
 import { frontDoorWidthIn, frontOpenings, frontVestibule, planWidthIn } from '@/lib/openingPresets'
-import { defaultOpeningDims, ftInToInches } from '@/types/survey'
-import type { FloorData, OpeningSide } from '@/types/survey'
+import { defaultOpeningDims, defaultTransomDim, ftInToInches } from '@/types/survey'
+import type { FloorData, OpeningSide, TransomKey, FtIn } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
 export function Step4FrontDoor() {
-  const { activeSurvey, activeFloorData, setFrontDoorSide, setTransom } = useSurveyStore()
+  const { activeSurvey, activeFloorData, setFrontDoorSide, setTransom, setTransomDim } = useSurveyStore()
   const survey = activeSurvey()
   const floor = activeFloorData()
 
@@ -47,6 +48,22 @@ export function Step4FrontDoor() {
 
   // Front-only floor for the gap crop, so the cropped plan never hints at the rear.
   const frontOnly: FloorData = { ...floor, openings: floor.openings.filter(o => o.wall === 'front') }
+
+  // Transom question + (when present) its measured size.
+  const transomDimOf = (key: TransomKey) => survey.transomDims?.[key] ?? defaultTransomDim()
+  const setTD = (key: TransomKey, field: 'width' | 'height', v: FtIn) =>
+    setTransomDim(key, { ...transomDimOf(key), [field]: v })
+  const transomBlock = (key: TransomKey, label: string) => (
+    <div className="flex flex-col gap-2">
+      <TransomToggle label={label} value={!!survey.transoms?.[key]} onChange={v => setTransom({ [key]: v } as Record<TransomKey, boolean>)} />
+      {survey.transoms?.[key] && (
+        <div className="grid grid-cols-2 gap-2">
+          <FtInInput compact label="Transom width" value={transomDimOf(key).width} onChange={v => setTD(key, 'width', v)} />
+          <FtInInput compact label="Transom height" value={transomDimOf(key).height} onChange={v => setTD(key, 'height', v)} />
+        </div>
+      )}
+    </div>
+  )
 
   return (
     <div className="flex flex-col gap-4">
@@ -117,19 +134,8 @@ export function Step4FrontDoor() {
       {/* Transom windows over the doors */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4 flex flex-col gap-3">
         <h3 className="text-sm font-semibold text-neutral-900">Transom windows</h3>
-        <TransomToggle
-          label="Is there a transom window on the front door?"
-          value={!!survey.transoms?.frontDoor}
-          onChange={v => setTransom({ frontDoor: v })}
-        />
-        <TransomToggle
-          label="Is there a transom window on the vestibule door?"
-          value={!!survey.transoms?.vestibuleDoor}
-          onChange={v => setTransom({ vestibuleDoor: v })}
-        />
-        <p className="text-xs text-neutral-400">
-          Note: transoms are typically only kept for historic-fabric homes.
-        </p>
+        {transomBlock('frontDoor', 'Is there a transom window on the front door?')}
+        {transomBlock('vestibuleDoor', 'Is there a transom window on the vestibule door?')}
       </div>
 
       <OpeningDetails which="front" interlude={

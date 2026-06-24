@@ -4,6 +4,7 @@ import { Logo } from '@/components/Logo'
 import { MiniPlanSVG } from '@/components/MiniPlanSVG'
 import {
   Plus, Trash2, MapPin, Calendar, MoreVertical, Pencil, Eye, FilePenLine, X, ChevronLeft,
+  CheckCircle2, Circle, ListChecks,
 } from 'lucide-react'
 import type { Survey } from '@/types/survey'
 
@@ -11,12 +12,19 @@ function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-function SurveyCard({ survey, onOpen, onMenu }: {
+function SurveyCard({ survey, onOpen, onMenu, selectable, selected, onToggle }: {
   survey: Survey; onOpen: () => void; onMenu: () => void
+  selectable?: boolean; selected?: boolean; onToggle?: () => void
 }) {
   return (
-    <div className="relative bg-white border border-neutral-200/80 rounded-2xl shadow-card hover:shadow-float hover:border-plot-200 transition-all duration-200">
-      <div className="p-3.5 flex items-center gap-3.5 cursor-pointer" onClick={onOpen}>
+    <div className={`relative bg-white border rounded-2xl shadow-card transition-all duration-200 ${
+      selectable && selected ? 'border-plot-400 ring-2 ring-plot-200' : 'border-neutral-200/80 hover:shadow-float hover:border-plot-200'}`}>
+      <div className="p-3.5 flex items-center gap-3.5 cursor-pointer" onClick={selectable ? onToggle : onOpen}>
+        {selectable && (
+          selected
+            ? <CheckCircle2 size={22} className="text-plot-500 flex-shrink-0" />
+            : <Circle size={22} className="text-neutral-300 flex-shrink-0" />
+        )}
         <div className="w-[68px] h-[68px] flex-shrink-0 bg-neutral-50 rounded-xl flex items-center justify-center p-2 border border-neutral-100">
           <MiniPlanSVG layout={survey.layout} mirrored={survey.mirrored} outline={survey.outline} className="w-full h-full" />
         </div>
@@ -35,13 +43,15 @@ function SurveyCard({ survey, onOpen, onMenu }: {
             <span>Modified {formatDate(survey.updatedAt)}</span>
           </div>
         </div>
-        <button
-          onClick={e => { e.stopPropagation(); onMenu() }}
-          className="self-start p-1.5 -mr-1 -mt-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors"
-          aria-label="Project menu"
-        >
-          <MoreVertical size={18} />
-        </button>
+        {!selectable && (
+          <button
+            onClick={e => { e.stopPropagation(); onMenu() }}
+            className="self-start p-1.5 -mr-1 -mt-1 rounded-lg text-neutral-400 hover:text-neutral-700 hover:bg-neutral-100 transition-colors"
+            aria-label="Project menu"
+          >
+            <MoreVertical size={18} />
+          </button>
+        )}
       </div>
     </div>
   )
@@ -66,10 +76,12 @@ function SheetAction({ icon: Icon, label, sub, onClick, danger }: {
 }
 
 export function HomePage() {
-  const { surveys, newSurvey, openSurvey, viewSurvey, renameSurvey, removeSurvey, goLanding } = useSurveyStore()
+  const { surveys, newSurvey, openSurvey, viewSurvey, renameSurvey, removeSurvey, removeSurveys, goLanding } = useSurveyStore()
   const [menuFor, setMenuFor] = useState<Survey | null>(null)
   const [renaming, setRenaming] = useState<Survey | null>(null)
   const [renameVal, setRenameVal] = useState('')
+  const [selectMode, setSelectMode] = useState(false)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
 
   const sorted = [...surveys].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 
@@ -79,21 +91,62 @@ export function HomePage() {
     setRenaming(null)
   }
 
+  const exitSelect = () => { setSelectMode(false); setSelected(new Set()) }
+  const toggleSelect = (id: string) => setSelected(prev => {
+    const next = new Set(prev)
+    next.has(id) ? next.delete(id) : next.add(id)
+    return next
+  })
+  const deleteSelected = () => {
+    const n = selected.size
+    if (n === 0) return
+    if (confirm(`Delete ${n} project${n > 1 ? 's' : ''}? This cannot be undone.`)) {
+      removeSurveys([...selected])
+      exitSelect()
+    }
+  }
+
   return (
     <div className="flex flex-col min-h-screen bg-blueprint">
       {/* Header */}
       <header className="bg-white/80 backdrop-blur border-b border-neutral-200 px-5 py-3.5 sticky top-0 z-10">
         <div className="max-w-xl mx-auto flex items-center justify-between">
-          <button onClick={goLanding} className="flex items-center gap-1 text-neutral-500 hover:text-neutral-900 transition-colors">
-            <ChevronLeft size={16} />
-            <Logo size={24} />
-          </button>
-          <button
-            onClick={newSurvey}
-            className="flex items-center gap-1.5 bg-plot-500 hover:bg-plot-600 text-white font-semibold px-3.5 py-2 rounded-xl text-sm shadow-card transition-all active:scale-[0.98]"
-          >
-            <Plus size={16} /> New
-          </button>
+          {selectMode ? (
+            <>
+              <span className="text-sm font-semibold text-neutral-700">
+                {selected.size} selected
+              </span>
+              <button
+                onClick={exitSelect}
+                className="text-sm font-semibold text-neutral-600 hover:text-neutral-900 px-3 py-2 rounded-xl transition-colors"
+              >
+                Cancel
+              </button>
+            </>
+          ) : (
+            <>
+              <button onClick={goLanding} className="flex items-center gap-1 text-neutral-500 hover:text-neutral-900 transition-colors">
+                <ChevronLeft size={16} />
+                <Logo size={24} />
+              </button>
+              <div className="flex items-center gap-2">
+                {surveys.length > 0 && (
+                  <button
+                    onClick={() => setSelectMode(true)}
+                    className="flex items-center gap-1.5 text-neutral-600 hover:text-neutral-900 border border-neutral-200 hover:border-neutral-300 font-semibold px-3 py-2 rounded-xl text-sm transition-all active:scale-[0.98]"
+                  >
+                    <ListChecks size={16} /> Select
+                  </button>
+                )}
+                <button
+                  onClick={newSurvey}
+                  className="flex items-center gap-1.5 bg-plot-500 hover:bg-plot-600 text-white font-semibold px-3.5 py-2 rounded-xl text-sm shadow-card transition-all active:scale-[0.98]"
+                >
+                  <Plus size={16} /> New
+                </button>
+              </div>
+            </>
+          )}
         </div>
       </header>
 
@@ -122,19 +175,40 @@ export function HomePage() {
             </button>
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className={`flex flex-col gap-3 ${selectMode ? 'pb-24' : ''}`}>
             {sorted.map((s, i) => (
               <div key={s.id} className="animate-rise" style={{ animationDelay: `${Math.min(i * 40, 200)}ms` }}>
                 <SurveyCard
                   survey={s}
                   onOpen={() => openSurvey(s.id)}
                   onMenu={() => setMenuFor(s)}
+                  selectable={selectMode}
+                  selected={selected.has(s.id)}
+                  onToggle={() => toggleSelect(s.id)}
                 />
               </div>
             ))}
           </div>
         )}
       </main>
+
+      {/* Batch-delete bar (selection mode) */}
+      {selectMode && (
+        <div className="fixed bottom-0 left-0 right-0 z-30 bg-white/95 backdrop-blur border-t border-neutral-200 px-4 py-3 shadow-[0_-1px_3px_rgba(16,24,40,0.04)]">
+          <div className="max-w-xl mx-auto">
+            <button
+              onClick={deleteSelected}
+              disabled={selected.size === 0}
+              className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-semibold transition-colors ${
+                selected.size === 0
+                  ? 'bg-neutral-100 text-neutral-400 cursor-not-allowed'
+                  : 'bg-red-600 hover:bg-red-700 text-white'}`}
+            >
+              <Trash2 size={16} /> Delete {selected.size > 0 ? `(${selected.size})` : 'selected'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Project action sheet */}
       {menuFor && (

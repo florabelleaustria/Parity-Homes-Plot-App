@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx'
 import type { Survey } from '@/types/survey'
 import { floorData, floorKeysFor, FLOOR_LABEL, ftInToInches, ftInLabel } from '@/types/survey'
-import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary } from '@/lib/area'
+import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary, basementLabel } from '@/lib/area'
 
 /** Build the .xlsx workbook: a Summary sheet + a Measurements sheet. */
 export function buildWorkbook(survey: Survey): XLSX.WorkBook {
@@ -16,6 +16,7 @@ export function buildWorkbook(survey: Survey): XLSX.WorkBook {
     ['Address', survey.address || '—'],
     ['Date', today],
     ['Layout', `${survey.layout.replace('-', ' ')}${survey.mirrored ? ' (mirrored)' : ''}`],
+    ['Basement', basementLabel(survey)],
     ['Transom windows', transomSummary(survey)],
   ]
   if (survey.floorCount === 3) {

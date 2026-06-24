@@ -185,6 +185,16 @@ export interface TransomFlags {
   rearDoor?: boolean
 }
 
+export type TransomKey = 'frontDoor' | 'vestibuleDoor' | 'rearDoor'
+/** Measured size of a transom window (when one is present). */
+export type TransomDims = Partial<Record<TransomKey, OpeningDim>>
+export function defaultTransomDim(): OpeningDim {
+  return { width: { ft: 3, in: 0 }, height: { ft: 1, in: 0 } }
+}
+
+/** Basement type: English (full-height, street-facing) or a standard basement. */
+export type BasementType = 'english' | 'standard'
+
 /** Upper-floor footprint choice for the 3rd floor. */
 export type ThirdFloorFootprint = 'same' | 'flat'
 
@@ -201,6 +211,8 @@ export interface Survey {
   rearOpeningConfig: string
   rearDoorSet?: boolean           // the rear door step has been reached — only then are rear openings generated
   transoms?: TransomFlags         // transom windows over the front/vestibule/rear doors
+  transomDims?: TransomDims       // measured sizes of those transoms
+  basementType?: BasementType     // when hasBasement: English vs standard
   thirdFloorFootprint?: ThirdFloorFootprint  // 3rd floor: same L/P footprint as 2nd, or a flat rectangle
   thirdFloorRoofDeck?: boolean    // (flat 3rd floor only) a rooftop deck over the rear
   sideOpenings?: boolean          // keep the two side windows on the rear bump-out

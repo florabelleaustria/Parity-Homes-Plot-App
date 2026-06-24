@@ -41,9 +41,22 @@ export function doorDetailLabel(o: Opening): string {
 
 export function transomSummary(survey: Survey): string {
   const t = survey.transoms ?? {}
-  const on: string[] = []
-  if (t.frontDoor) on.push('front door')
-  if (t.vestibuleDoor) on.push('vestibule door')
-  if (t.rearDoor) on.push('rear door')
-  return on.length ? on.join(', ') : 'none'
+  const dims = survey.transomDims ?? {}
+  const parts: string[] = []
+  const add = (key: 'frontDoor' | 'vestibuleDoor' | 'rearDoor', name: string) => {
+    if (!t[key]) return
+    const d = dims[key]
+    parts.push(d ? `${name} (${ftInLabel(d.width)} × ${ftInLabel(d.height)})` : name)
+  }
+  add('frontDoor', 'front door')
+  add('vestibuleDoor', 'vestibule door')
+  add('rearDoor', 'rear door')
+  return parts.length ? parts.join(', ') : 'none'
+}
+
+export function basementLabel(survey: Survey): string {
+  if (!survey.hasBasement) return 'None'
+  if (survey.basementType === 'english') return 'English'
+  if (survey.basementType === 'standard') return 'Standard'
+  return 'Yes'
 }

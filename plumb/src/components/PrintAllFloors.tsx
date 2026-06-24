@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type { Survey, FloorKey, Opening } from '@/types/survey'
 import { FLOOR_LABEL, floorData, floorKeysFor, ftInToInches, ftInLabel } from '@/types/survey'
 import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
-import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary } from '@/lib/area'
+import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary, basementLabel } from '@/lib/area'
 
 const WALL_C  = '#2C3E50'
 const FILL_C  = '#F7F2E8'
@@ -342,6 +342,7 @@ function SummaryPage({ survey }: { survey: Survey }) {
           <tr><td className="print-feature-label">Address</td><td>{survey.address || '—'}</td></tr>
           <tr><td className="print-feature-label">Date</td><td>{today}</td></tr>
           <tr><td className="print-feature-label">Layout</td><td style={{ textTransform: 'capitalize' }}>{survey.layout.replace('-', ' ')}{survey.mirrored ? ' (mirrored)' : ''}</td></tr>
+          <tr><td className="print-feature-label">Basement</td><td>{basementLabel(survey)}</td></tr>
           <tr><td className="print-feature-label">Transom windows</td><td>{transomSummary(survey)}</td></tr>
           {survey.floorCount === 3 && (
             <tr><td className="print-feature-label">3rd-floor footprint</td>

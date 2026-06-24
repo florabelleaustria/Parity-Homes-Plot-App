@@ -194,13 +194,9 @@ export function Step8Chimney({ onSkip }: { onSkip?: () => void }) {
 
                 return (
                   <g key={ch.id}>
-                    {/* Chimney body */}
+                    {/* Chimney body — plain rectangle (no label) */}
                     <g transform={`translate(${cx} ${cy}) rotate(${rot})`}>
                       <rect x={-hw} y={-hl} width={hw*2} height={hl*2} fill={CHIMNEY_C} opacity={0.9} />
-                      <text x={0} y={0} textAnchor="middle" dominantBaseline="central"
-                        fontSize={scale*0.022} fontWeight="700" fill="white"
-                        fontFamily="system-ui,sans-serif" letterSpacing="0.08em"
-                        transform="rotate(-90)">CHIMNEY</text>
                     </g>
 
                     {/* Thickness chip — upper-left (wall side), just above chimney top */}
