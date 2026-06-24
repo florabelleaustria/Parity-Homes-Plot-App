@@ -204,7 +204,13 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     setSurveyorName: (name) => mutate(s => ({ ...s, surveyorName: name })),
     setTransom: (patch) => mutate(s => ({ ...s, transoms: { ...s.transoms, ...patch } })),
     setTransomDim: (key, dim) => mutate(s => ({ ...s, transomDims: { ...s.transomDims, [key]: dim } })),
-    setBasementType: (type) => mutate(s => ({ ...s, basementType: type, hasBasement: !!type })),
+    setBasementType: (type) => mutate(s => {
+      // English = a front door + window; Standard = two front windows (no door).
+      const basementFrontDoor = type === 'english' ? (s.basementFrontDoor ?? { ft: 3, in: 0 })
+        : type === 'standard' ? undefined : s.basementFrontDoor
+      const next: Survey = { ...s, basementType: type, hasBasement: !!type, basementFrontDoor }
+      return regenAll(next, openingDimsOf(next))
+    }),
     setThirdFloorFootprint: (footprint) =>
       mutate(s => regenAll({ ...s, thirdFloorFootprint: footprint }, openingDimsOf(s))),
     setThirdFloorRoofDeck: (has) => mutate(s => ({ ...s, thirdFloorRoofDeck: has })),

@@ -17,14 +17,14 @@ import { StepFinal } from '@/steps/StepFinal'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
 import { ArrowLeft, ArrowRight, LogOut } from 'lucide-react'
 import { floorKeysFor, FLOOR_LABEL } from '@/types/survey'
+import type { FloorKey } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
 // Step map (1-based, F1):
-//   1 Layout · 2 Orient · 3 Outline · 4 Front Door · 5 Rear Door · 6 Side Openings
+//   1 General (setup) · 2 Orient · 3 Outline · 4 Front Door · 5 Rear Door · 6 Side Openings
 //   · 7 Chimney · 8 Staircase · 9 Partitions · 10 Final
-// Side Openings (6) is F1-only and skipped on flatback (no bump-out).
-// Non-F1 floors: open on a plan overview (step 6) → 7 Chimney → 8 Staircase → 9 Partitions.
-const TOTAL_STEPS    = 10
+// Step 1 is the "General" tab (name/address/structure/layout); Side Openings (6)
+// is F1-only and skipped on flatback. Non-F1 floors open on a plan overview (6).
 const FRONTDOOR_STEP = 4
 const REARDOOR_STEP  = 5
 const SIDEOPEN_STEP  = 6
@@ -65,6 +65,23 @@ export function SurveyPage() {
   const onFinal    = activeStep === FINAL_STEP
 
   const onBasement = activeFloor === 'basement'
+  const isGeneral = isF1 && activeStep === 1   // the "General" setup tab
+
+  // Top section tabs: General · 1st · Basement · 2nd · 3rd
+  const SHORT: Record<string, string> = { f1: '1st', basement: 'Basement', f2: '2nd', f3: '3rd' }
+  const navItems = [
+    { key: 'general', label: 'General', active: isGeneral && !onFinal },
+    ...keys.map(k => ({
+      key: k,
+      label: SHORT[k] ?? k,
+      active: !onFinal && (k === 'f1' ? (isF1 && !isGeneral) : activeFloor === k),
+    })),
+  ]
+  const goSection = (key: string) => {
+    if (key === 'general') { if (!isGeneral) { setFloor('f1'); setStep(1) } }
+    else if (key === 'f1') { if (!isF1 || isGeneral) { setFloor('f1'); setStep(layout === 'flatback' ? 3 : 2) } }
+    else setFloor(key as FloorKey)
+  }
 
   const canGoBack = onFinal
     ? true
@@ -76,8 +93,12 @@ export function SurveyPage() {
 
   const handleNext = () => {
     if (onFinal) { completeSurvey(); return }
-    // Basement is a single door step — wrap up to Final.
-    if (onBasement) { setStep(FINAL_STEP); return }
+    // Basement sits between 1st and 2nd — advance to the next floor (or Final).
+    if (onBasement) {
+      const next = keys[floorIdx + 1]
+      if (next) setFloor(next); else setStep(FINAL_STEP)
+      return
+    }
 
     if (isF1) {
       if (layout === 'flatback' && activeStep === 1) { setStep(3); return }
@@ -104,7 +125,7 @@ export function SurveyPage() {
       setStep(PARTITION_STEP)
       return
     }
-    if (onBasement) { setFloor('f1'); return }
+    if (onBasement) { setFloor('f1'); setStep(PARTITION_STEP); return }
     if (isF1) {
       if (layout === 'flatback' && activeStep === 3) { setStep(1); return }
       // Flatback skips Side Openings → chimney steps back to rear door
@@ -145,12 +166,12 @@ export function SurveyPage() {
       <div className="bg-white border-b border-neutral-100 px-4 py-2 no-print">
         <div className="max-w-2xl mx-auto flex flex-col gap-2">
           {survey.address && <p className="text-xs text-neutral-500 truncate">{survey.address}</p>}
-          {/* Hide floor nav on final step — it's survey-wide */}
-          {!onFinal && <FloorNav keys={keys} current={activeFloor} onChange={setFloor} />}
+          {/* Hide section nav on final step — it's survey-wide */}
+          {!onFinal && <FloorNav items={navItems} onSelect={goSection} />}
         </div>
       </div>
 
-      {isF1 && (
+      {isF1 && !isGeneral && !onFinal && (
         <div className="bg-white border-b border-neutral-100 px-4 py-3 no-print">
           <div className="max-w-2xl mx-auto">
             <StepIndicator
@@ -207,9 +228,11 @@ export function SurveyPage() {
           <div className="text-[11px] font-medium text-neutral-400 text-center">
             {onFinal
               ? 'Final Details'
-              : isF1
-                ? `Step ${activeStep} of ${TOTAL_STEPS}`
-                : FLOOR_LABEL[activeFloor]}
+              : isGeneral
+                ? 'General'
+                : isF1
+                  ? '1st Floor'
+                  : FLOOR_LABEL[activeFloor]}
           </div>
 
           <button

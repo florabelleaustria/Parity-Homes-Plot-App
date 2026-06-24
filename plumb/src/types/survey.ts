@@ -262,9 +262,10 @@ export function createSurvey(address: string = ''): Survey {
 }
 
 export function floorKeysFor(survey: Survey): FloorKey[] {
-  const keys: FloorKey[] = []
+  // Order: 1st floor, then basement (it mirrors F1), then upper floors.
+  const keys: FloorKey[] = ['f1']
   if (survey.hasBasement) keys.push('basement')
-  keys.push('f1', 'f2')
+  keys.push('f2')
   if (survey.floorCount === 3) keys.push('f3')
   return keys
 }

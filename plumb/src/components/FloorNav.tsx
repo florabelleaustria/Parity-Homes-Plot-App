@@ -1,39 +1,32 @@
 import { cn } from '@/lib/utils'
-import type { FloorKey } from '@/types/survey'
-import { FLOOR_LABEL } from '@/types/survey'
+
+export interface NavItem {
+  key: string
+  label: string
+  active: boolean
+}
 
 interface FloorNavProps {
-  keys: FloorKey[]
-  current: FloorKey
-  onChange: (floor: FloorKey) => void
+  items: NavItem[]
+  onSelect: (key: string) => void
 }
 
-const SHORT: Record<FloorKey, string> = {
-  basement: 'Basement',
-  f1: '1st',
-  f2: '2nd',
-  f3: '3rd',
-}
-
-export function FloorNav({ keys, current, onChange }: FloorNavProps) {
+/** Top section tabs — General · 1st · Basement · 2nd · 3rd (whatever the survey has). */
+export function FloorNav({ items, onSelect }: FloorNavProps) {
   return (
     <div className="flex bg-neutral-100 rounded-xl p-1 gap-1">
-      {keys.map(k => {
-        const active = current === k
-        return (
-          <button
-            key={k}
-            onClick={() => onChange(k)}
-            title={FLOOR_LABEL[k]}
-            className={cn(
-              'flex-1 py-1.5 px-2 rounded-lg text-sm font-semibold transition-all whitespace-nowrap',
-              active ? 'bg-white text-plot-600 shadow-card' : 'text-neutral-500 hover:text-neutral-700',
-            )}
-          >
-            {k === 'basement' ? 'Basement' : SHORT[k]}
-          </button>
-        )
-      })}
+      {items.map(it => (
+        <button
+          key={it.key}
+          onClick={() => onSelect(it.key)}
+          className={cn(
+            'flex-1 py-1.5 px-2 rounded-lg text-sm font-semibold transition-all whitespace-nowrap',
+            it.active ? 'bg-white text-plot-600 shadow-card' : 'text-neutral-500 hover:text-neutral-700',
+          )}
+        >
+          {it.label}
+        </button>
+      ))}
     </div>
   )
 }
