@@ -361,19 +361,6 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
         >
           {/* CAD reference grid (behind the building) — omitted on thumbnails */}
           {!mini && <CadGrid scale={scale} />}
-          {/* Ghost outline — e.g. the rear bump-out that ends at the floor below
-              (shown faintly so it reads as roof, the actual wall is solid). */}
-          {ghost && (
-            <g style={{ pointerEvents: 'none' }}>
-              <path d={ghost.path} fill={FILL_C} stroke="none" opacity={0.4} />
-              <path d={ghost.path} fill="none" stroke="#94A3B8" strokeWidth={wallW * 0.8}
-                strokeDasharray={`${scale * 0.022} ${scale * 0.015}`} strokeLinejoin="miter" opacity={0.8} />
-              <text x={W / 2} y={(ghost.minY) / 2} textAnchor="middle" dominantBaseline="central"
-                fontSize={fs * 0.7} fill="#94A3B8" letterSpacing="0.1em" fontFamily="system-ui,sans-serif">
-                ROOF BELOW
-              </text>
-            </g>
-          )}
           {/* Floor fill — also acts as tap-to-place target when onPlanClick is set */}
           <path d={path} fill={FILL_C} stroke="none"
             style={onPlanClick ? { cursor: 'crosshair' } : undefined}
@@ -396,11 +383,20 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
           {/* Children (vestibule, chimneys, staircases, dim chips, etc.) */}
           {children?.(ctx)}
 
+          {/* Ghost outline — the floor BELOW shown faintly (e.g. the 2nd-floor
+              footprint / rear bump-out under a flat 3rd floor). Dashed, on top. */}
+          {ghost && (
+            <g style={{ pointerEvents: 'none' }}>
+              <path d={ghost.path} fill="none" stroke="#94A3B8" strokeWidth={wallW * 0.7}
+                strokeDasharray={`${scale * 0.02} ${scale * 0.014}`} strokeLinejoin="miter" opacity={0.7} />
+            </g>
+          )}
+
           {/* Wall click zones (on top of children) */}
           {onWallClick && wallList.map(w => renderZone(w))}
 
           {/* Cardinal labels */}
-          {!mini && !cropWall && !ghost && <text x={W / 2} y={-shape.pad * 0.72} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">REAR WALL</text>}
+          {!mini && !cropWall && <text x={W / 2} y={-shape.pad * 0.72} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">REAR WALL</text>}
           {!mini && !cropWall && <text x={W / 2} y={H + shape.pad * 0.92} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">FRONT · STREET</text>}
 
           {/* Outline dimension annotations — always shown for spatial reference */}
