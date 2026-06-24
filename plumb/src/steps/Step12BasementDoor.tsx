@@ -28,11 +28,11 @@ export function Step12BasementDoor() {
   const rearDoor = survey.basementRearDoor
 
   const frontInfo = survey.basementType === 'english'
-    ? 'English basement — a door on the front wall with one window on the right.'
+    ? 'English basement — a door on the front wall with windows beside it.'
     : survey.basementType === 'standard'
       ? 'Standard basement — two windows on the front wall.'
       : survey.basementFrontDoor
-        ? 'A door on the front wall with one window on the right.'
+        ? 'A door on the front wall with windows beside it.'
         : 'Two windows on the front wall.'
 
   const Choice = ({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) => (

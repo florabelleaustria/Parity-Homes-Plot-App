@@ -129,19 +129,19 @@ function basementOpenings(
 
   const out: Opening[] = []
 
-  // FRONT — an English basement always has a front door (+ one window on the
-  // right); a Standard basement has two windows. Door width is configurable.
-  const frontDoorW = survey.basementType === 'english'
-    ? ftInToInches(survey.basementFrontDoor ?? { ft: 3, in: 0 })
-    : survey.basementFrontDoor ? ftInToInches(survey.basementFrontDoor) : 0
-  const frontCenters = bFront.map(centerOf).sort((a, b) => a - b)
-  if (frontDoorW > 0) {
-    const leftCenter  = frontCenters[0] ?? W * 0.35
-    const rightCenter = frontCenters[frontCenters.length - 1] ?? W * 0.7
-    out.push(bDoorOpening('front', Math.max(0, leftCenter - frontDoorW / 2), frontDoorW, false))  // door (left), swings to the right
-    out.push(mkWin('front', rightCenter, winW))                                   // one window on the right
-  } else {
-    for (const c of frontCenters) out.push(mkWin('front', c, winW))              // two windows aligned
+  // FRONT — mirror F1's front: an English basement keeps the entry door AND the
+  // windows beside it; a Standard basement keeps only the windows. The door uses
+  // the basement door width; windows use the basement window size.
+  const isEnglish = survey.basementType === 'english'
+    || (survey.basementType !== 'standard' && !!survey.basementFrontDoor)
+  const frontDoorW = ftInToInches(survey.basementFrontDoor ?? { ft: 3, in: 0 })
+  for (const o of bFront) {
+    if (o.type === 'door') {
+      if (isEnglish) out.push(bDoorOpening('front', ftInToInches(o.offsetFromEdge), frontDoorW, o.hingeRight ?? false))
+      // Standard: drop the door — the front is just its windows.
+    } else {
+      out.push(mkWin('front', centerOf(o), winW))
+    }
   }
 
   // REAR — windows aligned to F1 (incl. the indent/step-wall window); a back
@@ -264,7 +264,9 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
   const f1Side  = survey.sideOpenings ? sideOpeningWindows(geom, survey.sideWindow ?? defaultSideWindow()) : []
   // Basement only mirrors the two front windows (never the front door position);
   // optionally two rear windows aligned to the F1 rear openings.
-  const bFront  = f1Front.filter(o => o.type === 'window')
+  // Basement front mirrors F1's front layout — an English basement keeps the
+  // door + the windows beside it; a Standard basement keeps just the windows.
+  const bFront  = f1Front
   // Rear windows mirror F1's rear-wall windows AND the indent (step-wall) window.
   const bRear   = survey.basementRearWindows ? f1Rear.filter(o => o.type === 'window') : []
   const basementOps = basementOpenings(survey, dims, W, bFront, bRear)

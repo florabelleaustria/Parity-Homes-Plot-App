@@ -275,17 +275,20 @@ export function floorKeysFor(survey: Survey): FloorKey[] {
 }
 
 /**
- * 3rd-floor "flat" footprint: a plain rectangle covering only the full-width
- * front block (the rear ell/wing becomes a roof terrace, so it's excluded).
- * Width = building width; depth = building length minus the rear wing depth.
+ * 3rd-floor "flat" footprint: a plain rectangle whose rear wall sits at the
+ * INNER EDGE of the rear bump-out (where it meets the full-width block), since
+ * the bump-out ends at the 2nd floor. Depth = building length minus the rear
+ * bump-out depth — l-wall: the notch depth (length2); p-wall: the rear wing
+ * depth (length3).
  */
 export function thirdFloorFlatOutline(survey: Survey): OutlineDimensions {
   const L  = ftInToInches(survey.outline.length)
   const L2 = ftInToInches(survey.outline.length2)
-  let frontStart = 0
-  if (survey.layout === 'l-wall')      frontStart = L2 > 0 ? L2 : L * 0.3
-  else if (survey.layout === 'p-wall') frontStart = L2 > 0 ? L2 : L * 0.46
-  const flatLen = Math.max(L - frontStart, 60)
+  const L3 = ftInToInches(survey.outline.length3)
+  let bumpDepth = 0
+  if (survey.layout === 'l-wall')      bumpDepth = L2 > 0 ? L2 : L * 0.3
+  else if (survey.layout === 'p-wall') bumpDepth = L3 > 0 ? L3 : L * 0.28
+  const flatLen = Math.max(L - bumpDepth, 60)
   return { ...emptyOutline(), width: survey.outline.width, length: inchesToFtIn(Math.round(flatLen)) }
 }
 
