@@ -1,8 +1,9 @@
-import { Layers } from 'lucide-react'
+import { Layers, Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { TransomToggle } from '@/components/TransomToggle'
-import { FLOOR_LABEL } from '@/types/survey'
+import { FLOOR_LABEL, thirdFloorFlatOutline, emptyInteriorFeatures, ftInToInches } from '@/types/survey'
+import type { FloorData } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
 /**
@@ -25,6 +26,22 @@ export function StepFloorIntro() {
   const footprint = survey.thirdFloorFootprint ?? 'same'
   const isFlat = footprint === 'flat'
 
+  // Preview footprints for the two option cards (shapes only).
+  const baseFeat = emptyInteriorFeatures()
+  const sameFd: FloorData = {
+    layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline,
+    frontOpeningSide: survey.frontOpeningSide, rearOpeningConfig: survey.rearOpeningConfig,
+    openings: [], interiorFeatures: baseFeat,
+  }
+  const flatOutline = thirdFloorFlatOutline(survey)
+  const flatFd: FloorData = {
+    layout: 'flatback', mirrored: false, outline: flatOutline,
+    frontOpeningSide: survey.frontOpeningSide, rearOpeningConfig: survey.rearOpeningConfig,
+    openings: [], interiorFeatures: baseFeat,
+    ghost: { layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline,
+      offsetY: ftInToInches(flatOutline.length) - ftInToInches(survey.outline.length) },
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div>
@@ -44,23 +61,25 @@ export function StepFloorIntro() {
               stops at the 2nd, leaving the 3rd as just the front block.
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <button
-              onClick={() => setThirdFloorFootprint('same')}
-              className={cn('py-2.5 px-2 rounded-xl text-sm font-semibold border-2 transition-all',
-                !isFlat ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-500 hover:border-plot-300')}
-            >
-              Same as 2nd floor
-              <span className="block text-xs font-normal opacity-70">Bump-out continues up</span>
-            </button>
-            <button
-              onClick={() => setThirdFloorFootprint('flat')}
-              className={cn('py-2.5 px-2 rounded-xl text-sm font-semibold border-2 transition-all',
-                isFlat ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-500 hover:border-plot-300')}
-            >
-              Bump-out ends at 2nd
-              <span className="block text-xs font-normal opacity-70">3rd is front block</span>
-            </button>
+          <div className="grid grid-cols-2 gap-3">
+            {([['same', 'Same as 2nd floor', sameFd], ['flat', 'Bump-out ends at 2nd', flatFd]] as const).map(([val, label, vfd]) => {
+              const selected = footprint === val
+              return (
+                <button key={val} onClick={() => setThirdFloorFootprint(val)}
+                  className={cn('group relative flex flex-col rounded-2xl border-2 p-2 pb-2.5 transition-all active:scale-[0.99] text-left',
+                    selected ? 'border-plot-500 bg-plot-50 shadow-sm' : 'border-neutral-200 bg-white hover:border-plot-300 hover:bg-plot-50/40')}>
+                  {selected && (
+                    <span className="absolute top-2 right-2 z-10 flex h-6 w-6 items-center justify-center rounded-full bg-plot-500 text-white shadow">
+                      <Check size={14} strokeWidth={3} />
+                    </span>
+                  )}
+                  <div className="rounded-xl overflow-hidden ring-1 ring-black/[0.04] bg-white">
+                    <FloorPlanSVG fd={vfd} fit />
+                  </div>
+                  <span className={cn('mt-2 text-center text-sm font-semibold', selected ? 'text-plot-700' : 'text-neutral-700')}>{label}</span>
+                </button>
+              )
+            })}
           </div>
           {isFlat && (
             <TransomToggle

@@ -144,7 +144,7 @@ export function Step4FrontDoor() {
           <p className="text-xs text-neutral-500 mt-0.5 mb-3">
             Tap a chip to record the gap between the windows and out to the corner.
           </p>
-          <OpeningGapPlan fd={frontOnly} openings={frontOnly.openings} cropWall="front" />
+          <OpeningGapPlan fd={frontOnly} openings={frontOnly.openings} cropWall="front" includeDoorGaps />
         </div>
       } />
     </div>

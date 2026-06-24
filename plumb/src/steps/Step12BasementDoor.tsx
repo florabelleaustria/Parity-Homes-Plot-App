@@ -16,7 +16,7 @@ const DEFAULT_DOOR: FtIn = { ft: 3, in: 0 }
 export function Step12BasementDoor() {
   const {
     activeFloorData, activeSurvey, activeFloor, activeStep,
-    setBasementRearWindows, setBasementFrontDoor, setBasementRearDoor, setBasementWindow, setCeilingHeight, setStepNote,
+    setBasementRearWindows, setBasementFrontDoor, setBasementFrontDoorHeight, setBasementRearDoor, setBasementWindow, setCeilingHeight, setStepNote,
   } = useSurveyStore()
   const fd = activeFloorData()
   const survey = activeSurvey()
@@ -57,8 +57,12 @@ export function Step12BasementDoor() {
         <h3 className="text-sm font-semibold text-plot-700">Front wall</h3>
         <p className="text-xs text-plot-700/80">{frontInfo}</p>
         {survey.basementType === 'english' && (
-          <FtInInput compact label="Front door width" value={survey.basementFrontDoor ?? DEFAULT_DOOR}
-            onChange={v => setBasementFrontDoor(v)} />
+          <div className="grid grid-cols-2 gap-2">
+            <FtInInput compact label="Front door width" value={survey.basementFrontDoor ?? DEFAULT_DOOR}
+              onChange={v => setBasementFrontDoor(v)} />
+            <FtInInput compact label="Front door height" value={survey.basementFrontDoorHeight ?? { ft: 6, in: 8 }}
+              onChange={v => setBasementFrontDoorHeight(v)} />
+          </div>
         )}
       </div>
 

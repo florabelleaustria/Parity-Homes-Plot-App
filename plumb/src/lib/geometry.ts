@@ -75,11 +75,14 @@ export function getShapePoints(
     // at depth L2, which continues to the street. L3 = depth of the rear wing.
     //   W  = total width (front)        L  = total depth (spine wall)
     //   W2 = rear wing width            L3 = rear wing depth
-    //   W3 = neck width (W3 < W2)       L2 = depth where full width resumes
+    //   W3 = neck width (W3 < W2)       L2 = full-width FRONT BLOCK depth
     const wWing = W2 > 0 ? W2 : W * 0.62   // rear wing width
     const wNeck = W3 > 0 ? W3 : W * 0.34   // neck width
-    const dWing = L3 > 0 ? L3 : L * 0.28   // rear wing depth
-    const dFull = L2 > 0 ? L2 : L * 0.46   // depth where full width resumes
+    const dWing = L3 > 0 ? L3 : L * 0.28   // rear wing depth (from the rear)
+    // length2 is the depth of the full-width front block (street side); the full
+    // width therefore resumes at L − length2 from the rear (never before the wing).
+    const frontBlock = L2 > 0 ? L2 : L * 0.54
+    const dFull = Math.max(dWing, L - frontBlock)
 
     if (!mirrored) {
       // spine = LEFT wall (x = 0), wing/steps on the right
@@ -186,7 +189,8 @@ export function getDimAnnotations(
     const wWing = W2 > 0 ? W2 : W * 0.62
     const wNeck = W3 > 0 ? W3 : W * 0.34
     const dWing = L3 > 0 ? L3 : L * 0.28
-    const dFull = L2 > 0 ? L2 : L * 0.46
+    const frontBlock = L2 > 0 ? L2 : L * 0.54
+    const dFull = Math.max(dWing, L - frontBlock)
     const mx = (x: number) => mirrored ? W - x : x   // mirror helper
     const wingRightSign = mirrored ? -1 : 1
 

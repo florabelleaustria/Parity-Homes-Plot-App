@@ -223,6 +223,7 @@ export interface Survey {
   sideWindow?: SideWindowDim      // their size + corner gap
   basementRearWindows?: boolean       // two rear windows on the basement (aligned to F1)
   basementFrontDoor?: FtIn            // front door (its width); replaces the middle front window
+  basementFrontDoorHeight?: FtIn      // front door height (English basement)
   basementRearDoor?: BasementRearDoor // back door, left or right
   basementWindow?: BasementWindowDim  // basement window size
   floorCount: 2 | 3
@@ -284,12 +285,13 @@ export function floorKeysFor(survey: Survey): FloorKey[] {
 export function thirdFloorFlatOutline(survey: Survey): OutlineDimensions {
   const L  = ftInToInches(survey.outline.length)
   const L2 = ftInToInches(survey.outline.length2)
-  const L3 = ftInToInches(survey.outline.length3)
-  let bumpDepth = 0
-  if (survey.layout === 'l-wall')      bumpDepth = L2 > 0 ? L2 : L * 0.3
-  else if (survey.layout === 'p-wall') bumpDepth = L3 > 0 ? L3 : L * 0.28
-  const flatLen = Math.max(L - bumpDepth, 60)
-  return { ...emptyOutline(), width: survey.outline.width, length: inchesToFtIn(Math.round(flatLen)) }
+  // The flat 3rd floor is the full-width front block (rear bump-out excluded):
+  //  · p-wall — length2 IS the front-block depth.
+  //  · l-wall — length minus the rear notch depth (length2).
+  let flatLen = L
+  if (survey.layout === 'p-wall')      flatLen = L2 > 0 ? L2 : L * 0.54
+  else if (survey.layout === 'l-wall') flatLen = L - (L2 > 0 ? L2 : L * 0.3)
+  return { ...emptyOutline(), width: survey.outline.width, length: inchesToFtIn(Math.round(Math.max(flatLen, 60))) }
 }
 
 /** True when the 3rd floor is configured as a flat (rectangular) footprint. */

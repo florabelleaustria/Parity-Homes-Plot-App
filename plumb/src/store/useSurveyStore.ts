@@ -76,6 +76,7 @@ interface SurveyStore {
   setSideWindow: (patch: Partial<SideWindowDim>) => void
   setBasementRearWindows: (keep: boolean) => void
   setBasementFrontDoor: (width: FtIn | undefined) => void
+  setBasementFrontDoorHeight: (height: FtIn) => void
   setBasementRearDoor: (door: BasementRearDoor | undefined) => void
   setBasementWindow: (patch: Partial<BasementWindowDim>) => void
   setOpeningDim: (kind: keyof OpeningDims, field: 'width' | 'height', value: FtIn) => void
@@ -230,6 +231,7 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
 
     setBasementRearWindows: (keep) => mutate(s => regenAll({ ...s, basementRearWindows: keep }, openingDimsOf(s))),
     setBasementFrontDoor: (width) => mutate(s => regenAll({ ...s, basementFrontDoor: width }, openingDimsOf(s))),
+    setBasementFrontDoorHeight: (height) => mutate(s => regenAll({ ...s, basementFrontDoorHeight: height }, openingDimsOf(s))),
     setBasementRearDoor: (door) => mutate(s => regenAll({ ...s, basementRearDoor: door }, openingDimsOf(s))),
     setBasementWindow: (patch) => mutate(s => regenAll(
       { ...s, basementWindow: { ...defaultBasementWindow(), ...s.basementWindow, ...patch } }, openingDimsOf(s))),

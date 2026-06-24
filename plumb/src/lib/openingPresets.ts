@@ -95,12 +95,12 @@ export function frontVestibule(side: OpeningSide, prev?: VestibuleData): Vestibu
   }
 }
 
-/** A basement door opening (sill 0, 6'8" header). */
-function bDoorOpening(wall: WallSide, offIn: number, widthIn: number, hingeRight: boolean): Opening {
+/** A basement door opening (sill 0; header defaults to 6'8"). */
+function bDoorOpening(wall: WallSide, offIn: number, widthIn: number, hingeRight: boolean, headerIn = 80): Opening {
   return {
     id: mkId(), wall, type: 'door',
     offsetFromEdge: toFI(offIn), width: toFI(widthIn),
-    sillHeight: toFI(0), headerHeight: toFI(80),
+    sillHeight: toFI(0), headerHeight: toFI(headerIn),
     hingeRight, swingOut: false,
   }
 }
@@ -129,19 +129,23 @@ function basementOpenings(
 
   const out: Opening[] = []
 
-  // FRONT — mirror F1's front: an English basement keeps the entry door AND the
-  // windows beside it; a Standard basement keeps only the windows. The door uses
-  // the basement door width; windows use the basement window size.
+  // FRONT — an English basement has TWO openings: the entry door + one window
+  // beside it (on the far side). A Standard basement has just the windows.
   const isEnglish = survey.basementType === 'english'
     || (survey.basementType !== 'standard' && !!survey.basementFrontDoor)
   const frontDoorW = ftInToInches(survey.basementFrontDoor ?? { ft: 3, in: 0 })
-  for (const o of bFront) {
-    if (o.type === 'door') {
-      if (isEnglish) out.push(bDoorOpening('front', ftInToInches(o.offsetFromEdge), frontDoorW, o.hingeRight ?? false))
-      // Standard: drop the door — the front is just its windows.
-    } else {
-      out.push(mkWin('front', centerOf(o), winW))
-    }
+  const frontDoorH = ftInToInches(survey.basementFrontDoorHeight ?? { ft: 6, in: 8 })
+  const frontWins = bFront.filter(o => o.type === 'window')
+  const frontDoorOp = bFront.find(o => o.type === 'door')
+  if (isEnglish && frontDoorOp) {
+    const doorOff = ftInToInches(frontDoorOp.offsetFromEdge)
+    out.push(bDoorOpening('front', doorOff, frontDoorW, frontDoorOp.hingeRight ?? false, frontDoorH))
+    // one window, on the far side from the door
+    const doorCenter = doorOff + frontDoorW / 2
+    const farWin = [...frontWins].sort((a, b) => Math.abs(centerOf(b) - doorCenter) - Math.abs(centerOf(a) - doorCenter))[0]
+    if (farWin) out.push(mkWin('front', centerOf(farWin), winW))
+  } else {
+    for (const o of frontWins) out.push(mkWin('front', centerOf(o), winW))
   }
 
   // REAR — windows aligned to F1 (incl. the indent/step-wall window); a back
@@ -204,22 +208,6 @@ function evenSpaced(windows: Opening[], wallLen: number): Opening[] {
   })
 }
 
-/** N evenly-spaced windows across a wall of the given length (used for the flat
- *  3rd-floor footprint, whose rear wall has no carried-up openings to mirror). */
-function evenWindows(wall: WallSide, count: number, widthIn: number, heightIn: number, wallLen: number): Opening[] {
-  const w = Math.max(18, Math.min(widthIn, (wallLen - (count + 1) * GAP) / count))
-  const gap = (wallLen - count * w) / (count + 1)
-  const out: Opening[] = []
-  for (let i = 0; i < count; i++) {
-    out.push({
-      id: mkId(), wall, type: 'window',
-      offsetFromEdge: toFI(gap * (i + 1) + w * i), width: toFI(w),
-      sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + heightIn),
-    })
-  }
-  return out
-}
-
 /**
  * Upper-floor windows (F2/F3): the F1 openings carried up as windows, but with
  * the front and rear walls re-spaced to equal gaps (the side/step-wall windows
@@ -278,13 +266,13 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
     // Side openings sit on the rear bump-out (a 2-storey ell) — carry them to
     // the 2nd floor only, not the 3rd.
     else if (key === 'f2')       result[key] = upperFloorOpenings(f1Front, f1Rear, f1Side, walls, true)
-    else if (survey.thirdFloorFootprint === 'flat')
-      // Flat 3rd floor: a plain rectangle (full width). Front windows carry up;
-      // the rear is a fresh pair of evenly-spaced windows (no ell to mirror).
-      result[key] = [
-        ...evenSpaced(toWindows(f1Front), W),
-        ...evenWindows('rear', 2, ftInToInches(dims.rearWindow.width), ftInToInches(dims.rearWindow.height), W),
-      ]
+    else if (survey.thirdFloorFootprint === 'flat') {
+      // Flat 3rd floor: a plain full-width rectangle. The front windows carry up,
+      // and the rear gets the same windows aligned directly opposite the front.
+      const flatFront = evenSpaced(toWindows(f1Front), W)
+      const flatRear  = flatFront.map(o => ({ ...o, id: mkId(), wall: 'rear' as const }))
+      result[key] = [...flatFront, ...flatRear]
+    }
     else                         result[key] = upperFloorOpenings(f1Front, f1Rear, f1Side, walls, false)
   }
   return result
