@@ -8,15 +8,15 @@ import { cn } from '@/lib/utils'
 const DEFAULT_DOOR: FtIn = { ft: 3, in: 0 }
 
 /**
- * Basement step (no chimney/staircase/partitions). One screen of choices —
- * rear windows, a front door (replaces the middle front window), a back door
- * (left/right), and the basement window size. The plan is a static preview;
- * positions are chosen, not dragged.
+ * Basement step (no chimney/staircase/partitions). The front wall is decided by
+ * the basement type chosen on the General tab (English = door + a window;
+ * Standard = two windows), so here we only ask about the back: an optional
+ * back-door access, optional rear windows, and the basement window size.
  */
 export function Step12BasementDoor() {
   const {
     activeFloorData, activeSurvey, activeFloor, activeStep,
-    setBasementRearWindows, setBasementFrontDoor, setBasementRearDoor, setBasementWindow, setStepNote,
+    setBasementRearWindows, setBasementRearDoor, setBasementWindow, setStepNote,
   } = useSurveyStore()
   const fd = activeFloorData()
   const survey = activeSurvey()
@@ -26,6 +26,14 @@ export function Step12BasementDoor() {
   const note = survey.stepNotes?.[noteKey]?.note ?? ''
   const win = survey.basementWindow ?? defaultBasementWindow()
   const rearDoor = survey.basementRearDoor
+
+  const frontInfo = survey.basementType === 'english'
+    ? 'English basement — a door on the front wall with one window on the right.'
+    : survey.basementType === 'standard'
+      ? 'Standard basement — two windows on the front wall.'
+      : survey.basementFrontDoor
+        ? 'A door on the front wall with one window on the right.'
+        : 'Two windows on the front wall.'
 
   const Choice = ({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) => (
     <button onClick={onClick}
@@ -44,21 +52,15 @@ export function Step12BasementDoor() {
         </p>
       </div>
 
-      {/* 1 — Front door */}
-      <div className="rounded-2xl border border-neutral-200 bg-white p-4 flex flex-col gap-2">
-        <h3 className="text-sm font-semibold text-neutral-900">Is there a front door?</h3>
-        <div className="flex gap-2">
-          <Choice active={!survey.basementFrontDoor} onClick={() => setBasementFrontDoor(undefined)}>No</Choice>
-          <Choice active={!!survey.basementFrontDoor} onClick={() => setBasementFrontDoor(survey.basementFrontDoor ?? DEFAULT_DOOR)}>Yes</Choice>
-        </div>
-        {survey.basementFrontDoor && (
-          <p className="text-xs text-neutral-400">Sits in the middle (replaces the middle window) — one window stays on the right.</p>
-        )}
+      {/* Front wall — fixed by the basement type (chosen on the General tab) */}
+      <div className="rounded-2xl border border-plot-200 bg-plot-50 p-4">
+        <h3 className="text-sm font-semibold text-plot-700">Front wall</h3>
+        <p className="text-xs text-plot-700/80 mt-0.5">{frontInfo}</p>
       </div>
 
-      {/* 2 — Back door */}
+      {/* Back door access */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4 flex flex-col gap-2">
-        <h3 className="text-sm font-semibold text-neutral-900">Is there a back door?</h3>
+        <h3 className="text-sm font-semibold text-neutral-900">Is there an additional back-door access?</h3>
         <div className="flex gap-2">
           <Choice active={!rearDoor} onClick={() => setBasementRearDoor(undefined)}>No</Choice>
           <Choice active={rearDoor?.side === 'left'} onClick={() => setBasementRearDoor({ side: 'left', width: rearDoor?.width ?? DEFAULT_DOOR })}>Back left</Choice>

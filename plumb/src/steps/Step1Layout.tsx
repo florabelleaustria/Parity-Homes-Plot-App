@@ -85,7 +85,7 @@ export function Step1Layout() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h2 className="text-lg font-semibold text-neutral-900">What is your name?</h2>
+        <h2 className="text-lg font-semibold text-neutral-900">Name of the surveyor</h2>
         <p className="text-sm text-neutral-500 mt-0.5">Who is carrying out this survey?</p>
         <div className="relative mt-2">
           <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
