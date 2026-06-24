@@ -283,10 +283,16 @@ export function floorKeysFor(survey: Survey): FloorKey[] {
  * depth (length3).
  */
 export function thirdFloorFlatOutline(survey: Survey): OutlineDimensions {
-  // The flat 3rd floor runs the FULL depth of the long (spine) wall — a clean
-  // rectangle the full width × full length. The rear bump-out's narrowing is
-  // filled in (it becomes roof); the 2nd-floor outline is shown faintly behind.
-  return { ...emptyOutline(), width: survey.outline.width, length: survey.outline.length }
+  // The flat 3rd floor is the full-width FRONT BLOCK — the building minus the
+  // rear bump-out (which ends at the 2nd floor and shows as roof behind it):
+  //  · p-wall — length2 IS the front-block depth.
+  //  · l-wall — length minus the rear notch depth (length2).
+  const L  = ftInToInches(survey.outline.length)
+  const L2 = ftInToInches(survey.outline.length2)
+  let flatLen = L
+  if (survey.layout === 'p-wall')      flatLen = L2 > 0 ? L2 : L * 0.54
+  else if (survey.layout === 'l-wall') flatLen = L - (L2 > 0 ? L2 : L * 0.3)
+  return { ...emptyOutline(), width: survey.outline.width, length: inchesToFtIn(Math.round(Math.max(flatLen, 60))) }
 }
 
 /** True when the 3rd floor is configured as a flat (rectangular) footprint. */
