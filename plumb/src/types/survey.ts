@@ -177,9 +177,21 @@ export interface StepNote {
 
 // ── Survey ────────────────────────────────────────────────────────
 
+/** Transom windows over doors — captured as flags (drawn in elevation only,
+ *  so they live in the schedule/notes, not the top-down plan). */
+export interface TransomFlags {
+  frontDoor?: boolean
+  vestibuleDoor?: boolean
+  rearDoor?: boolean
+}
+
+/** Upper-floor footprint choice for the 3rd floor. */
+export type ThirdFloorFootprint = 'same' | 'flat'
+
 export interface Survey {
   id: string
   address: string
+  surveyorName?: string           // who is doing the survey (asked first; no login)
   createdAt: string
   updatedAt: string
   layout: Layout
@@ -188,6 +200,9 @@ export interface Survey {
   frontOpeningSide: OpeningSide
   rearOpeningConfig: string
   rearDoorSet?: boolean           // the rear door step has been reached — only then are rear openings generated
+  transoms?: TransomFlags         // transom windows over the front/vestibule/rear doors
+  thirdFloorFootprint?: ThirdFloorFootprint  // 3rd floor: same L/P footprint as 2nd, or a flat rectangle
+  thirdFloorRoofDeck?: boolean    // (flat 3rd floor only) a rooftop deck over the rear
   sideOpenings?: boolean          // keep the two side windows on the rear bump-out
   sideWindow?: SideWindowDim      // their size + corner gap
   basementRearWindows?: boolean       // two rear windows on the basement (aligned to F1)
@@ -242,13 +257,35 @@ export function floorKeysFor(survey: Survey): FloorKey[] {
   return keys
 }
 
+/**
+ * 3rd-floor "flat" footprint: a plain rectangle covering only the full-width
+ * front block (the rear ell/wing becomes a roof terrace, so it's excluded).
+ * Width = building width; depth = building length minus the rear wing depth.
+ */
+export function thirdFloorFlatOutline(survey: Survey): OutlineDimensions {
+  const L  = ftInToInches(survey.outline.length)
+  const L2 = ftInToInches(survey.outline.length2)
+  let frontStart = 0
+  if (survey.layout === 'l-wall')      frontStart = L2 > 0 ? L2 : L * 0.3
+  else if (survey.layout === 'p-wall') frontStart = L2 > 0 ? L2 : L * 0.46
+  const flatLen = Math.max(L - frontStart, 60)
+  return { ...emptyOutline(), width: survey.outline.width, length: inchesToFtIn(Math.round(flatLen)) }
+}
+
+/** True when the 3rd floor is configured as a flat (rectangular) footprint. */
+export function isFlatThirdFloor(survey: Survey, key: FloorKey): boolean {
+  return key === 'f3' && survey.thirdFloorFootprint === 'flat'
+}
+
 export function floorData(survey: Survey, key: FloorKey): FloorData {
-  // Every floor shares the building footprint (incl. the rear bump-out) so the
-  // openings line up in elevation from basement to top floor.
+  // Floors share the building footprint (incl. the rear bump-out) so the
+  // openings line up in elevation — except a 3rd floor set to a flat footprint,
+  // which is drawn as a plain rectangle over the front block.
+  const flat = isFlatThirdFloor(survey, key)
   return {
-    layout: survey.layout,
-    mirrored: survey.mirrored,
-    outline: survey.outline,
+    layout: flat ? 'flatback' : survey.layout,
+    mirrored: flat ? false : survey.mirrored,
+    outline: flat ? thirdFloorFlatOutline(survey) : survey.outline,
     frontOpeningSide: survey.frontOpeningSide,
     rearOpeningConfig: survey.rearOpeningConfig,
     openings: survey.openings[key] ?? [],

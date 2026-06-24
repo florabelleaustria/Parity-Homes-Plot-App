@@ -1,7 +1,8 @@
 import { useMemo } from 'react'
 import type { Survey, FloorKey, Opening } from '@/types/survey'
-import { FLOOR_LABEL, floorData, floorKeysFor, ftInToInches, ftInLabel, inchesToFtIn } from '@/types/survey'
+import { FLOOR_LABEL, floorData, floorKeysFor, ftInToInches, ftInLabel } from '@/types/survey'
 import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
+import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary } from '@/lib/area'
 
 const WALL_C  = '#2C3E50'
 const FILL_C  = '#F7F2E8'
@@ -98,17 +99,6 @@ function renderWallStatic(wall: WallSeg, openings: Opening[], wallW: number) {
   return <g key={`wall-${wall.side}`}>{parts}</g>
 }
 
-/** Opening height = header − sill (doors have sill 0, so this is the door height). */
-function openingHeight(o: Opening): string {
-  const h = ftInToInches(o.headerHeight) - ftInToInches(o.sillHeight)
-  return h > 0 ? ftInLabel(inchesToFtIn(h)) : '—'
-}
-
-function doorDetail(o: Opening): string {
-  if (o.type !== 'door') return ''
-  return `hinge ${o.hingeRight ? 'right' : 'left'}, swings ${o.swingOut ? 'out' : 'in'}`
-}
-
 function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }) {
   const fd = floorData(survey, floorKey)
   const shape = useMemo(() => getShapePoints(fd.layout, fd.mirrored, fd.outline), [fd.layout, fd.mirrored, fd.outline])
@@ -144,6 +134,11 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
         {FLOOR_LABEL[floorKey]}
         {ceiling && <span className="print-floor-ceil"> · Ceiling {ftInLabel(ceiling)}</span>}
       </h2>
+      {floorKey === 'f3' && survey.thirdFloorFootprint === 'flat' && (
+        <p className="print-line" style={{ marginTop: 0 }}>
+          Flat footprint — rear bump-out is a roof terrace{survey.thirdFloorRoofDeck ? ' with a rooftop deck' : ''}.
+        </p>
+      )}
 
       <svg viewBox={shape.viewBox} preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"
         className="print-plan-svg">
@@ -235,9 +230,9 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
                   <td style={{ textTransform: 'capitalize' }}>{o.wall.replace('-', ' ')}</td>
                   <td style={{ textTransform: 'capitalize' }}>{o.type}</td>
                   <td>{ftInLabel(o.width)}</td>
-                  <td>{openingHeight(o)}</td>
+                  <td>{openingHeightLabel(o)}</td>
                   <td>{ftInLabel(o.offsetFromEdge)}</td>
-                  <td>{doorDetail(o)}</td>
+                  <td>{doorDetailLabel(o)}</td>
                 </tr>
               ))}
             </tbody>
@@ -328,13 +323,58 @@ function AppendixPage({ survey }: { survey: Survey }) {
   )
 }
 
+function SummaryPage({ survey }: { survey: Survey }) {
+  const areas = floorAreas(survey)
+  const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
+  const ceil = (k: FloorKey) => { const c = survey.ceilingHeights?.[k]; return c ? ftInLabel(c) : '—' }
+
+  return (
+    <section className="print-page">
+      <div className="print-page-head">
+        <span className="print-logo-sm">Plot</span>
+        <span className="print-addr-sm">{survey.address || 'Property Survey'}</span>
+      </div>
+      <h2 className="print-floor-title">Measurement Summary</h2>
+
+      <table className="print-opening-table">
+        <tbody>
+          <tr><td className="print-feature-label">Surveyor</td><td>{survey.surveyorName || '—'}</td></tr>
+          <tr><td className="print-feature-label">Address</td><td>{survey.address || '—'}</td></tr>
+          <tr><td className="print-feature-label">Date</td><td>{today}</td></tr>
+          <tr><td className="print-feature-label">Layout</td><td style={{ textTransform: 'capitalize' }}>{survey.layout.replace('-', ' ')}{survey.mirrored ? ' (mirrored)' : ''}</td></tr>
+          <tr><td className="print-feature-label">Transom windows</td><td>{transomSummary(survey)}</td></tr>
+          {survey.floorCount === 3 && (
+            <tr><td className="print-feature-label">3rd-floor footprint</td>
+              <td>{survey.thirdFloorFootprint === 'flat' ? `Flat (front block)${survey.thirdFloorRoofDeck ? ' · rooftop deck' : ''}` : 'Same as 2nd floor'}</td></tr>
+          )}
+        </tbody>
+      </table>
+
+      <h3 className="print-section-label">Square footage</h3>
+      <table className="print-opening-table">
+        <thead><tr><th>Floor</th><th>Area (sq ft)</th><th>Ceiling height</th></tr></thead>
+        <tbody>
+          {areas.map(a => (
+            <tr key={a.key}><td>{a.label}</td><td>{a.sqft.toLocaleString()}</td><td>{ceil(a.key)}</td></tr>
+          ))}
+          <tr><td style={{ fontWeight: 700 }}>Total</td><td style={{ fontWeight: 700 }}>{totalSqft(survey).toLocaleString()}</td><td /></tr>
+        </tbody>
+      </table>
+
+      <h3 className="print-section-label">Key dimensions</h3>
+      <p className="print-line">
+        Overall footprint: {ftInLabel(survey.outline.width)} wide × {ftInLabel(survey.outline.length)} deep
+      </p>
+    </section>
+  )
+}
+
 export function PrintAllFloors({ survey }: { survey: Survey }) {
   const keys = floorKeysFor(survey)
-  const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
 
   return (
     <div className="print-view">
-      <p className="print-date-line">Survey date: {today}</p>
+      <SummaryPage survey={survey} />
       {keys.map(k => <FloorPrint key={k} survey={survey} floorKey={k} />)}
       <AppendixPage survey={survey} />
     </div>

@@ -2,9 +2,10 @@ import { useSurveyStore } from '@/store/useSurveyStore'
 import { Logo } from '@/components/Logo'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
 import { FinalFloorPlan } from '@/components/FinalFloorPlan'
-import { Home, FileDown, DoorOpen, AppWindow, Flame, Pencil, Mail } from 'lucide-react'
+import { Home, FileDown, DoorOpen, AppWindow, Flame, Pencil, Mail, FileSpreadsheet } from 'lucide-react'
 import { floorKeysFor, floorData, FLOOR_LABEL, ftInLabel } from '@/types/survey'
 import type { Survey, FloorKey } from '@/types/survey'
+import { exportExcel } from '@/lib/measure'
 
 // Plain-text survey summary for the email body (no backend — mailto only).
 function buildEmailBody(survey: Survey): string {
@@ -158,7 +159,12 @@ export function CompletionPage() {
               <button
                 onClick={() => window.print()}
                 className="flex-1 flex items-center justify-center gap-1.5 border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 py-2.5 rounded-xl text-sm font-semibold transition-colors">
-                <FileDown size={15} /> Export PDF
+                <FileDown size={15} /> PDF
+              </button>
+              <button
+                onClick={() => survey && exportExcel(survey)}
+                className="flex-1 flex items-center justify-center gap-1.5 border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 py-2.5 rounded-xl text-sm font-semibold transition-colors">
+                <FileSpreadsheet size={15} /> Excel
               </button>
               <button
                 onClick={emailSurvey}

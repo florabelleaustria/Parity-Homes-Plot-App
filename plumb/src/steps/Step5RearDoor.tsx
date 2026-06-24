@@ -5,13 +5,14 @@ import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { OpeningDetails } from '@/components/OpeningDetails'
 import { OpeningGapPlan } from '@/components/OpeningGapPlan'
+import { TransomToggle } from '@/components/TransomToggle'
 import { frontDoorWidthIn, rearOpenings } from '@/lib/openingPresets'
 import { defaultOpeningDims, ftInToInches } from '@/types/survey'
 import type { FloorData, OpeningSide } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
 export function Step5RearDoor() {
-  const { activeSurvey, activeFloorData, setRearDoorSide } = useSurveyStore()
+  const { activeSurvey, activeFloorData, setRearDoorSide, setTransom } = useSurveyStore()
   const survey = activeSurvey()
   const floor = activeFloorData()
 
@@ -105,6 +106,19 @@ export function Step5RearDoor() {
       <p className="text-xs text-neutral-400 text-center -mt-1">
         Rear door + window + indent window · shown on the 1st floor plan
       </p>
+
+      {/* Transom window over the rear door */}
+      <div className="rounded-2xl border border-neutral-200 bg-white p-4 flex flex-col gap-3">
+        <h3 className="text-sm font-semibold text-neutral-900">Transom window</h3>
+        <TransomToggle
+          label="Is there a transom window on the rear door?"
+          value={!!survey.transoms?.rearDoor}
+          onChange={v => setTransom({ rearDoor: v })}
+        />
+        <p className="text-xs text-neutral-400">
+          Note: transoms are typically only kept for historic-fabric homes.
+        </p>
+      </div>
 
       <OpeningDetails which="rear" interlude={
         <div className="pt-2 border-t border-neutral-100">

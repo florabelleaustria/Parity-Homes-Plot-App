@@ -1,7 +1,7 @@
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { cn } from '@/lib/utils'
 import type { Layout } from '@/types/survey'
-import { MapPin } from 'lucide-react'
+import { MapPin, User } from 'lucide-react'
 
 const LAYOUTS: { id: Layout; label: string; desc: string }[] = [
   { id: 'flatback', label: 'Flatback', desc: 'Rectangular footprint, straight rear wall' },
@@ -41,7 +41,7 @@ function LayoutIcon({ layout }: { layout: Layout }) {
 }
 
 export function Step1Layout() {
-  const { activeSurvey, setLayout, setAddress, setFloorCount, setHasBasement, nextStep } = useSurveyStore()
+  const { activeSurvey, setLayout, setAddress, setSurveyorName, setFloorCount, setHasBasement, nextStep } = useSurveyStore()
   const survey = activeSurvey()
 
   if (!survey) return null
@@ -53,6 +53,21 @@ export function Step1Layout() {
 
   return (
     <div className="flex flex-col gap-6">
+      <div>
+        <h2 className="text-lg font-semibold text-neutral-900">What is your name?</h2>
+        <p className="text-sm text-neutral-500 mt-0.5">Who is carrying out this survey?</p>
+        <div className="relative mt-2">
+          <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
+          <input
+            type="text"
+            value={survey.surveyorName ?? ''}
+            onChange={e => setSurveyorName(e.target.value)}
+            placeholder="e.g. Marvin, Mr. Fred"
+            className="w-full border border-neutral-300 rounded-xl pl-9 pr-3 py-2.5 text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-plot-300 focus:border-plot-400 transition-all bg-white"
+          />
+        </div>
+      </div>
+
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Property Address</h2>
         <p className="text-sm text-neutral-500 mt-0.5">Enter the property address</p>

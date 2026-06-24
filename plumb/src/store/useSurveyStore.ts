@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import type {
   Survey, FloorKey, FloorData, Opening, OutlineDimensions, Layout, OpeningSide,
   ChimneyData, VestibuleData, StaircaseData, PartitionData, FloorInteriorFeatures, StepNote, FtIn,
-  OpeningDims, SideWindowDim, BasementRearDoor, BasementWindowDim,
+  OpeningDims, SideWindowDim, BasementRearDoor, BasementWindowDim, TransomFlags, ThirdFloorFootprint,
 } from '@/types/survey'
 import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultSideWindow, defaultBasementWindow } from '@/types/survey'
 import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
@@ -58,6 +58,10 @@ interface SurveyStore {
   completeSurvey: () => void
 
   setAddress: (address: string) => void
+  setSurveyorName: (name: string) => void
+  setTransom: (patch: Partial<TransomFlags>) => void
+  setThirdFloorFootprint: (footprint: ThirdFloorFootprint) => void
+  setThirdFloorRoofDeck: (has: boolean) => void
   setLayout: (layout: Layout) => void
   setMirrored: (mirrored: boolean) => void
   setOutline: (outline: Partial<OutlineDimensions>) => void
@@ -185,6 +189,11 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     prevStep: () => set(s => ({ activeStep: Math.max(s.activeStep - 1, 1) })),
 
     setAddress: (address) => mutate(s => ({ ...s, address })),
+    setSurveyorName: (name) => mutate(s => ({ ...s, surveyorName: name })),
+    setTransom: (patch) => mutate(s => ({ ...s, transoms: { ...s.transoms, ...patch } })),
+    setThirdFloorFootprint: (footprint) =>
+      mutate(s => regenAll({ ...s, thirdFloorFootprint: footprint }, openingDimsOf(s))),
+    setThirdFloorRoofDeck: (has) => mutate(s => ({ ...s, thirdFloorRoofDeck: has })),
     setLayout: (layout) => mutate(s => ({ ...s, layout, mirrored: layout === 'flatback' ? false : s.mirrored })),
     setMirrored: (mirrored) => mutate(s => ({ ...s, mirrored })),
     setOutline: (patch) => mutate(s => ({ ...s, outline: { ...s.outline, ...patch } })),

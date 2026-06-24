@@ -5,13 +5,14 @@ import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { OpeningDetails } from '@/components/OpeningDetails'
 import { OpeningGapPlan } from '@/components/OpeningGapPlan'
+import { TransomToggle } from '@/components/TransomToggle'
 import { frontDoorWidthIn, frontOpenings, frontVestibule, planWidthIn } from '@/lib/openingPresets'
 import { defaultOpeningDims, ftInToInches } from '@/types/survey'
 import type { FloorData, OpeningSide } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
 export function Step4FrontDoor() {
-  const { activeSurvey, activeFloorData, setFrontDoorSide } = useSurveyStore()
+  const { activeSurvey, activeFloorData, setFrontDoorSide, setTransom } = useSurveyStore()
   const survey = activeSurvey()
   const floor = activeFloorData()
 
@@ -112,6 +113,24 @@ export function Step4FrontDoor() {
       <p className="text-xs text-neutral-400 text-center -mt-1">
         Entry door + 2 front windows + vestibule · shown on the 1st floor plan
       </p>
+
+      {/* Transom windows over the doors */}
+      <div className="rounded-2xl border border-neutral-200 bg-white p-4 flex flex-col gap-3">
+        <h3 className="text-sm font-semibold text-neutral-900">Transom windows</h3>
+        <TransomToggle
+          label="Is there a transom window on the front door?"
+          value={!!survey.transoms?.frontDoor}
+          onChange={v => setTransom({ frontDoor: v })}
+        />
+        <TransomToggle
+          label="Is there a transom window on the vestibule door?"
+          value={!!survey.transoms?.vestibuleDoor}
+          onChange={v => setTransom({ vestibuleDoor: v })}
+        />
+        <p className="text-xs text-neutral-400">
+          Note: transoms are typically only kept for historic-fabric homes.
+        </p>
+      </div>
 
       <OpeningDetails which="front" interlude={
         <div className="pt-2 border-t border-neutral-100">

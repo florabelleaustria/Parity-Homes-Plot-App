@@ -197,6 +197,22 @@ function evenSpaced(windows: Opening[], wallLen: number): Opening[] {
   })
 }
 
+/** N evenly-spaced windows across a wall of the given length (used for the flat
+ *  3rd-floor footprint, whose rear wall has no carried-up openings to mirror). */
+function evenWindows(wall: WallSide, count: number, widthIn: number, heightIn: number, wallLen: number): Opening[] {
+  const w = Math.max(18, Math.min(widthIn, (wallLen - (count + 1) * GAP) / count))
+  const gap = (wallLen - count * w) / (count + 1)
+  const out: Opening[] = []
+  for (let i = 0; i < count; i++) {
+    out.push({
+      id: mkId(), wall, type: 'window',
+      offsetFromEdge: toFI(gap * (i + 1) + w * i), width: toFI(w),
+      sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + heightIn),
+    })
+  }
+  return out
+}
+
 /**
  * Upper-floor windows (F2/F3): the F1 openings carried up as windows, but with
  * the front and rear walls re-spaced to equal gaps (the side/step-wall windows
@@ -252,6 +268,13 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
     // Side openings sit on the rear bump-out (a 2-storey ell) — carry them to
     // the 2nd floor only, not the 3rd.
     else if (key === 'f2')       result[key] = upperFloorOpenings(f1Front, f1Rear, f1Side, walls, true)
+    else if (survey.thirdFloorFootprint === 'flat')
+      // Flat 3rd floor: a plain rectangle (full width). Front windows carry up;
+      // the rear is a fresh pair of evenly-spaced windows (no ell to mirror).
+      result[key] = [
+        ...evenSpaced(toWindows(f1Front), W),
+        ...evenWindows('rear', 2, ftInToInches(dims.rearWindow.width), ftInToInches(dims.rearWindow.height), W),
+      ]
     else                         result[key] = upperFloorOpenings(f1Front, f1Rear, f1Side, walls, false)
   }
   return result

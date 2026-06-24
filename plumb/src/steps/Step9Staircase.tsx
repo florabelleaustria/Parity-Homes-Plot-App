@@ -3,6 +3,7 @@ import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import type { PlanCtx } from '@/components/FloorPlanSVG'
 import { FtInInput } from '@/components/FtInInput'
+import { TransomToggle } from '@/components/TransomToggle'
 import { ftInToInches, inchesToFtIn, ftInLabel } from '@/types/survey'
 import type { StaircaseData, StaircaseType } from '@/types/survey'
 import { compressPhoto } from '@/lib/photo'
@@ -452,6 +453,17 @@ export function Step9Staircase({ onSkip }: { onSkip?: () => void }) {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Second-staircase question — some floors keep two */}
+      {staircases.length >= 1 && (
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+          <TransomToggle
+            label="Is there a second existing staircase that we have to keep?"
+            value={staircases.length >= 2}
+            onChange={v => { if (v && staircases.length < 2) addAndEdit() }}
+          />
         </div>
       )}
 
