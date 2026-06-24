@@ -71,7 +71,7 @@ export function defaultBasementWindow(): BasementWindowDim {
   return { width: { ft: 3, in: 0 }, height: { ft: 2, in: 0 } }
 }
 /** Optional basement back door — on the rear wall, left or right. */
-export interface BasementRearDoor { side: 'left' | 'right'; width: FtIn }
+export interface BasementRearDoor { side: 'left' | 'right'; width: FtIn; height?: FtIn }
 
 export function emptyOutline(): OutlineDimensions {
   return {

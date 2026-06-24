@@ -4,6 +4,7 @@ import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { TransomToggle } from '@/components/TransomToggle'
 import { FLOOR_LABEL, thirdFloorFlatOutline, emptyInteriorFeatures, ftInToInches } from '@/types/survey'
 import type { FloorData } from '@/types/survey'
+import { buildAllFloorOpenings, openingDimsOf } from '@/lib/openingPresets'
 import { cn } from '@/lib/utils'
 
 /**
@@ -26,18 +27,21 @@ export function StepFloorIntro() {
   const footprint = survey.thirdFloorFootprint ?? 'same'
   const isFlat = footprint === 'flat'
 
-  // Preview footprints for the two option cards (shapes only).
+  // Preview footprints for the two option cards — WITH their window openings.
   const baseFeat = emptyInteriorFeatures()
+  const dims = openingDimsOf(survey)
+  const sameOpenings = showFootprint ? buildAllFloorOpenings({ ...survey, thirdFloorFootprint: 'same' }, dims).f3 : []
+  const flatOpenings = showFootprint ? buildAllFloorOpenings({ ...survey, thirdFloorFootprint: 'flat' }, dims).f3 : []
   const sameFd: FloorData = {
     layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline,
     frontOpeningSide: survey.frontOpeningSide, rearOpeningConfig: survey.rearOpeningConfig,
-    openings: [], interiorFeatures: baseFeat,
+    openings: sameOpenings, interiorFeatures: baseFeat,
   }
   const flatOutline = thirdFloorFlatOutline(survey)
   const flatFd: FloorData = {
     layout: 'flatback', mirrored: false, outline: flatOutline,
     frontOpeningSide: survey.frontOpeningSide, rearOpeningConfig: survey.rearOpeningConfig,
-    openings: [], interiorFeatures: baseFeat,
+    openings: flatOpenings, interiorFeatures: baseFeat,
     ghost: { layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline,
       offsetY: ftInToInches(flatOutline.length) - ftInToInches(survey.outline.length) },
   }
@@ -108,7 +112,8 @@ export function StepFloorIntro() {
         </p>
       </div>
 
-      <FloorPlanSVG fd={fd} fit />
+      {/* The 2nd floor shows the plan here; the 3rd floor uses the option cards above. */}
+      {!showFootprint && <FloorPlanSVG fd={fd} fit />}
 
       <p className="text-xs text-neutral-400 text-center">
         Openings are carried up from the 1st floor · tap Next for the chimney, staircase &amp; partitions.

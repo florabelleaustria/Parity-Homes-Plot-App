@@ -32,10 +32,9 @@ export function FtInInput({ label, value, onChange, className, compact = false }
           <input
             type="number"
             min={0}
-            max={11}
             value={value.in === 0 ? '' : value.in}
             placeholder="0"
-            onChange={e => onChange({ ...value, in: Math.min(11, Math.max(0, Number(e.target.value) || 0)) })}
+            onChange={e => onChange({ ...value, in: Math.max(0, Number(e.target.value) || 0) })}
             className={cn(
               'outline-none bg-transparent text-right text-neutral-900 font-medium',
               compact ? 'w-10 text-sm px-1.5 py-1' : 'w-14 text-sm px-2 py-2'

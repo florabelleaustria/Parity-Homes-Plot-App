@@ -28,11 +28,11 @@ export function Step12BasementDoor() {
   const rearDoor = survey.basementRearDoor
 
   const frontInfo = survey.basementType === 'english'
-    ? 'English basement — a door on the front wall with windows beside it.'
+    ? 'English basement — a door aligned to the middle window, with a window beside it.'
     : survey.basementType === 'standard'
       ? 'Standard basement — two windows on the front wall.'
       : survey.basementFrontDoor
-        ? 'A door on the front wall with windows beside it.'
+        ? 'A door on the front wall with a window beside it.'
         : 'Two windows on the front wall.'
 
   const Choice = ({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) => (
@@ -71,12 +71,16 @@ export function Step12BasementDoor() {
         <h3 className="text-sm font-semibold text-neutral-900">Is there an additional back-door access?</h3>
         <div className="flex gap-2">
           <Choice active={!rearDoor} onClick={() => setBasementRearDoor(undefined)}>No</Choice>
-          <Choice active={rearDoor?.side === 'left'} onClick={() => setBasementRearDoor({ side: 'left', width: rearDoor?.width ?? DEFAULT_DOOR })}>Back left</Choice>
-          <Choice active={rearDoor?.side === 'right'} onClick={() => setBasementRearDoor({ side: 'right', width: rearDoor?.width ?? DEFAULT_DOOR })}>Back right</Choice>
+          <Choice active={rearDoor?.side === 'left'} onClick={() => setBasementRearDoor({ side: 'left', width: rearDoor?.width ?? DEFAULT_DOOR, height: rearDoor?.height })}>Back left</Choice>
+          <Choice active={rearDoor?.side === 'right'} onClick={() => setBasementRearDoor({ side: 'right', width: rearDoor?.width ?? DEFAULT_DOOR, height: rearDoor?.height })}>Back right</Choice>
         </div>
         {rearDoor && (
-          <FtInInput compact label="Back door width" value={rearDoor.width}
-            onChange={v => setBasementRearDoor({ side: rearDoor.side, width: v })} />
+          <div className="grid grid-cols-2 gap-2">
+            <FtInInput compact label="Back door width" value={rearDoor.width}
+              onChange={v => setBasementRearDoor({ ...rearDoor, width: v })} />
+            <FtInInput compact label="Back door height" value={rearDoor.height ?? { ft: 6, in: 8 }}
+              onChange={v => setBasementRearDoor({ ...rearDoor, height: v })} />
+          </div>
         )}
       </div>
 
