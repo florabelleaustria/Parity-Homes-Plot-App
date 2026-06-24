@@ -5,7 +5,7 @@ import type { PlanCtx } from '@/components/FloorPlanSVG'
 import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { FtInInput } from '@/components/FtInInput'
 import { frontDoorWidthIn } from '@/lib/openingPresets'
-import { ftInToInches, inchesToFtIn, ftInLabel, defaultOpeningDims } from '@/types/survey'
+import { ftInToInches, inchesToFtIn, ftInLabel, defaultOpeningDims, emptyFtIn, FLOOR_LABEL } from '@/types/survey'
 import type { FtIn, PartitionData } from '@/types/survey'
 import { compressPhoto } from '@/lib/photo'
 import { Trash2, Plus, Camera, X } from 'lucide-react'
@@ -100,7 +100,7 @@ function ends(p: PartitionData, W: number, H: number) {
 export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
   const {
     activeFloorData, activeFloor, activeStep, activeSurvey,
-    setNoPartitions, addPartition, updatePartition, removePartition, setStepNote,
+    setNoPartitions, addPartition, updatePartition, removePartition, setStepNote, setCeilingHeight,
   } = useSurveyStore()
   const fd = activeFloorData()
 
@@ -337,6 +337,14 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
           rows={3}
           className="w-full mt-2 border border-neutral-300 rounded-xl px-3 py-2.5 text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-plot-300 focus:border-plot-400 transition-all bg-white resize-none"
         />
+      </div>
+
+      {/* Floor-to-ceiling height for this floor */}
+      <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+        <h3 className="text-sm font-semibold text-neutral-900 mb-2">{FLOOR_LABEL[activeFloor]} floor-to-ceiling height</h3>
+        <FtInInput compact label="Height"
+          value={activeSurvey()?.ceilingHeights?.[activeFloor] ?? emptyFtIn()}
+          onChange={v => setCeilingHeight(activeFloor, v)} />
       </div>
     </div>
   )

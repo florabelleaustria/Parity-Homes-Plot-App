@@ -166,6 +166,10 @@ export interface FloorData {
   /** Annotated wall-segment gaps (window-to-window, window-to-corner) keyed
    *  by a stable segment id — see OpeningGapPlan. Not to scale. */
   gapAnnotations?: Record<string, FtIn>
+  /** A faint outline drawn behind this floor (e.g. the rear bump-out that stops
+   *  at the floor below, shown as roof). offsetY shifts it into this floor's
+   *  coordinate system so the front walls align. */
+  ghost?: { layout: Layout; mirrored: boolean; outline: OutlineDimensions; offsetY: number }
 }
 
 // ── Step notes ────────────────────────────────────────────────────
@@ -295,14 +299,24 @@ export function floorData(survey: Survey, key: FloorKey): FloorData {
   // openings line up in elevation — except a 3rd floor set to a flat footprint,
   // which is drawn as a plain rectangle over the front block.
   const flat = isFlatThirdFloor(survey, key)
+  const outline = flat ? thirdFloorFlatOutline(survey) : survey.outline
+  // Flat 3rd floor: ghost the full footprint (the bump-out that ends below) behind
+  // it, shifted so the two front walls line up.
+  const ghost = flat
+    ? {
+        layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline,
+        offsetY: ftInToInches(outline.length) - ftInToInches(survey.outline.length),
+      }
+    : undefined
   return {
     layout: flat ? 'flatback' : survey.layout,
     mirrored: flat ? false : survey.mirrored,
-    outline: flat ? thirdFloorFlatOutline(survey) : survey.outline,
+    outline,
     frontOpeningSide: survey.frontOpeningSide,
     rearOpeningConfig: survey.rearOpeningConfig,
     openings: survey.openings[key] ?? [],
     interiorFeatures: survey.interiorFeatures?.[key] ?? emptyInteriorFeatures(),
     gapAnnotations: survey.gapAnnotations?.[key] ?? {},
+    ghost,
   }
 }

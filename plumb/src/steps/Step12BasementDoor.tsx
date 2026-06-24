@@ -1,7 +1,7 @@
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { FtInInput } from '@/components/FtInInput'
-import { defaultBasementWindow } from '@/types/survey'
+import { defaultBasementWindow, emptyFtIn } from '@/types/survey'
 import type { FtIn } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
@@ -16,7 +16,7 @@ const DEFAULT_DOOR: FtIn = { ft: 3, in: 0 }
 export function Step12BasementDoor() {
   const {
     activeFloorData, activeSurvey, activeFloor, activeStep,
-    setBasementRearWindows, setBasementRearDoor, setBasementWindow, setStepNote,
+    setBasementRearWindows, setBasementFrontDoor, setBasementRearDoor, setBasementWindow, setCeilingHeight, setStepNote,
   } = useSurveyStore()
   const fd = activeFloorData()
   const survey = activeSurvey()
@@ -53,9 +53,13 @@ export function Step12BasementDoor() {
       </div>
 
       {/* Front wall — fixed by the basement type (chosen on the General tab) */}
-      <div className="rounded-2xl border border-plot-200 bg-plot-50 p-4">
+      <div className="rounded-2xl border border-plot-200 bg-plot-50 p-4 flex flex-col gap-2">
         <h3 className="text-sm font-semibold text-plot-700">Front wall</h3>
-        <p className="text-xs text-plot-700/80 mt-0.5">{frontInfo}</p>
+        <p className="text-xs text-plot-700/80">{frontInfo}</p>
+        {survey.basementType === 'english' && (
+          <FtInInput compact label="Front door width" value={survey.basementFrontDoor ?? DEFAULT_DOOR}
+            onChange={v => setBasementFrontDoor(v)} />
+        )}
       </div>
 
       {/* Back door access */}
@@ -66,6 +70,10 @@ export function Step12BasementDoor() {
           <Choice active={rearDoor?.side === 'left'} onClick={() => setBasementRearDoor({ side: 'left', width: rearDoor?.width ?? DEFAULT_DOOR })}>Back left</Choice>
           <Choice active={rearDoor?.side === 'right'} onClick={() => setBasementRearDoor({ side: 'right', width: rearDoor?.width ?? DEFAULT_DOOR })}>Back right</Choice>
         </div>
+        {rearDoor && (
+          <FtInInput compact label="Back door width" value={rearDoor.width}
+            onChange={v => setBasementRearDoor({ side: rearDoor.side, width: v })} />
+        )}
       </div>
 
       {/* 3 — Back windows (aligned to the first floor) */}
@@ -91,6 +99,13 @@ export function Step12BasementDoor() {
 
       {/* Static plan preview — fitted so it reads large without zooming */}
       <FloorPlanSVG fd={fd} fit />
+
+      {/* Basement floor-to-ceiling height */}
+      <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+        <h3 className="text-sm font-semibold text-neutral-900 mb-2">Basement floor-to-ceiling height</h3>
+        <FtInInput compact label="Height" value={survey.ceilingHeights?.basement ?? emptyFtIn()}
+          onChange={v => setCeilingHeight('basement', v)} />
+      </div>
 
       {/* Additional notes */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4">

@@ -153,6 +153,14 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
   const path = pointsToPath(shape.points)
   const wallList = useMemo(() => buildWalls(shape), [shape])
 
+  // Optional ghost outline (e.g. the rear bump-out that ends at the floor below).
+  const ghost = useMemo(() => {
+    if (!fd.ghost) return null
+    const gs = getShapePoints(fd.ghost.layout, fd.ghost.mirrored, fd.ghost.outline)
+    const pts = gs.points.map(p => ({ x: p.x, y: p.y + fd.ghost!.offsetY }))
+    return { path: pointsToPath(pts), minY: Math.min(...pts.map(p => p.y)) }
+  }, [fd.ghost])
+
   const W = shape.width, H = shape.height
   const scale = Math.max(W, H)
   // Match IFP: proportional but clamped so walls stay architectural
@@ -198,7 +206,8 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
   // hold the outline dimension labels — sized by aspect ratio so it fills the
   // frame (the building reads large without any manual zoom).
   const fitPad = shape.pad * 0.66
-  const fitViewBox = `${-fitPad} ${-fitPad} ${W + fitPad * 2} ${H + fitPad * 2}`
+  const fitTopY = ghost ? Math.min(0, ghost.minY) : 0   // include the ghost (extends toward the rear)
+  const fitViewBox = `${-fitPad} ${fitTopY - fitPad} ${W + fitPad * 2} ${H - fitTopY + fitPad * 2}`
   const [, , fitW, fitH] = fitViewBox.split(' ').map(Number)
 
   const zvbW = vbW / zoom
@@ -352,6 +361,19 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
         >
           {/* CAD reference grid (behind the building) — omitted on thumbnails */}
           {!mini && <CadGrid scale={scale} />}
+          {/* Ghost outline — e.g. the rear bump-out that ends at the floor below
+              (shown faintly so it reads as roof, the actual wall is solid). */}
+          {ghost && (
+            <g style={{ pointerEvents: 'none' }}>
+              <path d={ghost.path} fill={FILL_C} stroke="none" opacity={0.4} />
+              <path d={ghost.path} fill="none" stroke="#94A3B8" strokeWidth={wallW * 0.8}
+                strokeDasharray={`${scale * 0.022} ${scale * 0.015}`} strokeLinejoin="miter" opacity={0.8} />
+              <text x={W / 2} y={(ghost.minY) / 2} textAnchor="middle" dominantBaseline="central"
+                fontSize={fs * 0.7} fill="#94A3B8" letterSpacing="0.1em" fontFamily="system-ui,sans-serif">
+                ROOF BELOW
+              </text>
+            </g>
+          )}
           {/* Floor fill — also acts as tap-to-place target when onPlanClick is set */}
           <path d={path} fill={FILL_C} stroke="none"
             style={onPlanClick ? { cursor: 'crosshair' } : undefined}
@@ -378,7 +400,7 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
           {onWallClick && wallList.map(w => renderZone(w))}
 
           {/* Cardinal labels */}
-          {!mini && !cropWall && <text x={W / 2} y={-shape.pad * 0.72} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">REAR WALL</text>}
+          {!mini && !cropWall && !ghost && <text x={W / 2} y={-shape.pad * 0.72} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">REAR WALL</text>}
           {!mini && !cropWall && <text x={W / 2} y={H + shape.pad * 0.92} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">FRONT · STREET</text>}
 
           {/* Outline dimension annotations — always shown for spatial reference */}

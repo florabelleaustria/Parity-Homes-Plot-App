@@ -1,8 +1,5 @@
 import { useRef } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
-import { FtInInput } from '@/components/FtInInput'
-import { floorKeysFor, FLOOR_LABEL, emptyFtIn } from '@/types/survey'
-import type { FloorKey } from '@/types/survey'
 import { Camera, X, Paperclip } from 'lucide-react'
 
 const PHOTO_VIEWS = [
@@ -34,15 +31,13 @@ function compressPhoto(file: File): Promise<string> {
 }
 
 export function StepFinal() {
-  const { activeSurvey, setCeilingHeight, setExteriorPhoto, addAttachment, removeAttachment, setFinalComments } = useSurveyStore()
+  const { activeSurvey, setExteriorPhoto, addAttachment, removeAttachment, setFinalComments } = useSurveyStore()
   const survey = activeSurvey()
   const fileRefs = useRef<Partial<Record<string, HTMLInputElement | null>>>({})
   const attachRef = useRef<HTMLInputElement | null>(null)
 
   if (!survey) return null
 
-  const floorKeys   = floorKeysFor(survey)
-  const heights     = survey.ceilingHeights   ?? {}
   const photos      = survey.exteriorPhotos   ?? {}
   const attachments = survey.attachments      ?? []
 
@@ -68,24 +63,7 @@ export function StepFinal() {
     <div className="flex flex-col gap-7">
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Final Details</h2>
-        <p className="text-sm text-neutral-500 mt-0.5">Ceiling heights and exterior photos before finishing.</p>
-      </div>
-
-      {/* ── Ceiling heights ──────────────────────────────────────── */}
-      <div>
-        <h3 className="text-sm font-semibold text-neutral-800 mb-3">Ceiling Heights</h3>
-        <div className="flex flex-col gap-2.5">
-          {floorKeys.map((k: FloorKey) => (
-            <div key={k} className="flex items-center gap-3 bg-white border border-neutral-200 rounded-xl px-4 py-3">
-              <span className="text-sm font-medium text-neutral-700 flex-1">{FLOOR_LABEL[k]}</span>
-              <FtInInput
-                compact
-                value={heights[k] ?? emptyFtIn()}
-                onChange={v => setCeilingHeight(k, v)}
-              />
-            </div>
-          ))}
-        </div>
+        <p className="text-sm text-neutral-500 mt-0.5">Exterior photos, attachments and notes before finishing.</p>
       </div>
 
       {/* ── Exterior photos ──────────────────────────────────────── */}

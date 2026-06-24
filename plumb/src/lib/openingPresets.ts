@@ -129,21 +129,26 @@ function basementOpenings(
 
   const out: Opening[] = []
 
-  // FRONT — windows centred on the F1 window centres (configurable width).
+  // FRONT — an English basement always has a front door (+ one window on the
+  // right); a Standard basement has two windows. Door width is configurable.
+  const frontDoorW = survey.basementType === 'english'
+    ? ftInToInches(survey.basementFrontDoor ?? { ft: 3, in: 0 })
+    : survey.basementFrontDoor ? ftInToInches(survey.basementFrontDoor) : 0
   const frontCenters = bFront.map(centerOf).sort((a, b) => a - b)
-  if (survey.basementFrontDoor) {
-    const dW = ftInToInches(survey.basementFrontDoor)
+  if (frontDoorW > 0) {
     const leftCenter  = frontCenters[0] ?? W * 0.35
     const rightCenter = frontCenters[frontCenters.length - 1] ?? W * 0.7
-    out.push(bDoorOpening('front', Math.max(0, leftCenter - dW / 2), dW, false))  // door (left), swings to the right
+    out.push(bDoorOpening('front', Math.max(0, leftCenter - frontDoorW / 2), frontDoorW, false))  // door (left), swings to the right
     out.push(mkWin('front', rightCenter, winW))                                   // one window on the right
   } else {
     for (const c of frontCenters) out.push(mkWin('front', c, winW))              // two windows aligned
   }
 
-  // REAR — windows aligned to F1; a back door replaces the rear window on its
-  // side (the other window stays), or sits clear of the corner if no windows.
-  const rearCenters = (survey.basementRearWindows ? bRear.map(centerOf) : []).sort((a, b) => a - b)
+  // REAR — windows aligned to F1 (incl. the indent/step-wall window); a back
+  // door replaces the rear-wall window on its side, or sits clear of the corner.
+  const rearWallWins = bRear.filter(o => o.wall === 'rear')
+  const indentWins   = bRear.filter(o => o.wall !== 'rear')   // step-wall (indent) windows
+  const rearCenters = rearWallWins.map(centerOf).sort((a, b) => a - b)
   const rd = survey.basementRearDoor
   if (rd) {
     const dW = ftInToInches(rd.width)
@@ -163,6 +168,8 @@ function basementOpenings(
   } else {
     for (const c of rearCenters) out.push(mkWin('rear', c, winW))
   }
+  // The indent (step) wall mirrors F1's indent window when rear windows are kept.
+  for (const iw of indentWins) out.push(mkWin(iw.wall, centerOf(iw), winW))
   return out
 }
 
@@ -258,7 +265,8 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
   // Basement only mirrors the two front windows (never the front door position);
   // optionally two rear windows aligned to the F1 rear openings.
   const bFront  = f1Front.filter(o => o.type === 'window')
-  const bRear   = survey.basementRearWindows ? f1Rear.filter(o => o.wall === 'rear') : []
+  // Rear windows mirror F1's rear-wall windows AND the indent (step-wall) window.
+  const bRear   = survey.basementRearWindows ? f1Rear.filter(o => o.type === 'window') : []
   const basementOps = basementOpenings(survey, dims, W, bFront, bRear)
 
   const result: Record<FloorKey, Opening[]> = { basement: [], f1: [], f2: [], f3: [] }
