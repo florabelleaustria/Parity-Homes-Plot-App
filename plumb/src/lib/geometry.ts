@@ -129,6 +129,37 @@ export function pointsToPath(pts: Point[]): string {
   return pts.map((p, i) => `${i === 0 ? 'M' : 'L'} ${p.x} ${p.y}`).join(' ') + ' Z'
 }
 
+/**
+ * The rear bump-out region of a p-wall — the wing + neck, i.e. everything behind
+ * the full-width front block. Returned in the same inch coordinates as
+ * getShapePoints so it overlays exactly. null when there is no rear bump-out
+ * (flatback, or l-wall). Used to draw the 3rd-floor "bump-out ends at 2nd" roof
+ * faintly while the front block stays solid — both cards keep the full depth.
+ */
+export function rearBumpoutRegion(layout: Layout, mirrored: boolean, outline: OutlineDimensions): Point[] | null {
+  if (layout !== 'p-wall') return null
+  const W  = px(outline.width)  > 0 ? px(outline.width)  : 200
+  const L  = px(outline.length) > 0 ? px(outline.length) : 440
+  const W2 = Math.max(px(outline.width2),  0)
+  const L2 = Math.max(px(outline.length2), 0)
+  const W3 = Math.max(px(outline.width3),  0)
+  const L3 = Math.max(px(outline.length3), 0)
+  const wWing = W2 > 0 ? W2 : W * 0.62   // rear wing width
+  const wNeck = W3 > 0 ? W3 : W * 0.34   // neck width
+  const dWing = L3 > 0 ? L3 : L * 0.28   // rear wing depth (from the rear)
+  const frontBlock = L2 > 0 ? L2 : L * 0.54
+  const dFull = Math.max(dWing, L - frontBlock)   // where the full width resumes
+  const mx = (x: number) => (mirrored ? W - x : x)
+  return [
+    { x: mx(0),     y: 0     },
+    { x: mx(wWing), y: 0     },
+    { x: mx(wWing), y: dWing },
+    { x: mx(wNeck), y: dWing },
+    { x: mx(wNeck), y: dFull },
+    { x: mx(0),     y: dFull },
+  ]
+}
+
 // Percentage position within viewBox (for overlaying HTML on the SVG)
 export function svgToPct(svgX: number, svgY: number, viewBox: string): { pctX: number; pctY: number } {
   const [vbX, vbY, vbW, vbH] = viewBox.split(' ').map(Number)

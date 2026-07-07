@@ -2,9 +2,10 @@ import { Layers, Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { TransomToggle } from '@/components/TransomToggle'
-import { FLOOR_LABEL, thirdFloorFlatOutline, emptyInteriorFeatures, ftInToInches } from '@/types/survey'
+import { FLOOR_LABEL, emptyInteriorFeatures } from '@/types/survey'
 import type { FloorData } from '@/types/survey'
 import { buildAllFloorOpenings, openingDimsOf } from '@/lib/openingPresets'
+import { rearBumpoutRegion, pointsToPath } from '@/lib/geometry'
 import { cn } from '@/lib/utils'
 
 /**
@@ -30,21 +31,21 @@ export function StepFloorIntro() {
   // Preview footprints for the two option cards — WITH their window openings.
   const baseFeat = emptyInteriorFeatures()
   const dims = openingDimsOf(survey)
+  // Both option cards share the SAME p-wall footprint — identical outline and
+  // depth, so the two drawings sit level (pantay). The only difference is that
+  // the "bump-out ends at 2nd" card fades the rear wing to a faint roof while
+  // the full-width front block stays solid floor.
   const sameOpenings = showFootprint ? buildAllFloorOpenings({ ...survey, thirdFloorFootprint: 'same' }, dims).f3 : []
-  const flatOpenings = showFootprint ? buildAllFloorOpenings({ ...survey, thirdFloorFootprint: 'flat' }, dims).f3 : []
   const sameFd: FloorData = {
     layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline,
     frontOpeningSide: survey.frontOpeningSide, rearOpeningConfig: survey.rearOpeningConfig,
     openings: sameOpenings, interiorFeatures: baseFeat,
   }
-  const flatOutline = thirdFloorFlatOutline(survey)
-  const flatFd: FloorData = {
-    layout: 'flatback', mirrored: false, outline: flatOutline,
-    frontOpeningSide: survey.frontOpeningSide, rearOpeningConfig: survey.rearOpeningConfig,
-    openings: flatOpenings, interiorFeatures: baseFeat,
-    ghost: { layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline,
-      offsetY: ftInToInches(flatOutline.length) - ftInToInches(survey.outline.length) },
-  }
+  const bumpout = showFootprint ? rearBumpoutRegion(survey.layout, survey.mirrored, survey.outline) : null
+  const roofPath = bumpout ? pointsToPath(bumpout) : ''
+  const roofCenter = bumpout
+    ? { x: bumpout.reduce((s, p) => s + p.x, 0) / bumpout.length, y: bumpout.reduce((s, p) => s + p.y, 0) / bumpout.length }
+    : { x: 0, y: 0 }
 
   return (
     <div className="flex flex-col gap-4">
@@ -66,8 +67,9 @@ export function StepFloorIntro() {
             </p>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            {([['same', 'Same as 2nd floor', sameFd], ['flat', 'Bump-out ends at 2nd', flatFd]] as const).map(([val, label, vfd]) => {
+            {([['same', 'Same as 2nd floor'], ['flat', 'Bump-out ends at 2nd']] as const).map(([val, cardLabel]) => {
               const selected = footprint === val
+              const isFlatCard = val === 'flat'
               return (
                 <button key={val} onClick={() => setThirdFloorFootprint(val)}
                   className={cn('group relative flex flex-col rounded-2xl border-2 p-2 pb-2.5 transition-all active:scale-[0.99] text-left',
@@ -78,9 +80,24 @@ export function StepFloorIntro() {
                     </span>
                   )}
                   <div className="rounded-xl overflow-hidden ring-1 ring-black/[0.04] bg-white">
-                    <FloorPlanSVG fd={vfd} fit />
+                    <FloorPlanSVG fd={sameFd} fit>
+                      {isFlatCard && roofPath
+                        ? (ctx) => (
+                            <g style={{ pointerEvents: 'none' }}>
+                              {/* Erase the solid floor + walls + windows under the bump-out, then
+                                  redraw it faint (high transparency) = the roof left behind. */}
+                              <path d={roofPath} fill="white" />
+                              <path d={roofPath} fill="#94A3B8" opacity={0.16} />
+                              <path d={roofPath} fill="none" stroke="#94A3B8" strokeWidth={ctx.wallW * 0.7}
+                                strokeDasharray={`${ctx.scale * 0.02} ${ctx.scale * 0.014}`} strokeLinejoin="miter" opacity={0.85} />
+                              <text x={roofCenter.x} y={roofCenter.y} textAnchor="middle" dominantBaseline="central"
+                                fontSize={ctx.scale * 0.03} fill="#64748B" letterSpacing="0.08em" fontFamily="system-ui,sans-serif">ROOF</text>
+                            </g>
+                          )
+                        : undefined}
+                    </FloorPlanSVG>
                   </div>
-                  <span className={cn('mt-2 text-center text-sm font-semibold', selected ? 'text-plot-700' : 'text-neutral-700')}>{label}</span>
+                  <span className={cn('mt-2 text-center text-sm font-semibold', selected ? 'text-plot-700' : 'text-neutral-700')}>{cardLabel}</span>
                 </button>
               )
             })}
