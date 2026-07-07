@@ -284,17 +284,21 @@ export function floorKeysFor(survey: Survey): FloorKey[] {
  * depth (length3).
  */
 export function thirdFloorFlatOutline(survey: Survey): OutlineDimensions {
-  // The flat 3rd floor is a rectangle whose depth equals the building's main
-  // spine wall (length), because:
-  //  · p-wall  — the wing is a SIDE bump-out; removing it doesn't shorten the
-  //              depth, so flatLen = L.
-  //  · l-wall  — the notch deepens the building at one rear corner; removing it
-  //              shortens the depth by the notch depth (length2), so flatLen = L − L2.
-  //  · flatback — no bump-out, flatLen = L unchanged.
+  // The flat 3rd floor keeps the FULL front-to-back depth of the building — the
+  // rear bump-out is lateral (it only narrows the width at the rear), so removing
+  // it leaves a plain rectangle of the SAME depth, not a shorter one.
+  //  · p-wall  — depth = the deepest full-depth figure entered. The spine is
+  //              `length` (L) and the full-width front block is `length2` (L2);
+  //              take the larger so the flat card matches the long dimension the
+  //              user sees on the "same as 2nd floor" card (never shortened).
+  //  · l-wall  — the notch genuinely deepens one rear corner, so the flat
+  //              rectangle is the length minus the notch depth (length2).
+  //  · flatback — already a rectangle, depth = length.
   const L  = ftInToInches(survey.outline.length)
   const L2 = ftInToInches(survey.outline.length2)
   let flatLen = L
-  if (survey.layout === 'l-wall') flatLen = L - (L2 > 0 ? L2 : L * 0.3)
+  if (survey.layout === 'p-wall')      flatLen = Math.max(L, L2)
+  else if (survey.layout === 'l-wall') flatLen = L - (L2 > 0 ? L2 : L * 0.3)
   return { ...emptyOutline(), width: survey.outline.width, length: inchesToFtIn(Math.round(Math.max(flatLen, 60))) }
 }
 
