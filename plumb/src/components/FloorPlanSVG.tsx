@@ -6,6 +6,7 @@ import { getShapePoints, pointsToPath } from '@/lib/geometry'
 import { buildWalls } from '@/lib/planUtils'
 import type { WallSeg } from '@/lib/planUtils'
 import { CadGrid } from '@/components/CadGrid'
+import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
 
 // ─── visual constants ──────────────────────────────────────────────
@@ -387,8 +388,16 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
           {/* Wall outline */}
           <path d={path} fill="none" stroke={WALL_C} strokeWidth={wallW} strokeLinejoin="miter" />
 
-          {/* Underlay (vestibule partitions etc.) — below the exterior openings */}
-          {underlay?.(ctx)}
+          {/* Underlay — explicit caller overlay, or auto-vestibule when present on this floor */}
+          {underlay ? underlay(ctx) : (
+            fd.interiorFeatures.vestibule ? (
+              <VestibuleLayer
+                vestibule={fd.interiorFeatures.vestibule}
+                W={W} H={H} wallW={wallW} scale={scale}
+                showLabel={false}
+              />
+            ) : null
+          )}
 
           {/* Openings (doors/windows) */}
           {wallList
