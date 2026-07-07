@@ -144,7 +144,23 @@ export function Step4FrontDoor() {
           <p className="text-xs text-neutral-500 mt-0.5 mb-3">
             Tap a chip to record the gap between the windows and out to the corner.
           </p>
-          <OpeningGapPlan fd={frontOnly} openings={frontOnly.openings} includeDoorGaps />
+          <OpeningGapPlan
+            fd={frontOnly}
+            openings={frontOnly.openings}
+            cropWall="front"
+            includeDoorGaps
+            underlay={({ W, H, wallW, scale }) =>
+              frontOnly.interiorFeatures.vestibule ? (
+                <VestibuleLayer
+                  vestibule={frontOnly.interiorFeatures.vestibule}
+                  W={W} H={H} wallW={wallW} scale={scale}
+                  showLabel={false}
+                  showDoor
+                  doorWidthIn={frontDoorWidthIn(dims, ftInToInches(frontOnly.interiorFeatures.vestibule.width))}
+                />
+              ) : null
+            }
+          />
         </div>
       } />
     </div>

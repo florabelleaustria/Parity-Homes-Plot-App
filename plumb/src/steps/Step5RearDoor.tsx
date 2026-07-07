@@ -134,7 +134,23 @@ export function Step5RearDoor() {
           <p className="text-xs text-neutral-500 mt-0.5 mb-3">
             Tap a chip to record the gap from the door to the window and out to the corner.
           </p>
-          <OpeningGapPlan fd={floor} openings={floor.openings.filter(o => o.wall === 'rear')} includeDoorGaps />
+          <OpeningGapPlan
+            fd={floor}
+            openings={floor.openings.filter(o => o.wall === 'rear')}
+            cropWall="rear"
+            includeDoorGaps
+            underlay={({ W, H, wallW, scale }) =>
+              floor.interiorFeatures.vestibule ? (
+                <VestibuleLayer
+                  vestibule={floor.interiorFeatures.vestibule}
+                  W={W} H={H} wallW={wallW} scale={scale}
+                  showLabel={false}
+                  showDoor
+                  doorWidthIn={frontDoorWidthIn(dims, ftInToInches(floor.interiorFeatures.vestibule.width))}
+                />
+              ) : null
+            }
+          />
         </div>
       } />
     </div>

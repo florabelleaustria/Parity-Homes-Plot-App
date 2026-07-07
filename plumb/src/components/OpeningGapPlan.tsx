@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
+import type { PlanCtx } from '@/components/FloorPlanSVG'
 import { FtInInput } from '@/components/FtInInput'
 import { ftInToInches, ftInLabel } from '@/types/survey'
 import type { FloorData, Opening, FtIn } from '@/types/survey'
@@ -23,6 +24,8 @@ interface Props {
   includeDoorGaps?: boolean
   /** Cap how many gap chips are shown (e.g. 2 = only corner→first and first→second). */
   maxSegments?: number
+  /** Drawn after the floor fill but before wall openings (e.g. vestibule partitions). */
+  underlay?: (ctx: PlanCtx) => React.ReactNode
   hint?: string
 }
 
@@ -69,13 +72,13 @@ function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps:
  * Tap-to-edit leader callouts marking bare-wall gaps that need an on-site
  * measurement. Purely an annotation — never moves a drawn opening.
  */
-export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false, maxSegments, hint }: Props) {
+export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false, maxSegments, underlay, hint }: Props) {
   const { setGapAnnotation } = useSurveyStore()
   const [edit, setEdit] = useState<{ key: string; val: FtIn } | null>(null)
 
   return (
     <>
-      <FloorPlanSVG fd={fd} hint={hint} cropWall={cropWall} fit={!cropWall}>
+      <FloorPlanSVG fd={fd} hint={hint} cropWall={cropWall} fit={!cropWall} underlay={underlay}>
         {(ctx) => {
           const { wallList, scale, shape } = ctx
           let segments = wallSegments(openings, wallList, includeDoorGaps)
