@@ -21,6 +21,8 @@ interface Props {
    * wall, where the door is a free opening that must be located off the window.
    */
   includeDoorGaps?: boolean
+  /** Cap how many gap chips are shown (e.g. 2 = only corner→first and first→second). */
+  maxSegments?: number
   hint?: string
 }
 
@@ -67,7 +69,7 @@ function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps:
  * Tap-to-edit leader callouts marking bare-wall gaps that need an on-site
  * measurement. Purely an annotation — never moves a drawn opening.
  */
-export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false, hint }: Props) {
+export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false, maxSegments, hint }: Props) {
   const { setGapAnnotation } = useSurveyStore()
   const [edit, setEdit] = useState<{ key: string; val: FtIn } | null>(null)
 
@@ -76,7 +78,8 @@ export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false
       <FloorPlanSVG fd={fd} hint={hint} cropWall={cropWall} fit={!cropWall}>
         {(ctx) => {
           const { wallList, scale, shape } = ctx
-          const segments = wallSegments(openings, wallList, includeDoorGaps)
+          let segments = wallSegments(openings, wallList, includeDoorGaps)
+          if (maxSegments != null) segments = segments.slice(0, maxSegments)
           if (!segments.length) return null
           const fs = scale * 0.030
           const pad = shape.pad
@@ -90,16 +93,15 @@ export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false
                 const mid = (seg.start + seg.end) / 2
                 const ax = wall.x1 + wall.ux * mid
                 const ay = wall.y1 + wall.uy * mid
-                // Leader runs straight out from the wall (away from the building),
-                // past the outline dimension line, to a callout box near the margin.
+                // Leader runs out from the wall. In fit (whole-plan) mode only
+                // fitPad = pad*0.66 is available, so shorten the leader to fit.
                 const ox = -wall.nx, oy = -wall.ny
                 const val = fd.gapAnnotations?.[seg.key]
                 const label = val && ftInToInches(val) > 0 ? ftInLabel(val) : 'Gap?'
                 const tw = label.length * fs * 0.62 + fs * 1.1
                 const th = fs * 1.6
-                // Push past the dimension-line labels, but stop short of the
-                // crop margin so the callout box never clips off-screen.
-                const dist = pad - th / 2 - sw * 3
+                const availPad = cropWall ? pad : pad * 0.62
+                const dist = availPad - th / 2 - sw * 3
                 const cx = ax + ox * dist
                 const cy = ay + oy * dist
 

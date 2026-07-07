@@ -134,7 +134,7 @@ export function Step5RearDoor() {
           <p className="text-xs text-neutral-500 mt-0.5 mb-3">
             Tap a chip to record the gap from the door to the window and out to the corner.
           </p>
-          <OpeningGapPlan fd={floor} openings={floor.openings.filter(o => o.wall === 'rear')} cropWall="rear" includeDoorGaps />
+          <OpeningGapPlan fd={floor} openings={floor.openings.filter(o => o.wall === 'rear')} includeDoorGaps />
         </div>
       } />
     </div>

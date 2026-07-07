@@ -18,10 +18,9 @@ interface StepIndicatorProps {
   currentStep: number
   layout: Layout
   onStepClick?: (step: number) => void
-  completedUpTo?: number
 }
 
-export function StepIndicator({ currentStep, layout, onStepClick, completedUpTo = 0 }: StepIndicatorProps) {
+export function StepIndicator({ currentStep, layout, onStepClick }: StepIndicatorProps) {
   return (
     <div className="flex items-center gap-1 w-full">
       {STEPS.map(({ step, label }, i) => {
@@ -29,7 +28,8 @@ export function StepIndicator({ currentStep, layout, onStepClick, completedUpTo 
         const skip = (step === 2 || step === 6) && layout === 'flatback'
         const done = !skip && step < currentStep
         const active = step === currentStep && !skip
-        const clickable = !skip && !!onStepClick && (done || step <= completedUpTo + 1)
+        // Any non-skipped step is reachable — the dots are a free jump-to.
+        const clickable = !skip && !!onStepClick
 
         return (
           <div key={step} className="flex items-center flex-1">

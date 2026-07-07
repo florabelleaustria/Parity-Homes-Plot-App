@@ -178,7 +178,6 @@ export function SurveyPage() {
               currentStep={activeStep}
               layout={layout}
               onStepClick={setStep}
-              completedUpTo={activeStep - 1}
             />
           </div>
         </div>
