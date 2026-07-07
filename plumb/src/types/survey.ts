@@ -284,22 +284,11 @@ export function floorKeysFor(survey: Survey): FloorKey[] {
  * depth (length3).
  */
 export function thirdFloorFlatOutline(survey: Survey): OutlineDimensions {
-  // The flat 3rd floor keeps the FULL front-to-back depth of the building — the
-  // rear bump-out is lateral (it only narrows the width at the rear), so removing
-  // it leaves a plain rectangle of the SAME depth, not a shorter one.
-  //  · p-wall  — depth = the deepest full-depth figure entered. The spine is
-  //              `length` (L) and the full-width front block is `length2` (L2);
-  //              take the larger so the flat card matches the long dimension the
-  //              user sees on the "same as 2nd floor" card (never shortened).
-  //  · l-wall  — the notch genuinely deepens one rear corner, so the flat
-  //              rectangle is the length minus the notch depth (length2).
-  //  · flatback — already a rectangle, depth = length.
-  const L  = ftInToInches(survey.outline.length)
-  const L2 = ftInToInches(survey.outline.length2)
-  let flatLen = L
-  if (survey.layout === 'p-wall')      flatLen = Math.max(L, L2)
-  else if (survey.layout === 'l-wall') flatLen = L - (L2 > 0 ? L2 : L * 0.3)
-  return { ...emptyOutline(), width: survey.outline.width, length: inchesToFtIn(Math.round(Math.max(flatLen, 60))) }
+  // The flat 3rd floor keeps Length 1 (the building's depth) UNCHANGED — the
+  // depth carries through every floor. Removing the rear bump-out only squares
+  // off the footprint into a plain rectangle; it never shortens the depth.
+  // Nothing to compute: pass the width and length straight through.
+  return { ...emptyOutline(), width: survey.outline.width, length: survey.outline.length }
 }
 
 /** True when the 3rd floor is configured as a flat (rectangular) footprint. */
