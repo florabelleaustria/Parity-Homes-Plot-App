@@ -232,6 +232,7 @@ export interface Survey {
   openingDims?: OpeningDims
   interiorFeatures: Record<FloorKey, FloorInteriorFeatures>
   notes?: string
+  floorLocked?: Partial<Record<FloorKey, boolean>>   // a floor marked "finished" — read-only until Edit
   stepNotes?: Record<string, StepNote>
   ceilingHeights?: Partial<Record<FloorKey, FtIn>>
   exteriorPhotos?: { facade?: string; rear?: string; side?: string }
@@ -283,14 +284,14 @@ export function floorKeysFor(survey: Survey): FloorKey[] {
  * depth (length3).
  */
 export function thirdFloorFlatOutline(survey: Survey): OutlineDimensions {
-  // The flat 3rd floor is the full-width FRONT BLOCK — the building minus the
-  // rear bump-out (which ends at the 2nd floor and shows as roof behind it):
-  //  · p-wall — length2 IS the front-block depth.
-  //  · l-wall — length minus the rear notch depth (length2).
+  // The flat 3rd floor is the building minus the rear bump-out:
+  //  · p-wall  — L minus the rear wing depth (length3); the neck is kept.
+  //  · l-wall  — L minus the notch depth (length2).
   const L  = ftInToInches(survey.outline.length)
   const L2 = ftInToInches(survey.outline.length2)
+  const L3 = ftInToInches(survey.outline.length3)
   let flatLen = L
-  if (survey.layout === 'p-wall')      flatLen = L2 > 0 ? L2 : L * 0.54
+  if (survey.layout === 'p-wall')      flatLen = L - (L3 > 0 ? L3 : L * 0.28)
   else if (survey.layout === 'l-wall') flatLen = L - (L2 > 0 ? L2 : L * 0.3)
   return { ...emptyOutline(), width: survey.outline.width, length: inchesToFtIn(Math.round(Math.max(flatLen, 60))) }
 }

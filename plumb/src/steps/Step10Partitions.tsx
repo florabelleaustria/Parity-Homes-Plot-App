@@ -109,6 +109,7 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
     const parts = feat?.partitions ?? []
     return (feat?.noPartitions !== undefined || parts.length > 0) ? 'place' : 'question'
   })
+  const [noSelected, setNoSelected] = useState(false)
   const [formOrient, setFormOrient] = useState<'h' | 'v'>('h')
   const [formLength, setFormLength] = useState<FtIn>(inchesToFtIn(96))
   // Geometry snapshot from the last render — used by drag + tap-to-place.
@@ -187,11 +188,26 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
             Yes
           </button>
           <button
-            onClick={() => { setNoPartitions(true); onSkip?.() }}
-            className="flex-1 py-4 rounded-2xl text-base font-semibold border-2 border-neutral-200 bg-white text-neutral-700 hover:border-plot-400 hover:bg-plot-50 hover:text-plot-700 transition-all">
+            onClick={() => { setNoPartitions(true); setNoSelected(true) }}
+            className={`flex-1 py-4 rounded-2xl text-base font-semibold border-2 transition-all ${noSelected ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-700 hover:border-plot-400 hover:bg-plot-50 hover:text-plot-700'}`}>
             No
           </button>
         </div>
+        {noSelected && (
+          <>
+            <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+              <h3 className="text-sm font-semibold text-neutral-900 mb-2">{FLOOR_LABEL[activeFloor]} floor-to-ceiling height</h3>
+              <FtInInput compact label="Height"
+                value={activeSurvey()?.ceilingHeights?.[activeFloor] ?? emptyFtIn()}
+                onChange={v => setCeilingHeight(activeFloor, v)} />
+            </div>
+            <button
+              onClick={() => onSkip?.()}
+              className="w-full py-3 bg-plot-500 hover:bg-plot-600 text-white rounded-2xl text-sm font-semibold transition-colors">
+              Done
+            </button>
+          </>
+        )}
       </div>
     )
   }

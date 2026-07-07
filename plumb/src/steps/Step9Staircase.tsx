@@ -154,10 +154,15 @@ function DimChips({ sc, halfX, halfY, fs }: { sc: StaircaseData; halfX: number; 
     const l1cx = hx - w / 2,  l1cy = -w / 2
     // Centre of horizontal leg body (left portion)
     const l2cx = -w / 2,      l2cy = hy - w / 2
+    // Width chip: outside to the right of the vertical leg at corner level
+    const wLabel = ftInLabel(sc.width)
+    const wCx = hx + th * 0.5 + tw(wLabel) / 2
+    const wCy = hy - w / 2
     return (
       <g transform={`rotate(${sc.rotation})${sc.flipped ? ' scale(-1,1)' : ''}`}>
-        {chip(`Leg 1  ${ftInLabel(sc.length)}`,         l1cx, l1cy, 'l1')}
+        {chip(`Leg 1  ${ftInLabel(sc.length)}`,              l1cx, l1cy, 'l1')}
         {chip(`Leg 2  ${ftInLabel(sc.length2 ?? sc.length)}`, l2cx, l2cy, 'l2')}
+        {chip(wLabel, wCx, wCy, 'w')}
       </g>
     )
   }
@@ -489,7 +494,10 @@ export function Step9Staircase({ onSkip }: { onSkip?: () => void }) {
           <TransomToggle
             label="Is there an additional staircase?"
             value={staircases.length >= 2}
-            onChange={v => { if (v && staircases.length < 2) addAndEdit() }}
+            onChange={v => {
+              if (v && staircases.length < 2) addAndEdit()
+              else if (!v && staircases.length >= 2) removeStaircase(staircases[staircases.length - 1].id)
+            }}
           />
         </div>
       )}

@@ -13,15 +13,18 @@ import type { FloorData, OpeningSide, FtIn } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
 export function Step5RearDoor() {
-  const { activeSurvey, activeFloorData, setRearDoorSide, setTransom, setTransomDim } = useSurveyStore()
+  const { activeSurvey, activeFloorData, setFrontDoorSide, setRearDoorSide, setTransom, setTransomDim } = useSurveyStore()
   const survey = activeSurvey()
   const floor = activeFloorData()
 
   const current = (survey?.rearOpeningConfig ?? 'left') as OpeningSide
 
-  // On first visit, commit the default rear opening so the plan isn't empty.
+  // On first visit, ensure front openings + vestibule exist (in case Step 4 was
+  // skipped via the dot indicator), then commit the default rear opening.
   useEffect(() => {
     if (!survey) return
+    const hasFront = (survey.openings.f1 ?? []).some(o => o.wall === 'front')
+    if (!hasFront) setFrontDoorSide((survey.frontOpeningSide ?? 'left') as OpeningSide)
     const hasRear = (survey.openings.f1 ?? []).some(o => o.wall === 'rear')
     if (!hasRear) setRearDoorSide(current)
     // eslint-disable-next-line react-hooks/exhaustive-deps
