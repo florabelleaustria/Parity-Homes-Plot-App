@@ -284,15 +284,17 @@ export function floorKeysFor(survey: Survey): FloorKey[] {
  * depth (length3).
  */
 export function thirdFloorFlatOutline(survey: Survey): OutlineDimensions {
-  // The flat 3rd floor is the building minus the rear bump-out:
-  //  · p-wall  — L minus the rear wing depth (length3); the neck is kept.
-  //  · l-wall  — L minus the notch depth (length2).
+  // The flat 3rd floor is a rectangle whose depth equals the building's main
+  // spine wall (length), because:
+  //  · p-wall  — the wing is a SIDE bump-out; removing it doesn't shorten the
+  //              depth, so flatLen = L.
+  //  · l-wall  — the notch deepens the building at one rear corner; removing it
+  //              shortens the depth by the notch depth (length2), so flatLen = L − L2.
+  //  · flatback — no bump-out, flatLen = L unchanged.
   const L  = ftInToInches(survey.outline.length)
   const L2 = ftInToInches(survey.outline.length2)
-  const L3 = ftInToInches(survey.outline.length3)
   let flatLen = L
-  if (survey.layout === 'p-wall')      flatLen = L - (L3 > 0 ? L3 : L * 0.28)
-  else if (survey.layout === 'l-wall') flatLen = L - (L2 > 0 ? L2 : L * 0.3)
+  if (survey.layout === 'l-wall') flatLen = L - (L2 > 0 ? L2 : L * 0.3)
   return { ...emptyOutline(), width: survey.outline.width, length: inchesToFtIn(Math.round(Math.max(flatLen, 60))) }
 }
 
