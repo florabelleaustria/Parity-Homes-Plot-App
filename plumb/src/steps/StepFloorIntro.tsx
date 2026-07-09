@@ -1,6 +1,6 @@
 import { Layers, Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
-import { FloorPlanSVG } from '@/components/FloorPlanSVG'
+import { FloorPlanSVG, WALL_C } from '@/components/FloorPlanSVG'
 import { TransomToggle } from '@/components/TransomToggle'
 import { FLOOR_LABEL, emptyInteriorFeatures } from '@/types/survey'
 import type { FloorData } from '@/types/survey'
@@ -46,6 +46,10 @@ export function StepFloorIntro() {
   const roofCenter = bumpout
     ? { x: bumpout.reduce((s, p) => s + p.x, 0) / bumpout.length, y: bumpout.reduce((s, p) => s + p.y, 0) / bumpout.length }
     : { x: 0, y: 0 }
+  // Depth of the roof/floor junction — the last bump-out point sits on the
+  // front block's rear edge (dFull). The 3rd floor gets a REAL wall here (the
+  // bump-out behind it is only roof), so the flat card draws it solid.
+  const roofWallY = bumpout ? bumpout[bumpout.length - 1].y : 0
 
   return (
     <div className="flex flex-col gap-4">
@@ -90,6 +94,11 @@ export function StepFloorIntro() {
                               <path d={roofPath} fill="#94A3B8" opacity={0.16} />
                               <path d={roofPath} fill="none" stroke="#94A3B8" strokeWidth={ctx.wallW * 0.7}
                                 strokeDasharray={`${ctx.scale * 0.02} ${ctx.scale * 0.014}`} strokeLinejoin="miter" opacity={0.85} />
+                              {/* Solid rear wall of the 3rd floor at the roof/floor junction —
+                                  the erase above wiped the base outline here, and the cut floor
+                                  needs a real full-width wall where the bump-out used to connect. */}
+                              <line x1={0} y1={roofWallY} x2={ctx.W} y2={roofWallY}
+                                stroke={WALL_C} strokeWidth={ctx.wallW} strokeLinecap="butt" />
                               <text x={roofCenter.x} y={roofCenter.y} textAnchor="middle" dominantBaseline="central"
                                 fontSize={ctx.scale * 0.03} fill="#64748B" letterSpacing="0.08em" fontFamily="system-ui,sans-serif">ROOF</text>
                             </g>
