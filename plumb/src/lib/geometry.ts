@@ -28,7 +28,11 @@ export function pWallMetrics(outline: OutlineDimensions) {
   const wWing = W2 > 0 ? W2 : W * 0.62   // rear wing width
   const wNeck = W3 > 0 ? W3 : W * 0.34   // neck width
   const dWing = L3 > 0 ? L3 : L * 0.28   // rear wing depth (from the rear)
-  const frontBlock = L2 > 0 ? L2 : L * 0.54   // full-width front block depth (from the street)
+  // Full-width front block depth (from the street). When Length 2 was never
+  // entered but the wing depth (Length 3) was, assume NO neck — the full width
+  // resumes right at the wing's inner edge. The 0.54 heuristic is only for a
+  // fully-empty outline (pretty default before any measuring).
+  const frontBlock = L2 > 0 ? L2 : (L3 > 0 ? L - dWing : L * 0.54)
   const dFull = Math.max(dWing, L - frontBlock)   // where the full width resumes, from the rear
   return { W, L, wWing, wNeck, dWing, dFull }
 }
@@ -202,8 +206,6 @@ export function getDimAnnotations(
   const L   = shape.height
   const W2  = Math.max(px(outline.width2),  0)
   const L2  = Math.max(px(outline.length2), 0)
-  const W3  = Math.max(px(outline.width3),  0)
-  const L3  = Math.max(px(outline.length3), 0)
   const nW  = W2 > 0 ? W2 : W * 0.4
   const nL  = L2 > 0 ? L2 : L * 0.3
   const P   = shape.pad * 0.55
@@ -230,11 +232,8 @@ export function getDimAnnotations(
   })
 
   if (layout === 'p-wall') {
-    const wWing = W2 > 0 ? W2 : W * 0.62
-    const wNeck = W3 > 0 ? W3 : W * 0.34
-    const dWing = L3 > 0 ? L3 : L * 0.28
-    const frontBlock = L2 > 0 ? L2 : L * 0.54
-    const dFull = Math.max(dWing, L - frontBlock)
+    // Same metric fallbacks as the shape itself, so labels track the drawing.
+    const { wWing, wNeck, dWing, dFull } = pWallMetrics(outline)
     const mx = (x: number) => mirrored ? W - x : x   // mirror helper
     const wingRightSign = mirrored ? -1 : 1
 
