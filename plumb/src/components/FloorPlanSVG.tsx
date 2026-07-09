@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback, useRef, type RefObject } from 'react'
 import type { FloorData, Opening } from '@/types/survey'
 import { ftInToInches } from '@/types/survey'
 import { getDimAnnotations } from '@/lib/geometry'
-import { getShapePoints, pointsToPath } from '@/lib/geometry'
+import { getShapePoints, pointsToPath, pWallMetrics } from '@/lib/geometry'
 import { buildWalls } from '@/lib/planUtils'
 import type { WallSeg } from '@/lib/planUtils'
 import { CadGrid } from '@/components/CadGrid'
@@ -155,11 +155,25 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
   const wallList = useMemo(() => buildWalls(shape), [shape])
 
   // Optional ghost outline (e.g. the rear bump-out that ends at the floor below).
+  // The front-block portion ends up hidden under this floor's own opaque fill
+  // (drawn on top), so only the sliver behind the rear wall — the old wing/
+  // notch — is actually visible, reading as "roof" behind the real floor.
   const ghost = useMemo(() => {
     if (!fd.ghost) return null
-    const gs = getShapePoints(fd.ghost.layout, fd.ghost.mirrored, fd.ghost.outline)
-    const pts = gs.points.map(p => ({ x: p.x, y: p.y + fd.ghost!.offsetY }))
-    return { path: pointsToPath(pts), minY: Math.min(...pts.map(p => p.y)) }
+    const { layout, mirrored, outline, offsetY } = fd.ghost
+    const gs = getShapePoints(layout, mirrored, outline)
+    const pts = gs.points.map(p => ({ x: p.x, y: p.y + offsetY }))
+    // Centre the "ROOF" label on the visible sliver itself (the wing/notch),
+    // not the whole floor's width — they rarely share the same width.
+    let labelX = gs.width / 2
+    if (layout === 'p-wall') {
+      const { W, wWing } = pWallMetrics(outline)
+      labelX = mirrored ? W - wWing / 2 : wWing / 2
+    } else if (layout === 'l-wall') {
+      const nW = Math.max(ftInToInches(outline.width2), 0) || gs.width * 0.4
+      labelX = mirrored ? nW / 2 : gs.width - nW / 2
+    }
+    return { path: pointsToPath(pts), minY: Math.min(...pts.map(p => p.y)), labelX }
   }, [fd.ghost])
 
   const W = shape.width, H = shape.height
@@ -363,16 +377,18 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
           {/* CAD reference grid (behind the building) — omitted on thumbnails */}
           {!mini && <CadGrid scale={scale} />}
           {/* Ghost — the rear bump-out that ends at the floor below, shown faintly
-              behind this floor (it sits beyond this floor's rear wall = roof). */}
+              behind this floor (it sits beyond this floor's rear wall = roof).
+              Same look as the footprint-choice cards: light gray fill + dashed
+              outline + "ROOF" label, so the two read as the same idea. */}
           {ghost && (
             <g style={{ pointerEvents: 'none' }}>
-              <path d={ghost.path} fill={FILL_C} stroke="none" opacity={0.4} />
+              <path d={ghost.path} fill="#94A3B8" stroke="none" opacity={0.16} />
               <path d={ghost.path} fill="none" stroke="#94A3B8" strokeWidth={wallW * 0.7}
-                strokeDasharray={`${scale * 0.02} ${scale * 0.014}`} strokeLinejoin="miter" opacity={0.75} />
+                strokeDasharray={`${scale * 0.02} ${scale * 0.014}`} strokeLinejoin="miter" opacity={0.85} />
               {ghost.minY < -1 && (
-                <text x={W / 2} y={ghost.minY / 2} textAnchor="middle" dominantBaseline="central"
-                  fontSize={fs * 0.7} fill="#94A3B8" letterSpacing="0.1em" fontFamily="system-ui,sans-serif">
-                  ROOF BELOW
+                <text x={ghost.labelX} y={ghost.minY / 2} textAnchor="middle" dominantBaseline="central"
+                  fontSize={fs * 0.7} fill="#64748B" letterSpacing="0.08em" fontFamily="system-ui,sans-serif">
+                  ROOF
                 </text>
               )}
             </g>

@@ -1,3 +1,5 @@
+import { pWallFrontBlockDepth } from '@/lib/geometry'
+
 export type Layout = 'flatback' | 'l-wall' | 'p-wall'
 export type WallSide = string   // 'front'|'rear'|'left'|'right' + 'step-N' for connectors
 export type OpeningType = 'door' | 'window'
@@ -277,18 +279,22 @@ export function floorKeysFor(survey: Survey): FloorKey[] {
 }
 
 /**
- * 3rd-floor "flat" footprint: a plain rectangle whose rear wall sits at the
- * INNER EDGE of the rear bump-out (where it meets the full-width block), since
- * the bump-out ends at the 2nd floor. Depth = building length minus the rear
- * bump-out depth — l-wall: the notch depth (length2); p-wall: the rear wing
- * depth (length3).
+ * 3rd-floor "flat" footprint: a plain rectangle covering just the full-width
+ * FRONT BLOCK — the rear bump-out (wing/notch) stops at the 2nd floor and is
+ * drawn as a roof behind this floor instead (see the `ghost` field this feeds
+ * into `floorData()`), never as walkable floor space.
+ *  · p-wall  — front-block depth, computed the same way the outline shape
+ *              itself resumes full width (pWallFrontBlockDepth), so the real
+ *              floor's rear wall always lines up exactly with the roof edge.
+ *  · l-wall  — length minus the rear notch depth (length2).
  */
 export function thirdFloorFlatOutline(survey: Survey): OutlineDimensions {
-  // The flat 3rd floor keeps Length 1 (the building's depth) UNCHANGED — the
-  // depth carries through every floor. Removing the rear bump-out only squares
-  // off the footprint into a plain rectangle; it never shortens the depth.
-  // Nothing to compute: pass the width and length straight through.
-  return { ...emptyOutline(), width: survey.outline.width, length: survey.outline.length }
+  const L  = ftInToInches(survey.outline.length)
+  const L2 = ftInToInches(survey.outline.length2)
+  let flatLen = L
+  if (survey.layout === 'p-wall')      flatLen = pWallFrontBlockDepth(survey.outline)
+  else if (survey.layout === 'l-wall') flatLen = L - (L2 > 0 ? L2 : L * 0.3)
+  return { ...emptyOutline(), width: survey.outline.width, length: inchesToFtIn(Math.round(Math.max(flatLen, 60))) }
 }
 
 /** True when the 3rd floor is configured as a flat (rectangular) footprint. */

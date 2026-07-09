@@ -13,6 +13,37 @@ export interface ShapeResult {
 
 function px(v: FtIn): number { return ftInToInches(v) }
 
+/**
+ * Shared p-wall metrics (wing/neck/front-block sizing with the same defaulting
+ * rules as getShapePoints), so the outline shape, the rear-bump-out overlay,
+ * and the flat-3rd-floor front-block depth can never drift apart.
+ */
+export function pWallMetrics(outline: OutlineDimensions) {
+  const W  = px(outline.width)  > 0 ? px(outline.width)  : 200
+  const L  = px(outline.length) > 0 ? px(outline.length) : 440
+  const W2 = Math.max(px(outline.width2),  0)
+  const L2 = Math.max(px(outline.length2), 0)
+  const W3 = Math.max(px(outline.width3),  0)
+  const L3 = Math.max(px(outline.length3), 0)
+  const wWing = W2 > 0 ? W2 : W * 0.62   // rear wing width
+  const wNeck = W3 > 0 ? W3 : W * 0.34   // neck width
+  const dWing = L3 > 0 ? L3 : L * 0.28   // rear wing depth (from the rear)
+  const frontBlock = L2 > 0 ? L2 : L * 0.54   // full-width front block depth (from the street)
+  const dFull = Math.max(dWing, L - frontBlock)   // where the full width resumes, from the rear
+  return { W, L, wWing, wNeck, dWing, dFull }
+}
+
+/**
+ * Depth (measured from the street) of a p-wall's full-width front block — the
+ * point where the rear wing/neck steps back out to the full building width.
+ * This is the real, walkable depth of a 3rd floor set to "bump-out ends at
+ * 2nd" — the wing/neck behind it is roof, not floor.
+ */
+export function pWallFrontBlockDepth(outline: OutlineDimensions): number {
+  const { L, dFull } = pWallMetrics(outline)
+  return L - dFull
+}
+
 // COORDINATE SYSTEM
 // y = 0        → REAR WALL (top of drawing)
 // y = height   → FRONT WALL / STREET (bottom of drawing)
@@ -30,8 +61,6 @@ export function getShapePoints(
   const L  = px(outline.length) > 0 ? px(outline.length) : 440  // ~36'8"
   const W2 = Math.max(px(outline.width2),  0)
   const L2 = Math.max(px(outline.length2), 0)
-  const W3 = Math.max(px(outline.width3),  0)
-  const L3 = Math.max(px(outline.length3), 0)
 
   let points: Point[]
 
@@ -76,13 +105,7 @@ export function getShapePoints(
     //   W  = total width (front)        L  = total depth (spine wall)
     //   W2 = rear wing width            L3 = rear wing depth
     //   W3 = neck width (W3 < W2)       L2 = full-width FRONT BLOCK depth
-    const wWing = W2 > 0 ? W2 : W * 0.62   // rear wing width
-    const wNeck = W3 > 0 ? W3 : W * 0.34   // neck width
-    const dWing = L3 > 0 ? L3 : L * 0.28   // rear wing depth (from the rear)
-    // length2 is the depth of the full-width front block (street side); the full
-    // width therefore resumes at L − length2 from the rear (never before the wing).
-    const frontBlock = L2 > 0 ? L2 : L * 0.54
-    const dFull = Math.max(dWing, L - frontBlock)
+    const { wWing, wNeck, dWing, dFull } = pWallMetrics(outline)
 
     if (!mirrored) {
       // spine = LEFT wall (x = 0), wing/steps on the right
@@ -138,17 +161,7 @@ export function pointsToPath(pts: Point[]): string {
  */
 export function rearBumpoutRegion(layout: Layout, mirrored: boolean, outline: OutlineDimensions): Point[] | null {
   if (layout !== 'p-wall') return null
-  const W  = px(outline.width)  > 0 ? px(outline.width)  : 200
-  const L  = px(outline.length) > 0 ? px(outline.length) : 440
-  const W2 = Math.max(px(outline.width2),  0)
-  const L2 = Math.max(px(outline.length2), 0)
-  const W3 = Math.max(px(outline.width3),  0)
-  const L3 = Math.max(px(outline.length3), 0)
-  const wWing = W2 > 0 ? W2 : W * 0.62   // rear wing width
-  const wNeck = W3 > 0 ? W3 : W * 0.34   // neck width
-  const dWing = L3 > 0 ? L3 : L * 0.28   // rear wing depth (from the rear)
-  const frontBlock = L2 > 0 ? L2 : L * 0.54
-  const dFull = Math.max(dWing, L - frontBlock)   // where the full width resumes
+  const { W, wWing, wNeck, dWing, dFull } = pWallMetrics(outline)
   const mx = (x: number) => (mirrored ? W - x : x)
   return [
     { x: mx(0),     y: 0     },
