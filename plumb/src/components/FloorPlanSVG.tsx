@@ -170,8 +170,10 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
       const { W, wWing } = pWallMetrics(outline)
       labelX = mirrored ? W - wWing / 2 : wWing / 2
     } else if (layout === 'l-wall') {
+      // Deep side (the roof sliver) is OPPOSITE the notch: left when
+      // non-mirrored (notch at rear-right), right when mirrored.
       const nW = Math.max(ftInToInches(outline.width2), 0) || gs.width * 0.4
-      labelX = mirrored ? nW / 2 : gs.width - nW / 2
+      labelX = mirrored ? (gs.width + nW) / 2 : (gs.width - nW) / 2
     }
     return { path: pointsToPath(pts), minY: Math.min(...pts.map(p => p.y)), labelX }
   }, [fd.ghost])

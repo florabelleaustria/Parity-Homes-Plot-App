@@ -157,24 +157,41 @@ export function pointsToPath(pts: Point[]): string {
 }
 
 /**
- * The rear bump-out region of a p-wall — the wing + neck, i.e. everything behind
- * the full-width front block. Returned in the same inch coordinates as
- * getShapePoints so it overlays exactly. null when there is no rear bump-out
- * (flatback, or l-wall). Used to draw the 3rd-floor "bump-out ends at 2nd" roof
- * faintly while the front block stays solid — both cards keep the full depth.
+ * The rear bump-out region of an l-/p-wall — everything BEHIND the full-width
+ * front block (toward the rear), i.e. the part that becomes roof when the
+ * bump-out stops at the 2nd floor. Returned in the same inch coordinates as
+ * getShapePoints so it overlays exactly. null for flatback (no bump-out).
+ * Used to draw the 3rd-floor "bump-out ends at 2nd" roof faintly while the
+ * front block stays solid — both footprint cards keep the full depth.
  */
 export function rearBumpoutRegion(layout: Layout, mirrored: boolean, outline: OutlineDimensions): Point[] | null {
-  if (layout !== 'p-wall') return null
-  const { W, wWing, wNeck, dWing, dFull } = pWallMetrics(outline)
-  const mx = (x: number) => (mirrored ? W - x : x)
-  return [
-    { x: mx(0),     y: 0     },
-    { x: mx(wWing), y: 0     },
-    { x: mx(wWing), y: dWing },
-    { x: mx(wNeck), y: dWing },
-    { x: mx(wNeck), y: dFull },
-    { x: mx(0),     y: dFull },
-  ]
+  if (layout === 'p-wall') {
+    const { W, wWing, wNeck, dWing, dFull } = pWallMetrics(outline)
+    const mx = (x: number) => (mirrored ? W - x : x)
+    return [
+      { x: mx(0),     y: 0     },
+      { x: mx(wWing), y: 0     },
+      { x: mx(wWing), y: dWing },
+      { x: mx(wNeck), y: dWing },
+      { x: mx(wNeck), y: dFull },
+      { x: mx(0),     y: dFull },
+    ]
+  }
+  if (layout === 'l-wall') {
+    // The deep side runs the full depth; the notch is cut from the OTHER rear
+    // corner. Removing the bump-out cuts the deep side back to the notch line
+    // (nL) — so the roof is the deep-side rectangle from the rear to nL.
+    const W  = px(outline.width)  > 0 ? px(outline.width)  : 200
+    const L  = px(outline.length) > 0 ? px(outline.length) : 440
+    const nW = Math.max(px(outline.width2), 0)  || W * 0.4   // notch width
+    const nL = Math.max(px(outline.length2), 0) || L * 0.3   // notch depth (from rear)
+    // Non-mirrored: notch at rear-RIGHT → deep side (roof) on the LEFT.
+    // Mirrored:     notch at rear-LEFT  → deep side (roof) on the RIGHT.
+    return mirrored
+      ? [{ x: nW, y: 0 }, { x: W, y: 0 }, { x: W, y: nL }, { x: nW, y: nL }]
+      : [{ x: 0,  y: 0 }, { x: W - nW, y: 0 }, { x: W - nW, y: nL }, { x: 0, y: nL }]
+  }
+  return null
 }
 
 // Percentage position within viewBox (for overlaying HTML on the SVG)
