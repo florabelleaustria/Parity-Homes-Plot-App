@@ -98,6 +98,16 @@ function halfExtents(s: StaircaseData) {
   return { halfX: v ? baseX : baseY, halfY: v ? baseY : baseX }
 }
 
+// Rotates a pre-transform point the same way StairShape's `rotate(...) scale(-1,1)`
+// transform does (flip first, then rotate), so a leader/label computed in the
+// shape's own local frame lands at the correct on-screen position.
+function rotatePt(x: number, y: number, rotation: number, flipped?: boolean): { x: number; y: number } {
+  const fx = flipped ? -x : x
+  const rad = (rotation * Math.PI) / 180
+  const cos = Math.cos(rad), sin = Math.sin(rad)
+  return { x: fx * cos - y * sin, y: fx * sin + y * cos }
+}
+
 function svgPointOf(svg: SVGSVGElement|null, cx: number, cy: number) {
   if (!svg) return null
   const pt = svg.createSVGPoint(); pt.x = cx; pt.y = cy
@@ -143,27 +153,66 @@ function DimChips({ sc, halfX, halfY, fs }: { sc: StaircaseData; halfX: number; 
   )
 
   if (sc.type === 'l-shaped') {
-    // Use pre-rotation geometry to place chips inside each leg, then apply the
-    // same rotation+flip as StairShape so labels stay on the correct leg.
-    const w   = ftInToInches(sc.width)
-    const l1  = ftInToInches(sc.length)
-    const l2  = sc.length2 ? ftInToInches(sc.length2) : l1
-    const hx  = l2 / 2   // pre-rotation halfX
-    const hy  = l1 / 2   // pre-rotation halfY
-    // Centre of vertical leg body (upper portion)
-    const l1cx = hx - w / 2,  l1cy = -w / 2
-    // Centre of horizontal leg body (left portion)
-    const l2cx = -w / 2,      l2cy = hy - w / 2
-    // Width chip: outside to the right of the vertical leg at corner level
-    const wLabel = ftInLabel(sc.width)
-    const wCx = hx + th * 0.5 + tw(wLabel) / 2
-    const wCy = hy - w / 2
+    // Compute leaders in the shape's own pre-rotation frame (same frame
+    // buildStaircase uses), then rotate each ENDPOINT through rotatePt — never
+    // wrap the chips themselves in a rotate/flip transform, so labels always
+    // stay outside the footprint and upright (never mirrored or sideways).
+    const w  = ftInToInches(sc.width)
+    const l1 = ftInToInches(sc.length)
+    const l2 = sc.length2 ? ftInToInches(sc.length2) : l1
+    const hx = l2 / 2, hy = l1 / 2
+    const lx = -hx, rx = hx, ty = -hy, by = hy
+    const ix = rx - w   // inner edge of the vertical leg
+    const gapLine = fs * 1.1    // shape edge → ruler line
+    const extra   = fs * 0.45  // ruler line → chip's near edge
+    const tick = fs * 0.55
+    const sw = fs * 0.12
+
+    const R = (x: number, y: number) => rotatePt(x, y, sc.rotation, sc.flipped)
+
+    // A dashed leader line + perpendicular end ticks between two pre-rotation
+    // points, entirely outside the staircase footprint (gapLine > 0 guarantees it).
+    const leader = (key: string, ax: number, ay: number, bx: number, by_: number, vertical: boolean) => {
+      const A = R(ax, ay), B = R(bx, by_)
+      const tdx = vertical ? tick : 0, tdy = vertical ? 0 : tick
+      const At1 = R(ax - tdx, ay - tdy), At2 = R(ax + tdx, ay + tdy)
+      const Bt1 = R(bx - tdx, by_ - tdy), Bt2 = R(bx + tdx, by_ + tdy)
+      return (
+        <g key={key}>
+          <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={STAIR_C} strokeWidth={sw}
+            strokeDasharray={`${fs * 0.5} ${fs * 0.35}`} opacity={0.85} />
+          <line x1={At1.x} y1={At1.y} x2={At2.x} y2={At2.y} stroke={STAIR_C} strokeWidth={sw} opacity={0.85} />
+          <line x1={Bt1.x} y1={Bt1.y} x2={Bt2.x} y2={Bt2.y} stroke={STAIR_C} strokeWidth={sw} opacity={0.85} />
+        </g>
+      )
+    }
+
+    const len1Label = `Length 1  ${ftInLabel(sc.length)}`
+    const len2Label = `Length 2  ${ftInLabel(sc.length2 ?? sc.length)}`
+    const widLabel  = ftInLabel(sc.width)
+
+    // Length 1 — the vertical leg's full run, along its outer (right) edge. The
+    // ruler line runs vertically, so the chip's WIDE axis (its pill width) is
+    // parallel to the outward direction — centering it ON the line would fold
+    // half its width back over the shape. Anchor its NEAR edge past the line
+    // instead, so the whole pill sits to the right of it.
+    const len1Chip = R(rx + gapLine + extra + tw(len1Label) / 2, 0)
+    // Length 2 — the horizontal leg's full run, along its outer (bottom) edge.
+    // The line runs horizontally, so the chip's THIN axis (its height) is
+    // parallel to the outward direction — safe to offset by half its height.
+    const len2Chip = R((lx + rx) / 2, by + gapLine + extra + th / 2)
+    // Width — the tread width, measured across the vertical leg's top (free) edge.
+    const widChip = R((ix + rx) / 2, ty - gapLine - extra - th / 2)
+
     return (
-      <g transform={`rotate(${sc.rotation})${sc.flipped ? ' scale(-1,1)' : ''}`}>
-        {chip(`Leg 1  ${ftInLabel(sc.length)}`,              l1cx, l1cy, 'l1')}
-        {chip(`Leg 2  ${ftInLabel(sc.length2 ?? sc.length)}`, l2cx, l2cy, 'l2')}
-        {chip(wLabel, wCx, wCy, 'w')}
-      </g>
+      <>
+        {leader('len1-line', rx + gapLine, ty, rx + gapLine, by, true)}
+        {leader('len2-line', lx, by + gapLine, rx, by + gapLine, false)}
+        {leader('wid-line',  ix, ty - gapLine, rx, ty - gapLine, false)}
+        {chip(len1Label, len1Chip.x, len1Chip.y, 'l1')}
+        {chip(len2Label, len2Chip.x, len2Chip.y, 'l2')}
+        {chip(widLabel,  widChip.x,  widChip.y,  'w')}
+      </>
     )
   }
 
@@ -369,8 +418,8 @@ export function Step9Staircase({ onSkip }: { onSkip?: () => void }) {
           {active.type === 'l-shaped' ? (
             <div className="grid grid-cols-3 gap-2">
               <FtInInput compact label="Tread width" value={active.width} onChange={v => patch({ width: v })} />
-              <FtInInput compact label="Leg 1" value={active.length} onChange={v => patch({ length: v })} />
-              <FtInInput compact label="Leg 2" value={active.length2 ?? inchesToFtIn(84)} onChange={v => patch({ length2: v })} />
+              <FtInInput compact label="Length 1" value={active.length} onChange={v => patch({ length: v })} />
+              <FtInInput compact label="Length 2" value={active.length2 ?? inchesToFtIn(84)} onChange={v => patch({ length2: v })} />
             </div>
           ) : (
             <div className="grid grid-cols-2 gap-2">

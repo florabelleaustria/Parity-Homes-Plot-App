@@ -72,20 +72,19 @@ function LayoutIcon({ layout }: { layout: Layout }) {
 }
 
 export function Step1Layout() {
-  const { activeSurvey, setLayout, setAddress, setSurveyorName, setFloorCount, setBasementType, nextStep } = useSurveyStore()
+  const { activeSurvey, setLayout, setAddress, setSurveyorName, setFloorCount, setBasementType } = useSurveyStore()
   const survey = activeSurvey()
 
   if (!survey) return null
 
-  const handleLayout = (layout: Layout) => {
-    setLayout(layout)
-    setTimeout(nextStep, 200)
-  }
+  // Picking a layout just records the choice — the surveyor presses Next
+  // (in the footer) to actually move to the next interface.
+  const handleLayout = (layout: Layout) => setLayout(layout)
 
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h2 className="text-lg font-semibold text-neutral-900">Name of the surveyor</h2>
+        <h2 className="text-lg font-semibold text-neutral-900">Name of the surveyor <span className="text-red-500">*</span></h2>
         <p className="text-sm text-neutral-500 mt-0.5">Who is carrying out this survey?</p>
         <div className="relative mt-2">
           <User size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
@@ -100,7 +99,7 @@ export function Step1Layout() {
       </div>
 
       <div>
-        <h2 className="text-lg font-semibold text-neutral-900">Property Address</h2>
+        <h2 className="text-lg font-semibold text-neutral-900">Property Address <span className="text-red-500">*</span></h2>
         <p className="text-sm text-neutral-500 mt-0.5">Enter the property address</p>
         <div className="relative mt-2">
           <MapPin size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />

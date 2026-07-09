@@ -106,6 +106,7 @@ interface SurveyStore {
   updatePartition: (id: string, patch: Partial<Omit<PartitionData, 'id'>>) => void
   removePartition: (id: string) => void
   setNotes: (notes: string) => void
+  setFloorLocked: (floor: FloorKey, locked: boolean) => void
   setStepNote: (key: string, patch: Partial<StepNote>) => void
   setCeilingHeight: (floor: FloorKey, v: FtIn) => void
   setExteriorPhoto: (view: 'facade' | 'rear' | 'side', dataUrl: string | undefined) => void
@@ -323,6 +324,7 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       partitions: (f.partitions ?? []).filter(p => p.id !== id),
     })),
     setNotes: (notes) => mutate(s => ({ ...s, notes })),
+    setFloorLocked: (floor, locked) => mutate(s => ({ ...s, floorLocked: { ...s.floorLocked, [floor]: locked } })),
     setCeilingHeight: (floor, v) =>
       mutate(s => ({ ...s, ceilingHeights: { ...(s.ceilingHeights ?? {}), [floor]: v } })),
     setExteriorPhoto: (view, dataUrl) =>

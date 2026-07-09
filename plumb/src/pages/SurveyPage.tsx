@@ -51,7 +51,7 @@ function StepContent({ step, layout, onSkip }: { step: number; layout: string; o
 export function SurveyPage() {
   const {
     activeSurvey, activeStep, activeFloor,
-    goHome, nextStep, prevStep, setFloor, setStep, completeSurvey,
+    goHome, nextStep, prevStep, setFloor, setStep, completeSurvey, setFloorLocked,
   } = useSurveyStore()
 
   const survey = activeSurvey()
@@ -67,6 +67,11 @@ export function SurveyPage() {
   const onBasement = activeFloor === 'basement'
   const isGeneral = isF1 && activeStep === 1   // the "General" setup tab
 
+  // Name + property address are required before leaving the General tab.
+  const nameFilled = !!survey.surveyorName?.trim()
+  const addressFilled = !!survey.address?.trim()
+  const generalIncomplete = isGeneral && (!nameFilled || !addressFilled)
+
   // Top section tabs: General · 1st · Basement · 2nd · 3rd
   const SHORT: Record<string, string> = { f1: '1st', basement: 'Basement', f2: '2nd', f3: '3rd' }
   const navItems = [
@@ -75,6 +80,7 @@ export function SurveyPage() {
       key: k,
       label: SHORT[k] ?? k,
       active: !onFinal && (k === 'f1' ? (isF1 && !isGeneral) : activeFloor === k),
+      done: !!survey.floorLocked?.[k],
     })),
   ]
   const goSection = (key: string) => {
@@ -92,6 +98,7 @@ export function SurveyPage() {
         : (activeStep > FLOORINTRO_STEP || floorIdx > 0)
 
   const handleNext = () => {
+    if (generalIncomplete) return   // name + address required before leaving General
     if (onFinal) { completeSurvey(); return }
     // Basement sits between 1st and 2nd — advance to the next floor (or Final).
     if (onBasement) {
@@ -105,7 +112,10 @@ export function SurveyPage() {
       // Flatback has no rear bump-out → skip Side Openings (rear door → chimney)
       if (layout === 'flatback' && activeStep === REARDOOR_STEP) { setStep(CHIMNEY_STEP); return }
       if (activeStep < PARTITION_STEP) { nextStep(); return }
-      // After partitions: next floor if exists, else go to Final step
+      // Leaving Partitions = the 1st floor is done. Mark it saved/complete (data
+      // is already persisted continuously — this is a visible checkpoint so the
+      // surveyor knows the 1st floor's inputs are locked in) before moving on.
+      setFloorLocked('f1', true)
       const next = keys[floorIdx + 1]
       if (next) setFloor(next)
       else setStep(FINAL_STEP)
@@ -143,7 +153,9 @@ export function SurveyPage() {
     ? 'Finish Survey'
     : isLastFloor && activeStep === PARTITION_STEP
       ? 'Final Details'
-      : 'Next'
+      : isF1 && activeStep === PARTITION_STEP
+        ? 'Finish 1st Floor'
+        : 'Next'
 
   return (
     <div className="flex flex-col min-h-screen bg-neutral-50">
@@ -224,23 +236,32 @@ export function SurveyPage() {
             <ArrowLeft size={15} /> Back
           </button>
 
-          <div className="text-[11px] font-medium text-neutral-400 text-center">
-            {onFinal
-              ? 'Final Details'
-              : isGeneral
-                ? 'General'
-                : isF1
-                  ? '1st Floor'
-                  : FLOOR_LABEL[activeFloor]}
+          <div className="text-[11px] font-medium text-center">
+            {generalIncomplete ? (
+              <span className="text-red-500 font-semibold">Enter name &amp; address to continue</span>
+            ) : (
+              <span className="text-neutral-400">
+                {onFinal
+                  ? 'Final Details'
+                  : isGeneral
+                    ? 'General'
+                    : isF1
+                      ? '1st Floor'
+                      : FLOOR_LABEL[activeFloor]}
+              </span>
+            )}
           </div>
 
           <button
             onClick={handleNext}
+            disabled={generalIncomplete}
             className={cn(
               'flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-float active:scale-[0.98]',
-              onFinal
-                ? 'bg-plot-600 hover:bg-plot-700 text-white'
-                : 'bg-plot-500 hover:bg-plot-600 text-white',
+              generalIncomplete
+                ? 'bg-neutral-200 text-neutral-400 cursor-not-allowed shadow-none'
+                : onFinal
+                  ? 'bg-plot-600 hover:bg-plot-700 text-white'
+                  : 'bg-plot-500 hover:bg-plot-600 text-white',
             )}
           >
             {nextLabel} <ArrowRight size={15} />
