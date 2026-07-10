@@ -1,7 +1,6 @@
 import { Layers, Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG, WALL_C } from '@/components/FloorPlanSVG'
-import { TransomToggle } from '@/components/TransomToggle'
 import { FLOOR_LABEL, emptyInteriorFeatures } from '@/types/survey'
 import type { FloorData } from '@/types/survey'
 import { buildAllFloorOpenings, openingDimsOf } from '@/lib/openingPresets'
@@ -16,7 +15,7 @@ import { cn } from '@/lib/utils'
  * deck over the rear.
  */
 export function StepFloorIntro() {
-  const { activeFloorData, activeFloor, activeSurvey, setThirdFloorFootprint, setThirdFloorRoofDeck } = useSurveyStore()
+  const { activeFloorData, activeFloor, activeSurvey, setThirdFloorFootprint } = useSurveyStore()
   const fd = activeFloorData()
   const survey = activeSurvey()
   if (!fd || !survey) return null
@@ -25,7 +24,8 @@ export function StepFloorIntro() {
   // The footprint choice only matters on the 3rd floor of a building that has a
   // rear bump-out (l-/p-wall) — a flatback is already a plain rectangle.
   const showFootprint = activeFloor === 'f3' && survey.layout !== 'flatback'
-  const footprint = survey.thirdFloorFootprint ?? 'same'
+  // Genuinely unset until tapped — neither card is pre-checked.
+  const footprint = survey.thirdFloorFootprint
   const isFlat = footprint === 'flat'
 
   // Preview footprints for the two option cards — WITH their window openings.
@@ -111,32 +111,27 @@ export function StepFloorIntro() {
               )
             })}
           </div>
-          {isFlat && (
-            <TransomToggle
-              label="Is there a rooftop deck on the third floor?"
-              value={!!survey.thirdFloorRoofDeck}
-              onChange={v => setThirdFloorRoofDeck(v)}
-            />
-          )}
         </div>
       )}
 
-      <div className="flex items-start gap-2.5 rounded-2xl border border-plot-200 bg-plot-50 px-4 py-3">
-        <Layers size={16} className="text-plot-600 mt-0.5 shrink-0" />
-        <p className="text-xs text-plot-700 leading-relaxed">
-          {isFlat ? (
-            <>
-              The <span className="font-semibold">{label}</span> is just the front block — the rear
-              bump-out stops at the 2nd floor{survey.thirdFloorRoofDeck ? ', with a rooftop deck over it' : ''}.
-            </>
-          ) : (
-            <>
-              The <span className="font-semibold">{label}</span> shares the same footprint as the
-              1st floor. The first-floor doors carry up here as windows, spaced evenly across each wall.
-            </>
-          )}
-        </p>
-      </div>
+      {footprint && (
+        <div className="flex items-start gap-2.5 rounded-2xl border border-plot-200 bg-plot-50 px-4 py-3">
+          <Layers size={16} className="text-plot-600 mt-0.5 shrink-0" />
+          <p className="text-xs text-plot-700 leading-relaxed">
+            {isFlat ? (
+              <>
+                The <span className="font-semibold">{label}</span> is just the front block — the rear
+                bump-out stops at the 2nd floor.
+              </>
+            ) : (
+              <>
+                The <span className="font-semibold">{label}</span> shares the same footprint as the
+                1st floor. The first-floor doors carry up here as windows, spaced evenly across each wall.
+              </>
+            )}
+          </p>
+        </div>
+      )}
 
       {/* The 2nd floor shows the plan here; the 3rd floor uses the option cards above. */}
       {!showFootprint && <FloorPlanSVG fd={fd} fit />}

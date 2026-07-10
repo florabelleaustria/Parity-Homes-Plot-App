@@ -19,7 +19,7 @@ function svgPt(svg: SVGSVGElement | null, cx: number, cy: number) {
   return pt.matrixTransform(ctm.inverse())
 }
 
-export function Step8Chimney({ onSkip }: { onSkip?: () => void }) {
+export function Step8Chimney() {
   const { activeFloorData, setNoChimneys, addChimney, updateChimney, removeChimney } = useSurveyStore()
   const fd = activeFloorData()
 
@@ -102,13 +102,8 @@ export function Step8Chimney({ onSkip }: { onSkip?: () => void }) {
           {(['Yes', 'No'] as const).map(opt => (
             <button key={opt}
               onClick={() => {
-                if (opt === 'Yes') {
-                  setNoChimneys(false)
-                  setQuestionDone(true)
-                } else {
-                  setNoChimneys(true)
-                  onSkip?.()
-                }
+                setNoChimneys(opt === 'No')
+                setQuestionDone(true)
               }}
               className="flex-1 py-4 rounded-2xl text-base font-semibold border-2 border-neutral-200 bg-white text-neutral-700 hover:border-plot-400 hover:bg-plot-50 hover:text-plot-700 transition-all">
               {opt}

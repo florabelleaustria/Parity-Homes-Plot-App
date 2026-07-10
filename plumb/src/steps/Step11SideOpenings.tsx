@@ -13,13 +13,15 @@ import { Camera, X } from 'lucide-react'
  * yes, two windows are placed evenly on the bump-out's side wall (reflected to
  * the upper floors). Answering no to either proceeds straight to the chimney.
  */
-export function Step11SideOpenings({ onSkip }: { onSkip?: () => void }) {
+export function Step11SideOpenings() {
   const { activeFloorData, activeSurvey, activeFloor, activeStep, setSideOpenings, setSideWindow, setStepNote } = useSurveyStore()
   const fd = activeFloorData()
   const survey = activeSurvey()
   const photoInputRef = useRef<HTMLInputElement>(null)
 
-  const [phase, setPhase] = useState<'q1' | 'q2' | 'show'>(survey?.sideOpenings === true ? 'show' : 'q1')
+  const [phase, setPhase] = useState<'q1' | 'q2' | 'show' | 'no'>(
+    survey?.sideOpenings === true ? 'show' : survey?.sideOpenings === false ? 'no' : 'q1'
+  )
 
   if (!fd || !survey) return null
   const noteKey = `${activeFloor}-${activeStep}`
@@ -61,7 +63,7 @@ export function Step11SideOpenings({ onSkip }: { onSkip?: () => void }) {
         </div>
         <YesNo
           onYes={() => setPhase('q2')}
-          onNo={() => { setSideOpenings(false); onSkip?.() }}
+          onNo={() => { setSideOpenings(false); setPhase('no') }}
         />
       </div>
     )
@@ -83,8 +85,26 @@ export function Step11SideOpenings({ onSkip }: { onSkip?: () => void }) {
         </div>
         <YesNo
           onYes={() => { setSideOpenings(true); setPhase('show') }}
-          onNo={() => { setSideOpenings(false); onSkip?.() }}
+          onNo={() => { setSideOpenings(false); setPhase('no') }}
         />
+      </div>
+    )
+  }
+
+  // ── NO ────────────────────────────────────────────────────────────
+  if (phase === 'no') {
+    return (
+      <div className="flex flex-col gap-5">
+        <div>
+          <h2 className="text-lg font-semibold text-neutral-900">Side Openings</h2>
+          <p className="text-sm text-neutral-500 mt-0.5">
+            No side openings on this floor.
+          </p>
+          <button onClick={() => setPhase('q1')}
+            className="self-start text-xs text-neutral-400 underline mt-0.5">
+            Change answer
+          </button>
+        </div>
       </div>
     )
   }

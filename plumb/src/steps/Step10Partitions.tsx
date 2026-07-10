@@ -97,7 +97,7 @@ function ends(p: PartitionData, W: number, H: number) {
  * position — it snaps to a grid and to the building walls, and fits
  * wall-to-wall when it reaches both faces.
  */
-export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
+export function Step10Partitions() {
   const {
     activeFloorData, activeFloor, activeStep, activeSurvey,
     setNoPartitions, addPartition, updatePartition, removePartition, setStepNote, setCeilingHeight,
@@ -194,19 +194,13 @@ export function Step10Partitions({ onSkip }: { onSkip?: () => void }) {
           </button>
         </div>
         {noSelected && (
-          <>
-            <div className="rounded-2xl border border-neutral-200 bg-white p-4">
-              <h3 className="text-sm font-semibold text-neutral-900 mb-2">{FLOOR_LABEL[activeFloor]} floor-to-ceiling height</h3>
-              <FtInInput compact label="Height"
-                value={activeSurvey()?.ceilingHeights?.[activeFloor] ?? emptyFtIn()}
-                onChange={v => setCeilingHeight(activeFloor, v)} />
-            </div>
-            <button
-              onClick={() => onSkip?.()}
-              className="w-full py-3 bg-plot-500 hover:bg-plot-600 text-white rounded-2xl text-sm font-semibold transition-colors">
-              Done
-            </button>
-          </>
+          <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+            <h3 className="text-sm font-semibold text-neutral-900 mb-2">{FLOOR_LABEL[activeFloor]} floor-to-ceiling height</h3>
+            <FtInInput compact label="Height"
+              value={activeSurvey()?.ceilingHeights?.[activeFloor] ?? emptyFtIn()}
+              onChange={v => setCeilingHeight(activeFloor, v)} />
+            <p className="text-xs text-neutral-400 mt-2">Press Next below when you're ready to continue.</p>
+          </div>
         )}
       </div>
     )

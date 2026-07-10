@@ -16,7 +16,7 @@ import { StepFloorIntro } from '@/steps/StepFloorIntro'
 import { StepFinal } from '@/steps/StepFinal'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
 import { ArrowLeft, ArrowRight, LogOut } from 'lucide-react'
-import { floorKeysFor, FLOOR_LABEL } from '@/types/survey'
+import { floorKeysFor, FLOOR_LABEL, ftInToInches, emptyFtIn } from '@/types/survey'
 import type { FloorKey } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
@@ -34,28 +34,29 @@ const STAIRCASE_STEP = 8
 const PARTITION_STEP = 9
 const FINAL_STEP     = 10
 
-function StepContent({ step, layout, onSkip }: { step: number; layout: string; onSkip: () => void }) {
+function StepContent({ step, layout }: { step: number; layout: string }) {
   if (step === 1)               return <Step1Layout />
   if (step === 2)               return layout === 'flatback' ? <Step3Outline /> : <Step2Orientation />
   if (step === 3)               return <Step3Outline />
   if (step === FRONTDOOR_STEP)  return <Step4FrontDoor />
   if (step === REARDOOR_STEP)   return <Step5RearDoor />
-  if (step === SIDEOPEN_STEP)   return <Step11SideOpenings onSkip={onSkip} />
-  if (step === CHIMNEY_STEP)    return <Step8Chimney onSkip={onSkip} />
-  if (step === STAIRCASE_STEP)  return <Step9Staircase onSkip={onSkip} />
-  if (step === PARTITION_STEP)  return <Step10Partitions onSkip={onSkip} />
+  if (step === SIDEOPEN_STEP)   return <Step11SideOpenings />
+  if (step === CHIMNEY_STEP)    return <Step8Chimney />
+  if (step === STAIRCASE_STEP)  return <Step9Staircase />
+  if (step === PARTITION_STEP)  return <Step10Partitions />
   if (step === FINAL_STEP)      return <StepFinal />
   return null
 }
 
 export function SurveyPage() {
   const {
-    activeSurvey, activeStep, activeFloor,
+    activeSurvey, activeFloorData, activeStep, activeFloor,
     goHome, nextStep, prevStep, setFloor, setStep, completeSurvey, setFloorLocked,
   } = useSurveyStore()
 
   const survey = activeSurvey()
   if (!survey) return null
+  const fd = activeFloorData()
 
   const layout     = survey.layout
   const keys       = floorKeysFor(survey)
@@ -67,10 +68,53 @@ export function SurveyPage() {
   const onBasement = activeFloor === 'basement'
   const isGeneral = isF1 && activeStep === 1   // the "General" setup tab
 
-  // Name + property address are required before leaving the General tab.
   const nameFilled = !!survey.surveyorName?.trim()
   const addressFilled = !!survey.address?.trim()
-  const generalIncomplete = isGeneral && (!nameFilled || !addressFilled)
+
+  // ── Required-field gating ──────────────────────────────────────────
+  // Blocks Next until each screen's core survey data is captured — notes and
+  // photos stay optional everywhere; this only gates the primary decision(s)
+  // (and headline measurements) each screen exists to record.
+  const answered = (no: boolean | undefined, count: number) => no !== undefined || count > 0
+  const ceilingSet = (key: FloorKey) => ftInToInches(survey.ceilingHeights?.[key] ?? emptyFtIn()) > 0
+
+  let stepIncomplete = false
+  let incompleteMessage = ''
+
+  if (isGeneral) {
+    stepIncomplete = !nameFilled || !addressFilled
+    incompleteMessage = 'Enter name & address to continue'
+  } else if (onBasement) {
+    const win = survey.basementWindow
+    const winSet = !!win && ftInToInches(win.width) > 0 && ftInToInches(win.height) > 0
+    stepIncomplete = !winSet || !ceilingSet('basement')
+    incompleteMessage = !winSet ? 'Enter the window size to continue' : 'Enter the ceiling height to continue'
+  } else if (isF1 && activeStep === 3) {
+    stepIncomplete = ftInToInches(survey.outline.width) <= 0 || ftInToInches(survey.outline.length) <= 0
+    incompleteMessage = 'Enter the width & length to continue'
+  } else if (isF1 && activeStep === FRONTDOOR_STEP) {
+    stepIncomplete = !survey.frontDoorSet
+    incompleteMessage = 'Choose the front door side to continue'
+  } else if (isF1 && activeStep === REARDOOR_STEP) {
+    stepIncomplete = !survey.rearDoorSet
+    incompleteMessage = 'Choose the rear door side to continue'
+  } else if (isF1 && activeStep === SIDEOPEN_STEP && layout !== 'flatback') {
+    stepIncomplete = survey.sideOpenings === undefined
+    incompleteMessage = 'Answer the side openings question to continue'
+  } else if (activeStep === FLOORINTRO_STEP && activeFloor === 'f3' && layout !== 'flatback') {
+    stepIncomplete = survey.thirdFloorFootprint === undefined
+    incompleteMessage = 'Choose a footprint to continue'
+  } else if (activeStep === CHIMNEY_STEP && fd) {
+    stepIncomplete = !answered(fd.interiorFeatures.noChimneys, fd.interiorFeatures.chimneys.length)
+    incompleteMessage = 'Answer the chimney question to continue'
+  } else if (activeStep === STAIRCASE_STEP && fd) {
+    stepIncomplete = !answered(fd.interiorFeatures.noStaircases, (fd.interiorFeatures.staircases ?? []).length)
+    incompleteMessage = 'Answer the staircase question to continue'
+  } else if (activeStep === PARTITION_STEP && fd) {
+    const partAnswered = answered(fd.interiorFeatures.noPartitions, (fd.interiorFeatures.partitions ?? []).length)
+    stepIncomplete = !partAnswered || !ceilingSet(activeFloor)
+    incompleteMessage = !partAnswered ? 'Answer the partitions question to continue' : 'Enter the ceiling height to continue'
+  }
 
   // Top section tabs: General · 1st · Basement · 2nd · 3rd
   const SHORT: Record<string, string> = { f1: '1st', basement: 'Basement', f2: '2nd', f3: '3rd' }
@@ -98,10 +142,11 @@ export function SurveyPage() {
         : (activeStep > FLOORINTRO_STEP || floorIdx > 0)
 
   const handleNext = () => {
-    if (generalIncomplete) return   // name + address required before leaving General
+    if (stepIncomplete) return   // this screen's required data isn't filled in yet
     if (onFinal) { completeSurvey(); return }
-    // Basement sits between 1st and 2nd — advance to the next floor (or Final).
+    // Basement is a single step — leaving it marks it done, same as any other floor.
     if (onBasement) {
+      setFloorLocked('basement', true)
       const next = keys[floorIdx + 1]
       if (next) setFloor(next); else setStep(FINAL_STEP)
       return
@@ -111,21 +156,16 @@ export function SurveyPage() {
       if (layout === 'flatback' && activeStep === 1) { setStep(3); return }
       // Flatback has no rear bump-out → skip Side Openings (rear door → chimney)
       if (layout === 'flatback' && activeStep === REARDOOR_STEP) { setStep(CHIMNEY_STEP); return }
-      if (activeStep < PARTITION_STEP) { nextStep(); return }
-      // Leaving Partitions = the 1st floor is done. Mark it saved/complete (data
-      // is already persisted continuously — this is a visible checkpoint so the
-      // surveyor knows the 1st floor's inputs are locked in) before moving on.
-      setFloorLocked('f1', true)
-      const next = keys[floorIdx + 1]
-      if (next) setFloor(next)
-      else setStep(FINAL_STEP)
-    } else {
-      // Non-F1: Chimney → Staircase → Partitions, then next floor or Final
-      if (activeStep < PARTITION_STEP) { nextStep(); return }
-      const next = keys[floorIdx + 1]
-      if (next) setFloor(next)
-      else setStep(FINAL_STEP)
     }
+    // Chimney → Staircase → Partitions, then next floor or Final (every floor).
+    if (activeStep < PARTITION_STEP) { nextStep(); return }
+    // Leaving Partitions = this floor is done. Mark it saved/complete (data is
+    // already persisted continuously — this is a visible checkpoint so the
+    // surveyor knows this floor's inputs are locked in) before moving on.
+    setFloorLocked(activeFloor, true)
+    const next = keys[floorIdx + 1]
+    if (next) setFloor(next)
+    else setStep(FINAL_STEP)
   }
 
   const handlePrev = () => {
@@ -151,11 +191,13 @@ export function SurveyPage() {
 
   const nextLabel = onFinal
     ? 'Finish Survey'
-    : isLastFloor && activeStep === PARTITION_STEP
-      ? 'Final Details'
-      : isF1 && activeStep === PARTITION_STEP
-        ? 'Finish 1st Floor'
-        : 'Next'
+    : onBasement
+      ? 'Finish Basement'
+      : isLastFloor && activeStep === PARTITION_STEP
+        ? 'Final Details'
+        : activeStep === PARTITION_STEP
+          ? `Finish ${FLOOR_LABEL[activeFloor]}`
+          : 'Next'
 
   return (
     <div className="flex flex-col min-h-screen bg-neutral-50">
@@ -201,7 +243,7 @@ export function SurveyPage() {
           <StepFinal />
         ) : isF1 ? (
           <>
-            <StepContent step={activeStep} layout={layout} onSkip={handleNext} />
+            <StepContent step={activeStep} layout={layout} />
           </>
         ) : onBasement ? (
           <div className="flex flex-col gap-3">
@@ -214,9 +256,9 @@ export function SurveyPage() {
             <p className="text-xs text-neutral-500">
               {FLOOR_LABEL[activeFloor]} shares the same footprint as Floor 1.
             </p>
-            {activeStep === CHIMNEY_STEP   && <Step8Chimney    onSkip={handleNext} />}
-            {activeStep === STAIRCASE_STEP && <Step9Staircase  onSkip={handleNext} />}
-            {activeStep === PARTITION_STEP && <Step10Partitions onSkip={handleNext} />}
+            {activeStep === CHIMNEY_STEP   && <Step8Chimney />}
+            {activeStep === STAIRCASE_STEP && <Step9Staircase />}
+            {activeStep === PARTITION_STEP && <Step10Partitions />}
           </div>
         )}
       </main>
@@ -237,8 +279,8 @@ export function SurveyPage() {
           </button>
 
           <div className="text-[11px] font-medium text-center">
-            {generalIncomplete ? (
-              <span className="text-red-500 font-semibold">Enter name &amp; address to continue</span>
+            {stepIncomplete ? (
+              <span className="text-red-500 font-semibold">{incompleteMessage}</span>
             ) : (
               <span className="text-neutral-400">
                 {onFinal
@@ -254,10 +296,10 @@ export function SurveyPage() {
 
           <button
             onClick={handleNext}
-            disabled={generalIncomplete}
+            disabled={stepIncomplete}
             className={cn(
               'flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-float active:scale-[0.98]',
-              generalIncomplete
+              stepIncomplete
                 ? 'bg-neutral-200 text-neutral-400 cursor-not-allowed shadow-none'
                 : onFinal
                   ? 'bg-plot-600 hover:bg-plot-700 text-white'

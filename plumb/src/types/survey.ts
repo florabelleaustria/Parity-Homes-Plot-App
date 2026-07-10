@@ -215,6 +215,7 @@ export interface Survey {
   outline: OutlineDimensions
   frontOpeningSide: OpeningSide
   rearOpeningConfig: string
+  frontDoorSet?: boolean          // the front door step has been reached — only then are front openings generated
   rearDoorSet?: boolean           // the rear door step has been reached — only then are rear openings generated
   transoms?: TransomFlags         // transom windows over the front/vestibule/rear doors
   transomDims?: TransomDims       // measured sizes of those transoms

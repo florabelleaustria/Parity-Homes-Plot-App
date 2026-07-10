@@ -226,7 +226,7 @@ function DimChips({ sc, halfX, halfY, fs }: { sc: StaircaseData; halfX: number; 
 
 // ── Component ────────────────────────────────────────────────────────
 
-export function Step9Staircase({ onSkip }: { onSkip?: () => void }) {
+export function Step9Staircase() {
   const { activeFloorData, activeFloor, activeStep, activeSurvey, setNoStaircases, addStaircase, updateStaircase, removeStaircase, setStepNote } = useSurveyStore()
   const fd = activeFloorData()
   const noteKey = `${activeFloor}-${activeStep}`
@@ -334,7 +334,7 @@ export function Step9Staircase({ onSkip }: { onSkip?: () => void }) {
             Yes
           </button>
           <button
-            onClick={() => { setNoStaircases(true); onSkip?.() }}
+            onClick={() => { setNoStaircases(true); setPhase('list') }}
             className="flex-1 py-4 rounded-2xl text-base font-semibold border-2 border-neutral-200 bg-white text-neutral-700 hover:border-plot-400 hover:bg-plot-50 hover:text-plot-700 transition-all">
             No
           </button>

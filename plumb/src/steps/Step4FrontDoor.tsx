@@ -1,4 +1,3 @@
-import { useEffect } from 'react'
 import { Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
@@ -17,16 +16,9 @@ export function Step4FrontDoor() {
   const survey = activeSurvey()
   const floor = activeFloorData()
 
-  const current = survey?.frontOpeningSide ?? 'left'
-
-  // On first visit, commit the default front openings + vestibule so the plan
-  // carries through to later steps even if the user doesn't re-tap.
-  useEffect(() => {
-    if (!survey) return
-    const hasFront = (survey.openings.f1 ?? []).some(o => o.wall === 'front')
-    if (!hasFront) setFrontDoorSide(current)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  // Genuinely unset until the surveyor taps a card — neither side is
+  // pre-checked, and nothing is written to the plan until they choose.
+  const current = survey?.frontDoorSet ? survey.frontOpeningSide : undefined
 
   if (!survey || !floor) return null
 

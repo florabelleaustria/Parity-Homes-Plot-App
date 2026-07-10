@@ -23,6 +23,7 @@ function regenFront(survey: Survey, side: OpeningSide, dims: OpeningDims): Surve
   const withSide: Survey = {
     ...survey,
     frontOpeningSide: side,
+    frontDoorSet: true,
     interiorFeatures: {
       ...survey.interiorFeatures,
       f1: { ...f1Feat, vestibule: frontVestibule(side, f1Feat.vestibule) },

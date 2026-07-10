@@ -254,11 +254,12 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
   const rearSide = (survey.rearOpeningConfig as OpeningSide) ?? 'left'
   const geom = { layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline }
   const walls = buildWalls(getShapePoints(survey.layout, survey.mirrored, survey.outline))
-  // Rear openings are only generated once the rear-door step has been reached, so
-  // the front-door step never shows openings on the back wall. Older surveys that
-  // already have rear openings on F1 keep them.
-  const rearSet = survey.rearDoorSet ?? (survey.openings?.f1 ?? []).some(o => o.wall === 'rear')
-  const f1Front = frontOpenings(W, frontSide, true, dims, vestW)
+  // Front/rear openings are only generated once their respective step has been
+  // reached — so neither wall shows a guessed opening before the surveyor
+  // actually chooses a side. Older surveys that already have openings keep them.
+  const frontSet = survey.frontDoorSet ?? (survey.openings?.f1 ?? []).some(o => o.wall === 'front')
+  const rearSet  = survey.rearDoorSet  ?? (survey.openings?.f1 ?? []).some(o => o.wall === 'rear')
+  const f1Front = frontSet ? frontOpenings(W, frontSide, true, dims, vestW) : []
   const f1Rear  = rearSet ? rearOpenings(geom, rearSide, true, dims) : []
   const f1Side  = survey.sideOpenings ? sideOpeningWindows(geom, survey.sideWindow ?? defaultSideWindow()) : []
   // Basement only mirrors the two front windows (never the front door position);

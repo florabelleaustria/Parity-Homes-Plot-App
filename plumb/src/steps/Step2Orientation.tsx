@@ -45,14 +45,12 @@ function OrientationPreview({ layout, mirrored }: { layout: string; mirrored: bo
 }
 
 export function Step2Orientation() {
-  const { activeFloorData, setMirrored, nextStep } = useSurveyStore()
+  const { activeFloorData, setMirrored } = useSurveyStore()
   const floor = activeFloorData()
   if (!floor) return null
 
-  const choose = (mirrored: boolean) => {
-    setMirrored(mirrored)
-    setTimeout(nextStep, 200)
-  }
+  // Just records the choice — the surveyor presses Next (footer) to advance.
+  const choose = (mirrored: boolean) => setMirrored(mirrored)
 
   return (
     <div className="flex flex-col gap-6">
