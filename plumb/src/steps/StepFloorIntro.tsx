@@ -1,18 +1,16 @@
 import { Layers, Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
-import { FloorPlanSVG, WALL_C } from '@/components/FloorPlanSVG'
-import { FLOOR_LABEL, emptyInteriorFeatures } from '@/types/survey'
+import { FloorPlanSVG } from '@/components/FloorPlanSVG'
+import { FLOOR_LABEL, emptyInteriorFeatures, thirdFloorFlatOutline, ftInToInches } from '@/types/survey'
 import type { FloorData } from '@/types/survey'
 import { buildAllFloorOpenings, openingDimsOf } from '@/lib/openingPresets'
-import { rearBumpoutRegion, pointsToPath } from '@/lib/geometry'
 import { cn } from '@/lib/utils'
 
 /**
  * Overview shown when you first land on an upper floor (2nd / 3rd), before the
  * chimney/staircase/partition steps. It draws the floor's plan WITH its openings
  * so the surveyor sees it shares the 1st-floor footprint. The 3rd floor can
- * instead be set to a flat (rectangular) footprint, with an optional rooftop
- * deck over the rear.
+ * instead be set to a flat (rectangular) footprint.
  */
 export function StepFloorIntro() {
   const { activeFloorData, activeFloor, activeSurvey, setThirdFloorFootprint } = useSurveyStore()
@@ -28,28 +26,32 @@ export function StepFloorIntro() {
   const footprint = survey.thirdFloorFootprint
   const isFlat = footprint === 'flat'
 
-  // Preview footprints for the two option cards — WITH their window openings.
+  // Preview footprints for the two option cards — built the exact same way the
+  // real f3 FloorData is (see types/survey.ts `floorData`), so the cards are
+  // pixel-for-pixel what the surveyor will actually get:
+  //  · "Same as 2nd floor" — the real p-/l-wall outline + its openings.
+  //  · "Bump-out ends at 2nd" — a plain rectangle sized to the front-block
+  //    depth, with aligned front+rear windows, and the bump-out ghosted in
+  //    behind it as a faint "ROOF" (FloorPlanSVG's built-in ghost renderer).
   const baseFeat = emptyInteriorFeatures()
   const dims = openingDimsOf(survey)
-  // Both option cards share the SAME p-wall footprint — identical outline and
-  // depth, so the two drawings sit level (pantay). The only difference is that
-  // the "bump-out ends at 2nd" card fades the rear wing to a faint roof while
-  // the full-width front block stays solid floor.
   const sameOpenings = showFootprint ? buildAllFloorOpenings({ ...survey, thirdFloorFootprint: 'same' }, dims).f3 : []
+  const flatOpenings = showFootprint ? buildAllFloorOpenings({ ...survey, thirdFloorFootprint: 'flat' }, dims).f3 : []
   const sameFd: FloorData = {
     layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline,
     frontOpeningSide: survey.frontOpeningSide, rearOpeningConfig: survey.rearOpeningConfig,
     openings: sameOpenings, interiorFeatures: baseFeat,
   }
-  const bumpout = showFootprint ? rearBumpoutRegion(survey.layout, survey.mirrored, survey.outline) : null
-  const roofPath = bumpout ? pointsToPath(bumpout) : ''
-  const roofCenter = bumpout
-    ? { x: bumpout.reduce((s, p) => s + p.x, 0) / bumpout.length, y: bumpout.reduce((s, p) => s + p.y, 0) / bumpout.length }
-    : { x: 0, y: 0 }
-  // Depth of the roof/floor junction — the last bump-out point sits on the
-  // front block's rear edge (dFull). The 3rd floor gets a REAL wall here (the
-  // bump-out behind it is only roof), so the flat card draws it solid.
-  const roofWallY = bumpout ? bumpout[bumpout.length - 1].y : 0
+  const flatOutline = showFootprint ? thirdFloorFlatOutline(survey) : null
+  const flatFd: FloorData | null = flatOutline ? {
+    layout: 'flatback', mirrored: false, outline: flatOutline,
+    frontOpeningSide: survey.frontOpeningSide, rearOpeningConfig: survey.rearOpeningConfig,
+    openings: flatOpenings, interiorFeatures: baseFeat,
+    ghost: {
+      layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline,
+      offsetY: ftInToInches(flatOutline.length) - ftInToInches(survey.outline.length),
+    },
+  } : null
 
   return (
     <div className="flex flex-col gap-4">
@@ -61,7 +63,7 @@ export function StepFloorIntro() {
       </div>
 
       {/* 3rd-floor footprint choice */}
-      {showFootprint && (
+      {showFootprint && flatFd && (
         <div className="rounded-2xl border border-neutral-200 bg-white p-4 flex flex-col gap-3">
           <div>
             <h3 className="text-sm font-semibold text-neutral-900">Does the 3rd floor share the 2nd-floor footprint?</h3>
@@ -71,9 +73,8 @@ export function StepFloorIntro() {
             </p>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            {([['same', 'Same as 2nd floor'], ['flat', 'Bump-out ends at 2nd']] as const).map(([val, cardLabel]) => {
+            {([['same', 'Same as 2nd floor', sameFd], ['flat', 'Bump-out ends at 2nd', flatFd]] as const).map(([val, cardLabel, cardFd]) => {
               const selected = footprint === val
-              const isFlatCard = val === 'flat'
               return (
                 <button key={val} onClick={() => setThirdFloorFootprint(val)}
                   className={cn('group relative flex flex-col rounded-2xl border-2 p-2 pb-2.5 transition-all active:scale-[0.99] text-left',
@@ -84,27 +85,7 @@ export function StepFloorIntro() {
                     </span>
                   )}
                   <div className="rounded-xl overflow-hidden ring-1 ring-black/[0.04] bg-white">
-                    <FloorPlanSVG fd={sameFd} fit>
-                      {isFlatCard && roofPath
-                        ? (ctx) => (
-                            <g style={{ pointerEvents: 'none' }}>
-                              {/* Erase the solid floor + walls + windows under the bump-out, then
-                                  redraw it faint (high transparency) = the roof left behind. */}
-                              <path d={roofPath} fill="white" />
-                              <path d={roofPath} fill="#94A3B8" opacity={0.16} />
-                              <path d={roofPath} fill="none" stroke="#94A3B8" strokeWidth={ctx.wallW * 0.7}
-                                strokeDasharray={`${ctx.scale * 0.02} ${ctx.scale * 0.014}`} strokeLinejoin="miter" opacity={0.85} />
-                              {/* Solid rear wall of the 3rd floor at the roof/floor junction —
-                                  the erase above wiped the base outline here, and the cut floor
-                                  needs a real full-width wall where the bump-out used to connect. */}
-                              <line x1={0} y1={roofWallY} x2={ctx.W} y2={roofWallY}
-                                stroke={WALL_C} strokeWidth={ctx.wallW} strokeLinecap="butt" />
-                              <text x={roofCenter.x} y={roofCenter.y} textAnchor="middle" dominantBaseline="central"
-                                fontSize={ctx.scale * 0.03} fill="#64748B" letterSpacing="0.08em" fontFamily="system-ui,sans-serif">ROOF</text>
-                            </g>
-                          )
-                        : undefined}
-                    </FloorPlanSVG>
+                    <FloorPlanSVG fd={cardFd} fit />
                   </div>
                   <span className={cn('mt-2 text-center text-sm font-semibold', selected ? 'text-plot-700' : 'text-neutral-700')}>{cardLabel}</span>
                 </button>
