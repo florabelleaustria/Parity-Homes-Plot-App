@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx'
 import type { Survey } from '@/types/survey'
 import { floorData, floorKeysFor, FLOOR_LABEL, ftInToInches, ftInLabel } from '@/types/survey'
-import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary, basementLabel } from '@/lib/area'
+import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary, basementLabel, floorFeatureRows } from '@/lib/area'
 
 /** Build the .xlsx workbook: a Summary sheet + a Measurements sheet. */
 export function buildWorkbook(survey: Survey): XLSX.WorkBook {
@@ -56,6 +56,45 @@ export function buildWorkbook(survey: Survey): XLSX.WorkBook {
   const ws2 = XLSX.utils.aoa_to_sheet(rows)
   ws2['!cols'] = [{ wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 9 }, { wch: 10 }, { wch: 9 }, { wch: 15 }, { wch: 24 }]
   XLSX.utils.book_append_sheet(wb, ws2, 'Measurements')
+
+  // ── Interior Features sheet (vestibule/chimney/staircase/partitions, every
+  // floor) — the same rows shown in the PDF's per-floor table, so nothing
+  // recorded on-site is PDF-only. ──
+  const featureRows: (string | number)[][] = [
+    ['Floor', 'Feature', 'Measurement', 'Gap / detail'],
+  ]
+  for (const key of floorKeysFor(survey)) {
+    const fd = floorData(survey, key)
+    for (const r of floorFeatureRows(fd)) {
+      featureRows.push([FLOOR_LABEL[key], r.feature, r.measurement, r.detail || '—'])
+    }
+  }
+  const ws3 = XLSX.utils.aoa_to_sheet(featureRows)
+  ws3['!cols'] = [{ wch: 10 }, { wch: 22 }, { wch: 26 }, { wch: 26 }]
+  XLSX.utils.book_append_sheet(wb, ws3, 'Interior Features')
+
+  // ── Notes sheet — measured wall gaps + every step's free-text note, every
+  // floor — so nothing typed on-site gets left out of the export. ──
+  const noteRows: (string | number)[][] = [
+    ['Floor', 'Type', 'Note'],
+  ]
+  for (const key of floorKeysFor(survey)) {
+    const gapAnns = survey.gapAnnotations?.[key] ?? {}
+    for (const [gapKey, v] of Object.entries(gapAnns)) {
+      if (ftInToInches(v) > 0) noteRows.push([FLOOR_LABEL[key], 'Measured gap', `${gapKey.split(':')[0]} — ${ftInLabel(v)}`])
+    }
+  }
+  for (const [stepKey, note] of Object.entries(survey.stepNotes ?? {})) {
+    if (!note.note?.trim()) continue
+    const floorKey = stepKey.split('-')[0] as keyof typeof FLOOR_LABEL
+    noteRows.push([FLOOR_LABEL[floorKey] ?? floorKey, 'Note', note.note])
+  }
+  if (survey.finalComments?.trim()) noteRows.push(['—', 'Further comments', survey.finalComments])
+  if (noteRows.length > 1) {
+    const ws4 = XLSX.utils.aoa_to_sheet(noteRows)
+    ws4['!cols'] = [{ wch: 10 }, { wch: 16 }, { wch: 50 }]
+    XLSX.utils.book_append_sheet(wb, ws4, 'Notes')
+  }
 
   return wb
 }

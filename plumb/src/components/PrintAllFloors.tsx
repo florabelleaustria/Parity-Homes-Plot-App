@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import type { Survey, FloorKey, Opening } from '@/types/survey'
 import { FLOOR_LABEL, floorData, floorKeysFor, ftInToInches, ftInLabel } from '@/types/survey'
 import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
-import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary, basementLabel } from '@/lib/area'
+import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary, basementLabel, floorFeatureRows } from '@/lib/area'
 
 const WALL_C  = '#2C3E50'
 const FILL_C  = '#F7F2E8'
@@ -115,14 +115,18 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
   const feats = fd.interiorFeatures
   const gapAnns = survey.gapAnnotations?.[floorKey] ?? {}
   const gapList = Object.entries(gapAnns).filter(([, v]) => ftInToInches(v) > 0)
-  const floorNotes = Object.entries(survey.stepNotes ?? {})
-    .filter(([k, v]) => k.startsWith(`${floorKey}-`) && v.note?.trim())
+  const floorNotesEntries = Object.entries(survey.stepNotes ?? {})
+    .filter(([k]) => k.startsWith(`${floorKey}-`))
+  const floorNotes = floorNotesEntries.filter(([, v]) => v.note?.trim())
 
-  const featureLines: string[] = []
-  if (feats.vestibule) featureLines.push(`Vestibule — ${ftInLabel(feats.vestibule.width)} wide × ${ftInLabel(feats.vestibule.depth)} deep (${feats.vestibule.side ?? 'left'})`)
-  for (const c of feats.chimneys) featureLines.push(`Chimney — ${ftInLabel(c.length)} × ${ftInLabel(c.thickness)}`)
-  for (const s of (feats.staircases ?? [])) featureLines.push(`Staircase (${s.type}) — ${ftInLabel(s.width)} × ${ftInLabel(s.length)}`)
-  for (const p of (feats.partitions ?? [])) featureLines.push(`Partition (${p.orientation === 'h' ? 'horizontal' : 'vertical'}) — ${ftInLabel(p.length)}`)
+  const featureRows = floorFeatureRows(fd)
+  // Every on-site photo captured for this floor — chimney/staircase photos
+  // plus any step-note photo (gap crops, side-openings, partitions) — so the
+  // export always shows what was actually photographed, not just the plan.
+  const floorPhotos = [
+    ...featureRows.filter(r => r.photoUrl).map(r => ({ src: r.photoUrl!, label: r.feature })),
+    ...floorNotesEntries.filter(([, v]) => v.photoUrl).map(([k, v]) => ({ src: v.photoUrl!, label: k.split('-')[1] ? `Step ${k.split('-')[1]}` : 'Photo' })),
+  ]
 
   return (
     <section className="print-page">
@@ -262,13 +266,22 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
         </p>
       )}
 
-      {/* ── Interior features ── */}
-      {featureLines.length > 0 && (
+      {/* ── Interior features — measurements + gap annotations, one row each ── */}
+      {featureRows.length > 0 && (
         <>
           <h3 className="print-section-label">Interior features</h3>
-          <ul className="print-list">
-            {featureLines.map((l, i) => <li key={i}>{l}</li>)}
-          </ul>
+          <table className="print-opening-table">
+            <thead><tr><th>Feature</th><th>Measurement</th><th>Gap / detail</th></tr></thead>
+            <tbody>
+              {featureRows.map((r, i) => (
+                <tr key={i}>
+                  <td>{r.feature}</td>
+                  <td>{r.measurement}</td>
+                  <td>{r.detail || '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </>
       )}
 
@@ -278,6 +291,21 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
           <span className="print-feature-label">Notes: </span>
           {floorNotes.map(([, v]) => v.note).join(' · ')}
         </p>
+      )}
+
+      {/* ── Photos captured on this floor (chimney/staircase/step photos) ── */}
+      {floorPhotos.length > 0 && (
+        <>
+          <h3 className="print-section-label">Photos</h3>
+          <div className="print-photo-grid">
+            {floorPhotos.map((p, i) => (
+              <figure key={i} className="print-photo">
+                <img src={p.src} alt={p.label} />
+                <figcaption>{p.label}</figcaption>
+              </figure>
+            ))}
+          </div>
+        </>
       )}
     </section>
   )

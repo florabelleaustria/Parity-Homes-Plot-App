@@ -1,4 +1,4 @@
-import type { Survey, FloorKey, Opening } from '@/types/survey'
+import type { Survey, FloorKey, FloorData, Opening, FtIn } from '@/types/survey'
 import { floorData, floorKeysFor, FLOOR_LABEL, ftInToInches, ftInLabel, inchesToFtIn } from '@/types/survey'
 import { getShapePoints } from '@/lib/geometry'
 
@@ -59,4 +59,64 @@ export function basementLabel(survey: Survey): string {
   if (survey.basementType === 'english') return 'English'
   if (survey.basementType === 'standard') return 'Standard'
   return 'Yes'
+}
+
+/** One row of a floor's interior-features table — shared by the PDF and the
+ *  Excel export so both always show the same detail (measurements + gap
+ *  annotations + which photo, if any, was captured for it). */
+export interface FeatureRow {
+  feature: string
+  measurement: string
+  detail: string
+  photoUrl?: string
+}
+
+function gapDetail(gapAbove?: FtIn, gapBelow?: FtIn): string {
+  const parts: string[] = []
+  if (gapAbove && ftInToInches(gapAbove) > 0) parts.push(`gap above ${ftInLabel(gapAbove)}`)
+  if (gapBelow && ftInToInches(gapBelow) > 0) parts.push(`gap below ${ftInLabel(gapBelow)}`)
+  return parts.join(', ')
+}
+
+export function floorFeatureRows(fd: FloorData): FeatureRow[] {
+  const feat = fd.interiorFeatures
+  const rows: FeatureRow[] = []
+
+  if (feat.vestibule) {
+    rows.push({
+      feature: 'Vestibule',
+      measurement: `${ftInLabel(feat.vestibule.width)} wide × ${ftInLabel(feat.vestibule.depth)} deep`,
+      detail: `${feat.vestibule.side ?? 'left'} corner`,
+    })
+  }
+
+  const chimneys = feat.chimneys ?? []
+  chimneys.forEach((c, i) => rows.push({
+    feature: chimneys.length > 1 ? `Chimney ${i + 1}` : 'Chimney',
+    measurement: `${ftInLabel(c.length)} × ${ftInLabel(c.thickness)}`,
+    detail: gapDetail(c.gapAbove, c.gapBelow),
+    photoUrl: c.photoUrl,
+  }))
+
+  const staircases = feat.staircases ?? []
+  staircases.forEach((s, i) => {
+    const measurement = s.type === 'l-shaped'
+      ? `${ftInLabel(s.width)} wide, legs ${ftInLabel(s.length)} × ${ftInLabel(s.length2 ?? s.length)}`
+      : `${ftInLabel(s.width)} wide × ${ftInLabel(s.length)} long`
+    rows.push({
+      feature: `Staircase${staircases.length > 1 ? ` ${i + 1}` : ''} (${s.type})`,
+      measurement,
+      detail: gapDetail(s.gapAbove, s.gapBelow),
+      photoUrl: s.photoUrl,
+    })
+  })
+
+  const partitions = feat.partitions ?? []
+  partitions.forEach((p, i) => rows.push({
+    feature: `Partition ${i + 1}`,
+    measurement: ftInLabel(p.length),
+    detail: p.orientation === 'h' ? 'horizontal' : 'vertical',
+  }))
+
+  return rows
 }
