@@ -156,35 +156,68 @@ svg { shape-rendering: geometricPrecision; text-rendering: optimizeLegibility; }
 }
 .pdf-preview .print-page:last-child { margin-bottom: 0; }
 
-/* ── Print view layout — one floor per page ── */
-.print-view { font-family: system-ui, sans-serif; color: #1E293B; padding: 0; }
+/* ── Print view layout — one floor per page ──
+   Typeset as a clean architectural report: slate ink, a teal accent, a tight
+   type scale, and quiet hairline tables. */
+.print-view {
+  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #334155;
+  padding: 0;
+  -webkit-font-smoothing: antialiased;
+}
 .print-date-line { font-size: 11px; color: #64748B; margin: 0 0 4px; }
 
 /* Each floor (and the appendix) gets its own page. */
 .print-page { page-break-after: always; break-after: page; page-break-inside: avoid; }
 .print-page:last-child { page-break-after: auto; break-after: auto; }
 
-.print-page-head { display: flex; align-items: baseline; gap: 10px; padding-bottom: 6px; border-bottom: 2px solid #2C3E50; }
-.print-logo-sm { font-size: 18px; font-weight: 800; color: #2C3E50; letter-spacing: -0.5px; }
-.print-addr-sm { font-size: 13px; font-weight: 600; color: #475569; }
+.print-page-head {
+  display: flex; align-items: baseline; gap: 10px;
+  padding-bottom: 8px; margin-bottom: 4px;
+  border-bottom: 1.5px solid #0F172A;
+}
+.print-logo-sm { font-size: 19px; font-weight: 800; color: #0E8C87; letter-spacing: -0.6px; }
+.print-addr-sm { font-size: 12.5px; font-weight: 600; color: #64748B; margin-left: auto; }
 
-.print-floor-title { font-size: 16px; font-weight: 800; color: #2C3E50; margin: 12px 0 4px; }
-.print-floor-ceil { font-size: 12px; font-weight: 600; color: #64748B; }
+.print-floor-title {
+  font-size: 18px; font-weight: 800; color: #0F172A;
+  letter-spacing: -0.3px; margin: 16px 0 2px;
+}
+.print-floor-ceil { font-size: 12px; font-weight: 500; color: #64748B; letter-spacing: 0; }
 
-.print-plan-svg { width: 100%; max-width: 460px; height: auto; max-height: 150mm; display: block; margin: 6px auto 14px; }
+.print-plan-svg {
+  width: 100%; max-width: 440px; height: auto; max-height: 150mm;
+  display: block; margin: 8px auto 16px;
+  background: #FCFAF5;
+  border: 1px solid #ECE7DA;
+  border-radius: 12px;
+  padding: 10px 6px;
+  box-sizing: border-box;
+}
 
-.print-section-label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #2C3E50; margin: 14px 0 6px; }
+.print-section-label {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.13em; color: #0E8C87;
+  margin: 16px 0 7px; display: flex; align-items: center; gap: 7px;
+}
+.print-section-label::before {
+  content: ""; width: 12px; height: 1.5px; background: #0E8C87; border-radius: 1px; flex: none;
+}
 
-.print-opening-table { width: 100%; border-collapse: collapse; font-size: 11px; }
-.print-opening-table th { text-align: left; font-weight: 600; color: #64748B; border-bottom: 1px solid #E2E8F0; padding: 3px 6px; }
-.print-opening-table td { padding: 3px 6px; border-bottom: 1px solid #F1F5F9; }
+.print-opening-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 2px; }
+.print-opening-table th {
+  text-align: left; font-weight: 600; font-size: 9.5px; text-transform: uppercase;
+  letter-spacing: 0.05em; color: #94A3B8; border-bottom: 1.5px solid #CBD5E1; padding: 4px 8px;
+}
+.print-opening-table td { padding: 4.5px 8px; border-bottom: 1px solid #F1F5F9; color: #334155; }
+.print-opening-table tbody tr:nth-child(even) td { background: #FAFAF9; }
 
 .print-list { margin: 0; padding-left: 18px; font-size: 12px; color: #334155; }
 .print-list li { margin: 2px 0; }
-.print-line { font-size: 12px; color: #334155; margin: 8px 0 0; }
+.print-line { font-size: 12px; color: #334155; margin: 8px 0 0; line-height: 1.5; }
 .print-feature-label { font-weight: 600; color: #475569; }
 
-.print-photo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+.print-photo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 4px; }
 .print-photo { margin: 0; page-break-inside: avoid; }
-.print-photo img { width: 100%; max-height: 90mm; object-fit: cover; border: 1px solid #E2E8F0; border-radius: 6px; }
-.print-photo figcaption { font-size: 11px; color: #64748B; text-transform: capitalize; margin-top: 3px; }
+.print-photo img { width: 100%; max-height: 90mm; object-fit: cover; border: 1px solid #E2E8F0; border-radius: 8px; }
+.print-photo figcaption { font-size: 11px; color: #64748B; text-transform: capitalize; margin-top: 4px; }

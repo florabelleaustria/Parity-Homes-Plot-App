@@ -2,100 +2,44 @@ import { useMemo } from 'react'
 import type { Survey, FloorKey, FloorData, Opening } from '@/types/survey'
 import { FLOOR_LABEL, floorData, floorKeysFor, ftInToInches, ftInLabel, photoList } from '@/types/survey'
 import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
+import { buildWalls, type WallSeg } from '@/lib/planUtils'
+import { DoorSVG, WindowSVG } from '@/components/FloorPlanSVG'
 import { floorAreas, totalSqft, floorAreaSqft, openingHeightLabel, doorDetailLabel, transomSummary, basementLabel, floorFeatureRows } from '@/lib/area'
 
 const WALL_C  = '#2C3E50'
 const FILL_C  = '#F7F2E8'
-const GREEN   = '#2C3E50'
 const DIM_C   = '#94A3B8'
-const TXT_C   = '#64748B'
+const TXT_C   = '#475569'
 const ACCENT  = '#0E8C87'
 const CHIMNEY_C = '#6B5E52'
 
-interface WallSeg {
-  side: string
-  x1: number; y1: number; x2: number; y2: number
-  nx: number; ny: number
-  ux: number; uy: number
-  len: number
-  sweep: 0 | 1
-}
-
-function buildWalls(shape: ReturnType<typeof getShapePoints>): WallSeg[] {
-  const pts = shape.points
-  const W = shape.width, H = shape.height
-  const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length
-  const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length
-  let stepIdx = 0
-  return pts.map((a, i) => {
-    const b = pts[(i + 1) % pts.length]
-    const edgeLen = Math.hypot(b.x - a.x, b.y - a.y)
-    if (edgeLen < 1) return null
-    const isH = Math.abs(a.y - b.y) < 0.5
-    const isV = Math.abs(a.x - b.x) < 0.5
-    let side: string
-    if (isH && Math.abs(a.y) < 0.5)       side = 'rear'
-    else if (isH && Math.abs(a.y - H) < 0.5) side = 'front'
-    else if (isV && Math.abs(a.x) < 0.5)   side = 'left'
-    else if (isV && Math.abs(a.x - W) < 0.5) side = 'right'
-    else                                    side = `step-${stepIdx++}`
-    let pa = a, pb = b
-    const horizontal = side === 'front' || side === 'rear'
-    const vertical   = side === 'left'  || side === 'right'
-    if (horizontal ? pa.x > pb.x : vertical ? pa.y > pb.y : false) { const t = pa; pa = pb; pb = t }
-    const len = Math.hypot(pb.x - pa.x, pb.y - pa.y)
-    const ux = (pb.x - pa.x) / len, uy = (pb.y - pa.y) / len
-    const n1x = -uy, n1y = ux
-    const emx = (pa.x + pb.x) / 2, emy = (pa.y + pb.y) / 2
-    const dot = (cx - emx) * n1x + (cy - emy) * n1y
-    const nx = dot > 0 ? n1x : uy
-    const ny = dot > 0 ? n1y : -ux
-    const sweep: 0 | 1 = (nx < 0 || ny < 0) ? 1 : 0
-    return { side, x1: pa.x, y1: pa.y, x2: pb.x, y2: pb.y, nx, ny, ux, uy, len, sweep }
-  }).filter(Boolean) as WallSeg[]
-}
-
-// Draws the opening symbols only — NO per-opening measurements (those live in
-// the table below; the plan keeps only the overall outline dimensions).
-function renderWallStatic(wall: WallSeg, openings: Opening[], wallW: number) {
+// Opening symbols for the detail plan — the SAME door/window symbols the live
+// survey drawing uses (DoorSVG leaf+arc, WindowSVG frame box + glass line), so
+// the PDF plan reads exactly like what the surveyor saw on-site.
+function renderWallSymbols(wall: WallSeg, openings: Opening[], wallW: number) {
   const { x1, y1, ux, uy, nx, ny, len, sweep } = wall
   const ops = openings.filter(o => o.wall === wall.side && ftInToInches(o.offsetFromEdge) >= 0)
     .sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
   if (!ops.length) return null
 
   const parts: React.ReactNode[] = []
-  parts.push(<line key="erase" x1={x1} y1={y1} x2={x1+ux*len} y2={y1+uy*len} stroke="white" strokeWidth={wallW+1.5} />)
+  // Erase the wall stroke where openings sit, then re-draw the solid pier runs.
+  parts.push(<line key="erase" x1={x1} y1={y1} x2={x1 + ux * len} y2={y1 + uy * len} stroke="white" strokeWidth={wallW + 1.5} />)
 
   let pos = 0
   ops.forEach((op, i) => {
     const start = Math.min(ftInToInches(op.offsetFromEdge), len)
     const w = Math.min(Math.max(ftInToInches(op.width), 6), len - start)
-    if (start > pos) parts.push(<line key={`p${i}`} x1={x1+ux*pos} y1={y1+uy*pos} x2={x1+ux*start} y2={y1+uy*start} stroke={WALL_C} strokeWidth={wallW} />)
-    const hx = x1+ux*start, hy = y1+uy*start
+    if (start > pos) parts.push(<line key={`p${i}`} x1={x1 + ux * pos} y1={y1 + uy * pos} x2={x1 + ux * start} y2={y1 + uy * start} stroke={WALL_C} strokeWidth={wallW} strokeLinecap="butt" />)
+    const hx = x1 + ux * start, hy = y1 + uy * start
     if (op.type === 'door') {
-      const ehx = op.hingeRight ? hx + ux*w : hx
-      const ehy = op.hingeRight ? hy + uy*w : hy
-      const eux = op.hingeRight ? -ux : ux
-      const euy = op.hingeRight ? -uy : uy
-      const eSweep: 0 | 1 = op.hingeRight ? (1 - sweep) as 0 | 1 : sweep
-      const tx = ehx+nx*w, ty = ehy+ny*w
-      const ex = ehx+eux*w, ey = ehy+euy*w
-      parts.push(<g key={`d${i}`}>
-        <line x1={ehx} y1={ehy} x2={tx} y2={ty} stroke={ACCENT} strokeWidth={Math.max(w*0.04,1.4)} strokeLinecap="round" />
-        <path d={`M ${tx} ${ty} A ${w} ${w} 0 0 ${eSweep} ${ex} ${ey}`} fill="none" stroke={ACCENT} strokeWidth={Math.max(w*0.03,1)} strokeDasharray={`${w*0.12} ${w*0.08}`} />
-      </g>)
+      parts.push(<DoorSVG key={`d${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} sweep={sweep} hingeRight={op.hingeRight} swingOut={op.swingOut} />)
     } else {
-      const ex = hx+ux*w, ey = hy+uy*w
-      const o2 = wallW * 0.32
-      parts.push(<g key={`w${i}`}>
-        <line x1={hx} y1={hy} x2={ex} y2={ey} stroke="white" strokeWidth={wallW+1} />
-        <line x1={hx+nx*o2} y1={hy+ny*o2} x2={ex+nx*o2} y2={ey+ny*o2} stroke={GREEN} strokeWidth={Math.max(wallW*0.25,1.2)} />
-        <line x1={hx-nx*o2} y1={hy-ny*o2} x2={ex-nx*o2} y2={ey-ny*o2} stroke={GREEN} strokeWidth={Math.max(wallW*0.25,1.2)} />
-      </g>)
+      parts.push(<WindowSVG key={`w${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} wallW={wallW} />)
     }
-    pos = start+w
+    pos = start + w
   })
-  if (pos < len - 0.01) parts.push(<line key="tail" x1={x1+ux*pos} y1={y1+uy*pos} x2={x1+ux*len} y2={y1+uy*len} stroke={WALL_C} strokeWidth={wallW} />)
+  if (pos < len - 0.01) parts.push(<line key="tail" x1={x1 + ux * pos} y1={y1 + uy * pos} x2={x1 + ux * len} y2={y1 + uy * len} stroke={WALL_C} strokeWidth={wallW} strokeLinecap="butt" />)
   return <g key={`wall-${wall.side}`}>{parts}</g>
 }
 
@@ -107,55 +51,89 @@ function inchesLabel(inches: number): string {
   return inn ? `${ft}'${inn}"` : `${ft}'`
 }
 
-// Plan 2 dimension chain for a wall: walks the wall from its start and lays out
-// alternating gap / opening / gap segments (all derived from the same
-// offset-from-corner + width data the symbols use), labelling each opening's
-// width and every non-trivial gap. Sits OUTSIDE the wall so it never collides
-// with the outline dimensions (which live on plan 1).
-function renderWallDims(wall: WallSeg, openings: Opening[], scale: number, sw: number) {
-  const { x1, y1, ux, uy, nx, ny, len } = wall
+interface DimSeg { a: number; b: number; label: string; open: boolean; m: number; tier: number }
+
+// Lay out a wall's opening + gap dimension chain into non-overlapping TIERS:
+// each opening's width and every gap becomes a chip at its segment midpoint,
+// but any chip that would collide with an already-placed one on the same tier
+// is pushed to the next tier further out (with a leader line back to the wall).
+// Returns the placed segments + the max tier used (for viewBox sizing).
+function layoutWallDims(wall: WallSeg, openings: Opening[], dimFs: number): { segs: DimSeg[]; maxTier: number } {
+  const { ux, len } = wall
   const ops = openings.filter(o => o.wall === wall.side && ftInToInches(o.offsetFromEdge) >= 0)
     .sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
-  if (!ops.length) return null
+  if (!ops.length) return { segs: [], maxTier: 0 }
 
-  type Seg = { a: number; b: number; label: string; open: boolean }
-  const segs: Seg[] = []
+  const raw: { a: number; b: number; label: string; open: boolean }[] = []
   let cursor = 0
   ops.forEach(op => {
     const s = Math.min(ftInToInches(op.offsetFromEdge), len)
     const w = Math.min(Math.max(ftInToInches(op.width), 6), len - s)
-    if (s > cursor + 0.5) segs.push({ a: cursor, b: s, label: inchesLabel(s - cursor), open: false })
-    segs.push({ a: s, b: s + w, label: ftInLabel(op.width), open: true })
+    if (s > cursor + 0.5) raw.push({ a: cursor, b: s, label: inchesLabel(s - cursor), open: false })
+    raw.push({ a: s, b: s + w, label: ftInLabel(op.width), open: true })
     cursor = s + w
   })
-  if (cursor < len - 0.5) segs.push({ a: cursor, b: len, label: inchesLabel(len - cursor), open: false })
+  if (cursor < len - 0.5) raw.push({ a: cursor, b: len, label: inchesLabel(len - cursor), open: false })
 
-  // Offset outward (nx,ny point inward toward the centroid, so negate).
-  const off = scale * 0.12
-  const ox = -nx * off, oy = -ny * off
-  const tick = scale * 0.016
-  const dimFs = scale * 0.036
-  const pt = (d: number) => ({ x: x1 + ux * d + ox, y: y1 + uy * d + oy })
+  const horizontal = Math.abs(ux) > 0.5
+  const chipH = dimFs * 1.5
+  const pad = dimFs * 0.5
+  // Chip extent measured ALONG the wall axis (width for horizontal walls, the
+  // fixed chip height for vertical walls).
+  const along = (label: string) => horizontal ? (label.length * dimFs * 0.62 + dimFs * 0.9) : chipH
+
+  const tierEnd: number[] = []   // furthest along-axis position occupied, per tier
+  let maxTier = 0
+  const segs: DimSeg[] = raw.map(s => {
+    const m = (s.a + s.b) / 2
+    const half = along(s.label) / 2
+    let tier = 0
+    while (tier < tierEnd.length && m - half < tierEnd[tier] + pad) tier++
+    tierEnd[tier] = m + half
+    if (tier > maxTier) maxTier = tier
+    return { ...s, m, tier }
+  })
+  return { segs, maxTier }
+}
+
+// Render a pre-laid-out dimension chain outside the wall.
+function renderWallDims(wall: WallSeg, layout: { segs: DimSeg[] }, scale: number, sw: number, dimFs: number) {
+  const { x1, y1, ux, uy, nx, ny, len } = wall
+  const { segs } = layout
+  if (!segs.length) return null
+
+  const baseOff = scale * 0.085
+  const chipH = dimFs * 1.5
+  const tierGap = chipH * 1.15
+  const tick = scale * 0.014
+  // Outward = away from the centroid (nx,ny point inward, so negate).
+  const ox = -nx, oy = -ny
+  const pt = (d: number, off: number) => ({ x: x1 + ux * d + ox * off, y: y1 + uy * d + oy * off })
 
   const parts: React.ReactNode[] = []
-  // Continuous extension line + boundary ticks.
-  const A = pt(0), B = pt(len)
+  const A = pt(0, baseOff), B = pt(len, baseOff)
   parts.push(<line key="ext" x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={DIM_C} strokeWidth={sw} />)
   const bounds = new Set<number>([0, len])
   segs.forEach(s => { bounds.add(s.a); bounds.add(s.b) })
   ;[...bounds].forEach((d, i) => {
-    const p = pt(d)
+    const p = pt(d, baseOff)
     parts.push(<line key={`t${i}`} x1={p.x - nx * tick} y1={p.y - ny * tick} x2={p.x + nx * tick} y2={p.y + ny * tick} stroke={DIM_C} strokeWidth={sw} />)
   })
   segs.forEach((s, i) => {
-    const m = pt((s.a + s.b) / 2)
+    const off = baseOff + s.tier * tierGap
+    const c = pt(s.m, off)
     const chipW = s.label.length * dimFs * 0.62 + dimFs * 0.9
-    const chipH = dimFs * 1.5
+    // Leader from the base dim line out to a raised chip.
+    if (s.tier > 0) {
+      const from = pt(s.m, baseOff)
+      const to = pt(s.m, off - chipH / 2)
+      parts.push(<line key={`l${i}`} x1={from.x} y1={from.y} x2={to.x} y2={to.y} stroke={DIM_C} strokeWidth={sw * 0.8} strokeDasharray={`${scale * 0.012} ${scale * 0.008}`} />)
+    }
     parts.push(
       <g key={`s${i}`}>
-        <rect x={m.x - chipW / 2} y={m.y - chipH / 2} width={chipW} height={chipH} rx={chipH / 2}
+        <rect x={c.x - chipW / 2} y={c.y - chipH / 2} width={chipW} height={chipH} rx={chipH / 2}
           fill="white" stroke={s.open ? ACCENT : DIM_C} strokeWidth={sw} />
-        <text x={m.x} y={m.y} textAnchor="middle" dominantBaseline="central"
+        <text x={c.x} y={c.y} textAnchor="middle" dominantBaseline="central"
           fontSize={dimFs} fontWeight={s.open ? 700 : 600} fill={s.open ? ACCENT : TXT_C}
           fontFamily="system-ui,sans-serif">{s.label}</text>
       </g>
@@ -179,16 +157,26 @@ function FloorPlanDrawing({ fd, shape, mode }: { fd: FloorData; shape: ReturnTyp
   const feats = fd.interiorFeatures
   const dims = mode === 'outline' ? getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape) : []
 
+  // Detail plan: pre-lay-out each opening wall's dimension chain into tiers so
+  // labels never overlap, and measure how far out the tiers reach.
+  const dimFs = scale * 0.036
+  const dimLayouts = mode === 'detail'
+    ? wallList.filter(w => fd.openings.some(o => o.wall === w.side))
+        .map(w => ({ wall: w, layout: layoutWallDims(w, fd.openings, dimFs) }))
+    : []
+  const maxTier = dimLayouts.reduce((mx, d) => Math.max(mx, d.layout.maxTier), 0)
+
   // Roof box (flat 3rd floor bump-out) sits ABOVE the rear wall at negative y —
   // expand the viewBox upward so it isn't clipped.
   const ghost = fd.ghost ?? null
   let [vx, vy, vw, vh] = shape.viewBox.split(' ').map(Number)
   const topY = ghost ? Math.min(vy, ghost.minY - shape.pad * 0.5) : vy
   vh = vh + (vy - topY); vy = topY
-  // Detail plan carries dimension chains OUTSIDE every wall — widen the viewBox
-  // so those chips/labels aren't clipped.
+  // Detail plan carries tiered dimension chains OUTSIDE every wall — widen the
+  // viewBox by exactly how far the outermost tier reaches so nothing clips.
   if (mode === 'detail') {
-    const m = scale * 0.2
+    const chipH = dimFs * 1.5
+    const m = scale * 0.085 + maxTier * (chipH * 1.15) + chipH + scale * 0.03
     vx -= m; vy -= m; vw += m * 2; vh += m * 2
   }
   const viewBox = `${vx} ${vy} ${vw} ${vh}`
@@ -252,10 +240,10 @@ function FloorPlanDrawing({ fd, shape, mode }: { fd: FloorData; shape: ReturnTyp
           const y2 = p.orientation === 'h' ? cy : cy + half
           return <line key={p.id} x1={x1} y1={y1} x2={x2} y2={y2} stroke={WALL_C} strokeWidth={wallW*0.7} strokeLinecap="round" />
         })}
-        {/* Opening symbols */}
-        {wallList.filter(w => fd.openings.some(o => o.wall === w.side)).map(w => renderWallStatic(w, fd.openings, wallW))}
-        {/* Opening + gap dimension chains, drawn OUTSIDE each wall */}
-        {wallList.filter(w => fd.openings.some(o => o.wall === w.side)).map(w => renderWallDims(w, fd.openings, scale, sw))}
+        {/* Opening symbols — same door/window symbols as the live survey plan */}
+        {dimLayouts.map(({ wall }) => renderWallSymbols(wall, fd.openings, wallW))}
+        {/* Opening + gap dimension chains, tiered OUTSIDE each wall (no overlap) */}
+        {dimLayouts.map(({ wall, layout }) => renderWallDims(wall, layout, scale, sw, dimFs))}
       </>}
 
       {mode === 'outline' && dims.map(a => {

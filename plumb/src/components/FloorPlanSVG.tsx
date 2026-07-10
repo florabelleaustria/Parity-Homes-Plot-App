@@ -83,7 +83,7 @@ export function DoorSVG({ hx, hy, ux, uy, nx, ny, w, sweep, hingeRight, swingOut
   )
 }
 
-function WindowSVG({ hx, hy, ux, uy, nx, ny, w, wallW }: {
+export function WindowSVG({ hx, hy, ux, uy, nx, ny, w, wallW }: {
   hx: number; hy: number; ux: number; uy: number; nx: number; ny: number; w: number; wallW: number
 }) {
   const ex = hx + ux * w, ey = hy + uy * w
