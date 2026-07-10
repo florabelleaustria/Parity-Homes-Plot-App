@@ -172,6 +172,12 @@ export interface FloorData {
    *  at the floor below, shown as roof). offsetY shifts it into this floor's
    *  coordinate system so the front walls align. */
   ghost?: { layout: Layout; mirrored: boolean; outline: OutlineDimensions; offsetY: number }
+  /** Overrides the depth (length) dimension LABEL + line span without changing
+   *  the drawn floor. Used by the flat 3rd floor: the solid floor is only the
+   *  front block, but the depth measured (floor + the roof behind it) is the
+   *  building's full Length 1, so the dimension reads that and spans the whole
+   *  footprint incl. the ghost roof. */
+  depthOverride?: FtIn
 }
 
 // ── Step notes ────────────────────────────────────────────────────
@@ -327,5 +333,8 @@ export function floorData(survey: Survey, key: FloorKey): FloorData {
     interiorFeatures: survey.interiorFeatures?.[key] ?? emptyInteriorFeatures(),
     gapAnnotations: survey.gapAnnotations?.[key] ?? {},
     ghost,
+    // Flat 3rd floor: the depth measured is Length 1 (the whole footprint incl.
+    // the roofed-over bump-out), not just the shorter drawn front block.
+    depthOverride: flat ? survey.outline.length : undefined,
   }
 }

@@ -51,6 +51,9 @@ export function StepFloorIntro() {
       layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline,
       offsetY: ftInToInches(flatOutline.length) - ftInToInches(survey.outline.length),
     },
+    // Depth reads Length 1 (whole footprint incl. the roofed bump-out), not the
+    // shorter drawn front block.
+    depthOverride: survey.outline.length,
   } : null
 
   return (

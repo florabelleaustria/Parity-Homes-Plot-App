@@ -413,6 +413,7 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
                 vestibule={fd.interiorFeatures.vestibule}
                 W={W} H={H} wallW={wallW} scale={scale}
                 showLabel={false}
+                showDoor
               />
             ) : null
           )}
@@ -433,7 +434,7 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
           {!mini && !cropWall && <text x={W / 2} y={H + shape.pad * 0.92} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">FRONT · STREET</text>}
 
           {/* Outline dimension annotations — always shown for spatial reference */}
-          {(!mini || showDims) && getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape).map(a => {
+          {(!mini || showDims) && getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape, fd.depthOverride ? ftInToInches(fd.depthOverride) : undefined).map(a => {
             const dimColor = '#94A3B8'
             const txtColor = '#64748B'
             const sw = scale * 0.005

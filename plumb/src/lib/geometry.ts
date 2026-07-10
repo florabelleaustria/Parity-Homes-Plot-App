@@ -1,5 +1,5 @@
 import type { Layout, OutlineDimensions, FtIn } from '@/types/survey'
-import { ftInToInches, ftInLabel } from '@/types/survey'
+import { ftInToInches, ftInLabel, inchesToFtIn } from '@/types/survey'
 
 export interface Point { x: number; y: number }
 
@@ -217,7 +217,11 @@ export function getDimAnnotations(
   layout: Layout,
   mirrored: boolean,
   outline: OutlineDimensions,
-  shape: ShapeResult
+  shape: ShapeResult,
+  /** Flat 3rd floor: the depth to LABEL (Length 1 / full footprint, incl. the
+   *  roofed-over bump-out) instead of the shorter drawn front-block length.
+   *  The dimension line is extended above the shape to span the full depth. */
+  depthOverrideIn?: number,
 ): DimAnnotation[] {
   const W   = shape.width
   const L   = shape.height
@@ -240,10 +244,14 @@ export function getDimAnnotations(
   // Length — full-depth spine wall. Right side for flatback/l-wall and for
   // mirrored p-wall; left side for standard p-wall (spine is the left wall).
   const lengthOnLeft = layout === 'p-wall' && !mirrored
+  // Flat 3rd floor: label the FULL depth (Length 1) and extend the line up past
+  // the drawn floor to span the roofed-over bump-out behind it (y goes negative).
+  const depthLabel = depthOverrideIn && depthOverrideIn > L ? inchesToFtIn(Math.round(depthOverrideIn)) : outline.length
+  const lengthTopY = depthOverrideIn && depthOverrideIn > L ? L - depthOverrideIn : 0
   anns.push({
-    key: 'length', label: ftInLabel(outline.length),
-    svgX: lengthOnLeft ? -P * 0.9 : W + P * 0.9, svgY: L / 2,
-    lx1: lengthOnLeft ? -P * 0.45 : W + P * 0.45, ly1: 0,
+    key: 'length', label: ftInLabel(depthLabel),
+    svgX: lengthOnLeft ? -P * 0.9 : W + P * 0.9, svgY: (lengthTopY + L) / 2,
+    lx1: lengthOnLeft ? -P * 0.45 : W + P * 0.45, ly1: lengthTopY,
     lx2: lengthOnLeft ? -P * 0.45 : W + P * 0.45, ly2: L,
     axis: 'v',
   })

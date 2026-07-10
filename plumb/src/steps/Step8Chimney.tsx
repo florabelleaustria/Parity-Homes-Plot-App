@@ -114,6 +114,22 @@ export function Step8Chimney() {
     )
   }
 
+  // ── Answered "No" — nothing more to place; just a confirmation + Next ─
+  if (fd.interiorFeatures.noChimneys && chimneys.length === 0) {
+    return (
+      <div className="flex flex-col gap-5">
+        <div>
+          <h2 className="text-lg font-semibold text-neutral-900">Chimney</h2>
+          <p className="text-sm text-neutral-500 mt-0.5">No chimney on this floor.</p>
+          <button onClick={() => setQuestionDone(false)}
+            className="self-start text-xs text-neutral-400 underline mt-0.5">
+            Change answer
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   // ── helpers ────────────────────────────────────────────────────────
   const visHalfExtents = (ch: typeof chimneys[number]) => {
     const hw = ftInToInches(ch.thickness) / 2

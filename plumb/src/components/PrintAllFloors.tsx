@@ -109,7 +109,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
   const fs = scale * 0.05
   const sw = scale * 0.005
   const wallList = useMemo(() => buildWalls(shape), [shape])
-  const dims = useMemo(() => getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape), [fd.layout, fd.mirrored, fd.outline, shape])
+  const dims = useMemo(() => getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape, fd.depthOverride ? ftInToInches(fd.depthOverride) : undefined), [fd.layout, fd.mirrored, fd.outline, shape, fd.depthOverride])
 
   const ceiling = survey.ceilingHeights?.[floorKey]
   const feats = fd.interiorFeatures

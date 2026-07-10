@@ -461,15 +461,29 @@ export function Step9Staircase() {
     )
   }
 
+  // ── Answered "No" — nothing more to place; just a confirmation + Next ─
+  if (fd.interiorFeatures.noStaircases && staircases.length === 0) {
+    return (
+      <div className="flex flex-col gap-5">
+        <div>
+          <h2 className="text-lg font-semibold text-neutral-900">Staircase</h2>
+          <p className="text-sm text-neutral-500 mt-0.5">No staircase on this floor.</p>
+          <button onClick={() => setPhase('question')}
+            className="self-start text-xs text-neutral-400 underline mt-0.5">
+            Change answer
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   // ── PHASE: LIST (overview) ────────────────────────────────────────
   return (
     <div className="flex flex-col gap-5">
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Staircase</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          {fd.interiorFeatures.noStaircases && staircases.length === 0
-            ? 'No staircase on this floor.'
-            : staircases.length === 0
+          {staircases.length === 0
             ? 'Add a staircase to get started.'
             : `${staircases.length} staircase${staircases.length > 1 ? 's' : ''} placed.`}
         </p>
