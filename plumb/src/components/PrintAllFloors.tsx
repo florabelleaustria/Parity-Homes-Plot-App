@@ -99,9 +99,75 @@ function renderWallStatic(wall: WallSeg, openings: Opening[], wallW: number) {
   return <g key={`wall-${wall.side}`}>{parts}</g>
 }
 
+// Inches → ft'in" for gap labels computed off the plan (1 svg unit = 1 inch).
+function inchesLabel(inches: number): string {
+  const ft = Math.floor(inches / 12)
+  const inn = Math.round(inches - ft * 12)
+  if (inn === 12) return `${ft + 1}'`
+  return inn ? `${ft}'${inn}"` : `${ft}'`
+}
+
+// Plan 2 dimension chain for a wall: walks the wall from its start and lays out
+// alternating gap / opening / gap segments (all derived from the same
+// offset-from-corner + width data the symbols use), labelling each opening's
+// width and every non-trivial gap. Sits OUTSIDE the wall so it never collides
+// with the outline dimensions (which live on plan 1).
+function renderWallDims(wall: WallSeg, openings: Opening[], scale: number, sw: number) {
+  const { x1, y1, ux, uy, nx, ny, len } = wall
+  const ops = openings.filter(o => o.wall === wall.side && ftInToInches(o.offsetFromEdge) >= 0)
+    .sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
+  if (!ops.length) return null
+
+  type Seg = { a: number; b: number; label: string; open: boolean }
+  const segs: Seg[] = []
+  let cursor = 0
+  ops.forEach(op => {
+    const s = Math.min(ftInToInches(op.offsetFromEdge), len)
+    const w = Math.min(Math.max(ftInToInches(op.width), 6), len - s)
+    if (s > cursor + 0.5) segs.push({ a: cursor, b: s, label: inchesLabel(s - cursor), open: false })
+    segs.push({ a: s, b: s + w, label: ftInLabel(op.width), open: true })
+    cursor = s + w
+  })
+  if (cursor < len - 0.5) segs.push({ a: cursor, b: len, label: inchesLabel(len - cursor), open: false })
+
+  // Offset outward (nx,ny point inward toward the centroid, so negate).
+  const off = scale * 0.12
+  const ox = -nx * off, oy = -ny * off
+  const tick = scale * 0.016
+  const dimFs = scale * 0.036
+  const pt = (d: number) => ({ x: x1 + ux * d + ox, y: y1 + uy * d + oy })
+
+  const parts: React.ReactNode[] = []
+  // Continuous extension line + boundary ticks.
+  const A = pt(0), B = pt(len)
+  parts.push(<line key="ext" x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={DIM_C} strokeWidth={sw} />)
+  const bounds = new Set<number>([0, len])
+  segs.forEach(s => { bounds.add(s.a); bounds.add(s.b) })
+  ;[...bounds].forEach((d, i) => {
+    const p = pt(d)
+    parts.push(<line key={`t${i}`} x1={p.x - nx * tick} y1={p.y - ny * tick} x2={p.x + nx * tick} y2={p.y + ny * tick} stroke={DIM_C} strokeWidth={sw} />)
+  })
+  segs.forEach((s, i) => {
+    const m = pt((s.a + s.b) / 2)
+    const chipW = s.label.length * dimFs * 0.62 + dimFs * 0.9
+    const chipH = dimFs * 1.5
+    parts.push(
+      <g key={`s${i}`}>
+        <rect x={m.x - chipW / 2} y={m.y - chipH / 2} width={chipW} height={chipH} rx={chipH / 2}
+          fill="white" stroke={s.open ? ACCENT : DIM_C} strokeWidth={sw} />
+        <text x={m.x} y={m.y} textAnchor="middle" dominantBaseline="central"
+          fontSize={dimFs} fontWeight={s.open ? 700 : 600} fill={s.open ? ACCENT : TXT_C}
+          fontFamily="system-ui,sans-serif">{s.label}</text>
+      </g>
+    )
+  })
+  return <g key={`dim-${wall.side}`}>{parts}</g>
+}
+
 // One floor's SVG plan. mode 'outline' draws ONLY the footprint + overall
 // dimensions (clean, no clutter); mode 'detail' draws the openings + interior
-// features but NO dimensions — so the two never overlap on one drawing.
+// features WITH their own opening/gap dimension chains — so the two plans
+// never overlap on one drawing.
 function FloorPlanDrawing({ fd, shape, mode }: { fd: FloorData; shape: ReturnType<typeof getShapePoints>; mode: 'outline' | 'detail' }) {
   const path = pointsToPath(shape.points)
   const W = shape.width, H = shape.height
@@ -116,9 +182,16 @@ function FloorPlanDrawing({ fd, shape, mode }: { fd: FloorData; shape: ReturnTyp
   // Roof box (flat 3rd floor bump-out) sits ABOVE the rear wall at negative y —
   // expand the viewBox upward so it isn't clipped.
   const ghost = fd.ghost ?? null
-  const [vx, vy, vw, vh] = shape.viewBox.split(' ').map(Number)
+  let [vx, vy, vw, vh] = shape.viewBox.split(' ').map(Number)
   const topY = ghost ? Math.min(vy, ghost.minY - shape.pad * 0.5) : vy
-  const viewBox = `${vx} ${topY} ${vw} ${vh + (vy - topY)}`
+  vh = vh + (vy - topY); vy = topY
+  // Detail plan carries dimension chains OUTSIDE every wall — widen the viewBox
+  // so those chips/labels aren't clipped.
+  if (mode === 'detail') {
+    const m = scale * 0.2
+    vx -= m; vy -= m; vw += m * 2; vh += m * 2
+  }
+  const viewBox = `${vx} ${vy} ${vw} ${vh}`
 
   return (
     <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"
@@ -179,8 +252,10 @@ function FloorPlanDrawing({ fd, shape, mode }: { fd: FloorData; shape: ReturnTyp
           const y2 = p.orientation === 'h' ? cy : cy + half
           return <line key={p.id} x1={x1} y1={y1} x2={x2} y2={y2} stroke={WALL_C} strokeWidth={wallW*0.7} strokeLinecap="round" />
         })}
-        {/* Opening symbols — measurements live in the schedule table, not here */}
+        {/* Opening symbols */}
         {wallList.filter(w => fd.openings.some(o => o.wall === w.side)).map(w => renderWallStatic(w, fd.openings, wallW))}
+        {/* Opening + gap dimension chains, drawn OUTSIDE each wall */}
+        {wallList.filter(w => fd.openings.some(o => o.wall === w.side)).map(w => renderWallDims(w, fd.openings, scale, sw))}
       </>}
 
       {mode === 'outline' && dims.map(a => {
