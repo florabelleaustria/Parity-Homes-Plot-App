@@ -1,4 +1,4 @@
-import { pWallFrontBlockDepth, pWallMetrics, pointsToPath } from '@/lib/geometry'
+import { pWallMetrics, pointsToPath } from '@/lib/geometry'
 
 export type Layout = 'flatback' | 'l-wall' | 'p-wall'
 export type WallSide = string   // 'front'|'rear'|'left'|'right' + 'step-N' for connectors
@@ -294,22 +294,14 @@ export function floorKeysFor(survey: Survey): FloorKey[] {
 }
 
 /**
- * 3rd-floor "flat" footprint: a plain full-width rectangle covering the FRONT
- * BLOCK the surveyor kept — the rear bump-out (wing/notch) stops at the 2nd
- * floor and is drawn as a separate roof box behind this floor (see
- * flatRoofGhost), never as walkable floor space.
- *  · p-wall  — the entered front-block depth (length2); falls back to the
- *              geometric front block when it wasn't entered.
- *  · l-wall  — length minus the rear notch depth (length2).
- * The DEPTH dimension therefore sits on the solid floor and reads this value.
+ * 3rd-floor "flat" footprint: a plain full-width rectangle at the building's
+ * FULL depth — Length 1, copied verbatim (NEVER subtract the bump-out). The
+ * rear bump-out that stopped at the 2nd floor is drawn as a separate roof box
+ * behind this floor (see flatRoofGhost), it does not shorten the depth. So the
+ * depth dimension sits on the solid floor and reads Length 1 exactly.
  */
 export function thirdFloorFlatOutline(survey: Survey): OutlineDimensions {
-  const L  = ftInToInches(survey.outline.length)
-  const L2 = ftInToInches(survey.outline.length2)
-  let flatLen = L
-  if (survey.layout === 'p-wall')      flatLen = L2 > 0 ? L2 : pWallFrontBlockDepth(survey.outline)
-  else if (survey.layout === 'l-wall') flatLen = L - (L2 > 0 ? L2 : L * 0.3)
-  return { ...emptyOutline(), width: survey.outline.width, length: inchesToFtIn(Math.round(Math.max(flatLen, 12))) }
+  return { ...emptyOutline(), width: survey.outline.width, length: survey.outline.length }
 }
 
 /**

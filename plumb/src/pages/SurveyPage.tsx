@@ -36,15 +36,15 @@ const PARTITION_STEP = 9
 const HEIGHT_STEP    = 10   // floor-to-floor height — its own screen, per floor
 const FINAL_STEP     = 11
 
-function StepContent({ step, layout }: { step: number; layout: string }) {
+function StepContent({ step, layout, onAnsweredNo }: { step: number; layout: string; onAnsweredNo: () => void }) {
   if (step === 1)               return <Step1Layout />
   if (step === 2)               return layout === 'flatback' ? <Step3Outline /> : <Step2Orientation />
   if (step === 3)               return <Step3Outline />
   if (step === FRONTDOOR_STEP)  return <Step4FrontDoor />
   if (step === REARDOOR_STEP)   return <Step5RearDoor />
   if (step === SIDEOPEN_STEP)   return <Step11SideOpenings />
-  if (step === CHIMNEY_STEP)    return <Step8Chimney />
-  if (step === STAIRCASE_STEP)  return <Step9Staircase />
+  if (step === CHIMNEY_STEP)    return <Step8Chimney onAnsweredNo={onAnsweredNo} />
+  if (step === STAIRCASE_STEP)  return <Step9Staircase onAnsweredNo={onAnsweredNo} />
   if (step === PARTITION_STEP)  return <Step10Partitions />
   if (step === HEIGHT_STEP)     return <StepFloorHeight />
   if (step === FINAL_STEP)      return <StepFinal />
@@ -121,7 +121,7 @@ export function SurveyPage() {
     incompleteMessage = 'Enter the floor-to-floor height to continue'
   }
 
-  // Top section tabs: General · 1st · Basement · 2nd · 3rd
+  // Top section tabs: General · 1st · Basement · 2nd · 3rd · Final
   const SHORT: Record<string, string> = { f1: '1st', basement: 'Basement', f2: '2nd', f3: '3rd' }
   const navItems = [
     { key: 'general', label: 'General', active: isGeneral && !onFinal },
@@ -131,10 +131,12 @@ export function SurveyPage() {
       active: !onFinal && (k === 'f1' ? (isF1 && !isGeneral) : activeFloor === k),
       done: !!survey.floorLocked?.[k],
     })),
+    { key: 'final', label: 'Final', active: onFinal },
   ]
   const goSection = (key: string) => {
     if (key === 'general') { if (!isGeneral) { setFloor('f1'); setStep(1) } }
     else if (key === 'f1') { if (!isF1 || isGeneral) { setFloor('f1'); setStep(layout === 'flatback' ? 3 : 2) } }
+    else if (key === 'final') { setStep(FINAL_STEP) }
     else setFloor(key as FloorKey)
   }
 
@@ -146,8 +148,10 @@ export function SurveyPage() {
         ? true
         : (activeStep > FLOORINTRO_STEP || floorIdx > 0)
 
-  const handleNext = () => {
-    if (stepIncomplete) return   // this screen's required data isn't filled in yet
+  // Move forward one step/floor, no required-field gate. handleNext adds the
+  // gate; the chimney/staircase "No" answers call this directly (answering No
+  // IS completing the step, so there's nothing to gate and nothing more to show).
+  const advance = () => {
     if (onFinal) { completeSurvey(); return }
     // Basement is a single step — leaving it marks it done, same as any other floor.
     if (onBasement) {
@@ -172,6 +176,11 @@ export function SurveyPage() {
     const next = keys[floorIdx + 1]
     if (next) setFloor(next)
     else setStep(FINAL_STEP)
+  }
+
+  const handleNext = () => {
+    if (stepIncomplete) return   // this screen's required data isn't filled in yet
+    advance()
   }
 
   const handlePrev = () => {
@@ -249,7 +258,7 @@ export function SurveyPage() {
           <StepFinal />
         ) : isF1 ? (
           <>
-            <StepContent step={activeStep} layout={layout} />
+            <StepContent step={activeStep} layout={layout} onAnsweredNo={advance} />
           </>
         ) : onBasement ? (
           <div className="flex flex-col gap-3">
@@ -264,8 +273,8 @@ export function SurveyPage() {
                 {FLOOR_LABEL[activeFloor]} shares the same footprint as Floor 1.
               </p>
             )}
-            {activeStep === CHIMNEY_STEP   && <Step8Chimney />}
-            {activeStep === STAIRCASE_STEP && <Step9Staircase />}
+            {activeStep === CHIMNEY_STEP   && <Step8Chimney onAnsweredNo={advance} />}
+            {activeStep === STAIRCASE_STEP && <Step9Staircase onAnsweredNo={advance} />}
             {activeStep === PARTITION_STEP && <Step10Partitions />}
             {activeStep === HEIGHT_STEP    && <StepFloorHeight />}
           </div>
