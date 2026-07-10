@@ -193,29 +193,41 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
         {/* Opening symbols — no per-opening measurements */}
         {wallList.filter(w => fd.openings.some(o => o.wall === w.side)).map(w => renderWallStatic(w, fd.openings, wallW))}
 
-        {/* Overall outline dimensions only */}
-        {dims.map(a => (
-          <g key={a.key}>
-            <line x1={a.lx1} y1={a.ly1} x2={a.lx2} y2={a.ly2}
-              stroke={DIM_C} strokeWidth={sw} strokeDasharray={`${scale*0.018} ${scale*0.011}`} />
-            {a.axis === 'h' ? (
-              <>
-                <line x1={a.lx1} y1={a.ly1 - scale*0.018} x2={a.lx1} y2={a.ly1 + scale*0.018} stroke={DIM_C} strokeWidth={sw} />
-                <line x1={a.lx2} y1={a.ly2 - scale*0.018} x2={a.lx2} y2={a.ly2 + scale*0.018} stroke={DIM_C} strokeWidth={sw} />
-              </>
-            ) : (
-              <>
-                <line x1={a.lx1 - scale*0.018} y1={a.ly1} x2={a.lx1 + scale*0.018} y2={a.ly1} stroke={DIM_C} strokeWidth={sw} />
-                <line x1={a.lx2 - scale*0.018} y1={a.ly2} x2={a.lx2 + scale*0.018} y2={a.ly2} stroke={DIM_C} strokeWidth={sw} />
-              </>
-            )}
-            <text x={a.svgX} y={a.svgY} textAnchor="middle" dominantBaseline="central"
-              fontSize={fs * 0.72} fontWeight="700" fill={TXT_C} fontFamily="system-ui,sans-serif">{a.label}</text>
-          </g>
-        ))}
+        {/* Overall outline dimensions only. Each label sits on an opaque white
+            pill (matching the interactive editor's dim chips) so it stays
+            legible over its own dashed line/ticks and never merges into
+            neighboring labels or the cardinal REAR WALL/FRONT·STREET text. */}
+        {dims.map(a => {
+          const dimFs = fs * 0.72
+          const chipW = a.label.length * dimFs * 0.62 + dimFs * 1.0
+          const chipH = dimFs * 1.5
+          return (
+            <g key={a.key}>
+              <line x1={a.lx1} y1={a.ly1} x2={a.lx2} y2={a.ly2}
+                stroke={DIM_C} strokeWidth={sw} strokeDasharray={`${scale*0.018} ${scale*0.011}`} />
+              {a.axis === 'h' ? (
+                <>
+                  <line x1={a.lx1} y1={a.ly1 - scale*0.018} x2={a.lx1} y2={a.ly1 + scale*0.018} stroke={DIM_C} strokeWidth={sw} />
+                  <line x1={a.lx2} y1={a.ly2 - scale*0.018} x2={a.lx2} y2={a.ly2 + scale*0.018} stroke={DIM_C} strokeWidth={sw} />
+                </>
+              ) : (
+                <>
+                  <line x1={a.lx1 - scale*0.018} y1={a.ly1} x2={a.lx1 + scale*0.018} y2={a.ly1} stroke={DIM_C} strokeWidth={sw} />
+                  <line x1={a.lx2 - scale*0.018} y1={a.ly2} x2={a.lx2 + scale*0.018} y2={a.ly2} stroke={DIM_C} strokeWidth={sw} />
+                </>
+              )}
+              <rect x={a.svgX - chipW/2} y={a.svgY - chipH/2} width={chipW} height={chipH} rx={chipH/2}
+                fill="white" stroke={DIM_C} strokeWidth={sw} />
+              <text x={a.svgX} y={a.svgY} textAnchor="middle" dominantBaseline="central"
+                fontSize={dimFs} fontWeight="700" fill={TXT_C} fontFamily="system-ui,sans-serif">{a.label}</text>
+            </g>
+          )
+        })}
 
-        <text x={W/2} y={-shape.pad*0.45} textAnchor="middle" fontSize={scale*0.045} fill="#94A3B8" letterSpacing="0.1em">REAR WALL</text>
-        <text x={W/2} y={H+shape.pad*0.75} textAnchor="middle" fontSize={scale*0.045} fill="#94A3B8" letterSpacing="0.1em">FRONT · STREET</text>
+        {/* Pushed out to the same clearance as the interactive plan so they
+            never crowd the width2/width3 dimension chips near the rear corners. */}
+        <text x={W/2} y={-shape.pad*0.72} textAnchor="middle" fontSize={scale*0.045} fill="#94A3B8" letterSpacing="0.1em">REAR WALL</text>
+        <text x={W/2} y={H+shape.pad*0.92} textAnchor="middle" fontSize={scale*0.045} fill="#94A3B8" letterSpacing="0.1em">FRONT · STREET</text>
       </svg>
 
       {/* ── Opening schedule ── */}
