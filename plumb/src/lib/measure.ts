@@ -20,11 +20,10 @@ export function buildWorkbook(survey: Survey): XLSX.WorkBook {
     ['Transom windows', transomSummary(survey)],
   ]
   if (survey.floorCount === 3) {
-    summary.push(['3rd-floor footprint', survey.thirdFloorFootprint === 'flat' ? 'Flat (front block)' : 'Same as 2nd floor'])
-    if (survey.thirdFloorFootprint === 'flat') summary.push(['Rooftop deck', survey.thirdFloorRoofDeck ? 'Yes' : 'No'])
+    summary.push(['3rd-floor footprint', survey.thirdFloorFootprint === 'flat' ? 'Flat (bump-out ends at 2nd)' : 'Same as 2nd floor'])
   }
   summary.push([])
-  summary.push(['Floor', 'Area (sq ft)', 'Ceiling height'])
+  summary.push(['Floor', 'Area (sq ft)', 'Floor-to-floor height'])
   for (const a of areas) {
     const ch = survey.ceilingHeights?.[a.key]
     summary.push([a.label, a.sqft, ch ? ftInLabel(ch) : '—'])

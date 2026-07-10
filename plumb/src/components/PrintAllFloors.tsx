@@ -1,8 +1,8 @@
 import { useMemo } from 'react'
-import type { Survey, FloorKey, Opening } from '@/types/survey'
+import type { Survey, FloorKey, FloorData, Opening } from '@/types/survey'
 import { FLOOR_LABEL, floorData, floorKeysFor, ftInToInches, ftInLabel, photoList } from '@/types/survey'
 import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
-import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary, basementLabel, floorFeatureRows } from '@/lib/area'
+import { floorAreas, totalSqft, floorAreaSqft, openingHeightLabel, doorDetailLabel, transomSummary, basementLabel, floorFeatureRows } from '@/lib/area'
 
 const WALL_C  = '#2C3E50'
 const FILL_C  = '#F7F2E8'
@@ -99,55 +99,40 @@ function renderWallStatic(wall: WallSeg, openings: Opening[], wallW: number) {
   return <g key={`wall-${wall.side}`}>{parts}</g>
 }
 
-function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }) {
-  const fd = floorData(survey, floorKey)
-  const shape = useMemo(() => getShapePoints(fd.layout, fd.mirrored, fd.outline), [fd.layout, fd.mirrored, fd.outline])
+// One floor's SVG plan. mode 'outline' draws ONLY the footprint + overall
+// dimensions (clean, no clutter); mode 'detail' draws the openings + interior
+// features but NO dimensions — so the two never overlap on one drawing.
+function FloorPlanDrawing({ fd, shape, mode }: { fd: FloorData; shape: ReturnType<typeof getShapePoints>; mode: 'outline' | 'detail' }) {
   const path = pointsToPath(shape.points)
   const W = shape.width, H = shape.height
   const scale = Math.max(W, H)
   const wallW = scale * 0.03
   const fs = scale * 0.05
   const sw = scale * 0.005
-  const wallList = useMemo(() => buildWalls(shape), [shape])
-  const dims = useMemo(() => getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape, fd.depthOverride ? ftInToInches(fd.depthOverride) : undefined), [fd.layout, fd.mirrored, fd.outline, shape, fd.depthOverride])
-
-  const ceiling = survey.ceilingHeights?.[floorKey]
+  const wallList = buildWalls(shape)
   const feats = fd.interiorFeatures
-  const gapAnns = survey.gapAnnotations?.[floorKey] ?? {}
-  const gapList = Object.entries(gapAnns).filter(([, v]) => ftInToInches(v) > 0)
-  const floorNotesEntries = Object.entries(survey.stepNotes ?? {})
-    .filter(([k]) => k.startsWith(`${floorKey}-`))
-  const floorNotes = floorNotesEntries.filter(([, v]) => v.note?.trim())
+  const dims = mode === 'outline'
+    ? getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape, fd.depthOverride ? ftInToInches(fd.depthOverride) : undefined)
+    : []
 
-  const featureRows = floorFeatureRows(fd)
-  // Every on-site photo captured for this floor — chimney/staircase photos
-  // plus any step-note photos (gap crops, side-openings, partitions) — so the
-  // export always shows what was actually photographed, not just the plan.
-  const floorPhotos = [
-    ...featureRows.flatMap(r => r.photos.map(src => ({ src, label: r.feature }))),
-    ...floorNotesEntries.flatMap(([k, v]) => photoList(v).map(src => ({ src, label: `Step ${k.split('-')[1] ?? ''}`.trim() }))),
-  ]
+  // Ghost — the roofed-over bump-out on a flat 3rd floor (shown faintly behind).
+  const ghost = fd.ghost ? (() => {
+    const gs = getShapePoints(fd.ghost.layout, fd.ghost.mirrored, fd.ghost.outline)
+    const pts = gs.points.map(p => ({ x: p.x, y: p.y + fd.ghost!.offsetY }))
+    return pointsToPath(pts)
+  })() : null
 
   return (
-    <section className="print-page">
-      <div className="print-page-head">
-        <span className="print-logo-sm">Plot</span>
-        <span className="print-addr-sm">{survey.address || 'Property Survey'}</span>
-      </div>
-      <h2 className="print-floor-title">
-        {FLOOR_LABEL[floorKey]}
-        {ceiling && <span className="print-floor-ceil"> · Ceiling {ftInLabel(ceiling)}</span>}
-      </h2>
-      {floorKey === 'f3' && survey.thirdFloorFootprint === 'flat' && (
-        <p className="print-line" style={{ marginTop: 0 }}>
-          Flat footprint — rear bump-out is a roof terrace{survey.thirdFloorRoofDeck ? ' with a rooftop deck' : ''}.
-        </p>
-      )}
+    <svg viewBox={shape.viewBox} preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"
+      className="print-plan-svg">
+      {ghost && <>
+        <path d={ghost} fill="#94A3B8" opacity={0.14} />
+        <path d={ghost} fill="none" stroke="#94A3B8" strokeWidth={wallW*0.6} strokeDasharray={`${scale*0.02} ${scale*0.013}`} opacity={0.8} />
+      </>}
+      <path d={path} fill={FILL_C} stroke="none" />
+      <path d={path} fill="none" stroke={WALL_C} strokeWidth={wallW} strokeLinejoin="miter" />
 
-      <svg viewBox={shape.viewBox} preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"
-        className="print-plan-svg">
-        <path d={path} fill={FILL_C} stroke="none" />
-        <path d={path} fill="none" stroke={WALL_C} strokeWidth={wallW} strokeLinejoin="miter" />
+      {mode === 'detail' && <>
         {/* Chimneys */}
         {feats.chimneys.map(ch => {
           const cx = ch.xPct * W, cy = ch.yPct * H
@@ -194,45 +179,99 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
           const y2 = p.orientation === 'h' ? cy : cy + half
           return <line key={p.id} x1={x1} y1={y1} x2={x2} y2={y2} stroke={WALL_C} strokeWidth={wallW*0.7} strokeLinecap="round" />
         })}
-        {/* Opening symbols — no per-opening measurements */}
+        {/* Opening symbols — measurements live in the schedule table, not here */}
         {wallList.filter(w => fd.openings.some(o => o.wall === w.side)).map(w => renderWallStatic(w, fd.openings, wallW))}
+      </>}
 
-        {/* Overall outline dimensions only. Each label sits on an opaque white
-            pill (matching the interactive editor's dim chips) so it stays
-            legible over its own dashed line/ticks and never merges into
-            neighboring labels or the cardinal REAR WALL/FRONT·STREET text. */}
-        {dims.map(a => {
-          const dimFs = fs * 0.72
-          const chipW = a.label.length * dimFs * 0.62 + dimFs * 1.0
-          const chipH = dimFs * 1.5
-          return (
-            <g key={a.key}>
-              <line x1={a.lx1} y1={a.ly1} x2={a.lx2} y2={a.ly2}
-                stroke={DIM_C} strokeWidth={sw} strokeDasharray={`${scale*0.018} ${scale*0.011}`} />
-              {a.axis === 'h' ? (
-                <>
-                  <line x1={a.lx1} y1={a.ly1 - scale*0.018} x2={a.lx1} y2={a.ly1 + scale*0.018} stroke={DIM_C} strokeWidth={sw} />
-                  <line x1={a.lx2} y1={a.ly2 - scale*0.018} x2={a.lx2} y2={a.ly2 + scale*0.018} stroke={DIM_C} strokeWidth={sw} />
-                </>
-              ) : (
-                <>
-                  <line x1={a.lx1 - scale*0.018} y1={a.ly1} x2={a.lx1 + scale*0.018} y2={a.ly1} stroke={DIM_C} strokeWidth={sw} />
-                  <line x1={a.lx2 - scale*0.018} y1={a.ly2} x2={a.lx2 + scale*0.018} y2={a.ly2} stroke={DIM_C} strokeWidth={sw} />
-                </>
-              )}
-              <rect x={a.svgX - chipW/2} y={a.svgY - chipH/2} width={chipW} height={chipH} rx={chipH/2}
-                fill="white" stroke={DIM_C} strokeWidth={sw} />
-              <text x={a.svgX} y={a.svgY} textAnchor="middle" dominantBaseline="central"
-                fontSize={dimFs} fontWeight="700" fill={TXT_C} fontFamily="system-ui,sans-serif">{a.label}</text>
-            </g>
-          )
-        })}
+      {mode === 'outline' && dims.map(a => {
+        const dimFs = fs * 0.72
+        const chipW = a.label.length * dimFs * 0.62 + dimFs * 1.0
+        const chipH = dimFs * 1.5
+        return (
+          <g key={a.key}>
+            <line x1={a.lx1} y1={a.ly1} x2={a.lx2} y2={a.ly2}
+              stroke={DIM_C} strokeWidth={sw} strokeDasharray={`${scale*0.018} ${scale*0.011}`} />
+            {a.axis === 'h' ? (
+              <>
+                <line x1={a.lx1} y1={a.ly1 - scale*0.018} x2={a.lx1} y2={a.ly1 + scale*0.018} stroke={DIM_C} strokeWidth={sw} />
+                <line x1={a.lx2} y1={a.ly2 - scale*0.018} x2={a.lx2} y2={a.ly2 + scale*0.018} stroke={DIM_C} strokeWidth={sw} />
+              </>
+            ) : (
+              <>
+                <line x1={a.lx1 - scale*0.018} y1={a.ly1} x2={a.lx1 + scale*0.018} y2={a.ly1} stroke={DIM_C} strokeWidth={sw} />
+                <line x1={a.lx2 - scale*0.018} y1={a.ly2} x2={a.lx2 + scale*0.018} y2={a.ly2} stroke={DIM_C} strokeWidth={sw} />
+              </>
+            )}
+            <rect x={a.svgX - chipW/2} y={a.svgY - chipH/2} width={chipW} height={chipH} rx={chipH/2}
+              fill="white" stroke={DIM_C} strokeWidth={sw} />
+            <text x={a.svgX} y={a.svgY} textAnchor="middle" dominantBaseline="central"
+              fontSize={dimFs} fontWeight="700" fill={TXT_C} fontFamily="system-ui,sans-serif">{a.label}</text>
+          </g>
+        )
+      })}
 
-        {/* Pushed out to the same clearance as the interactive plan so they
-            never crowd the width2/width3 dimension chips near the rear corners. */}
-        <text x={W/2} y={-shape.pad*0.72} textAnchor="middle" fontSize={scale*0.045} fill="#94A3B8" letterSpacing="0.1em">REAR WALL</text>
-        <text x={W/2} y={H+shape.pad*0.92} textAnchor="middle" fontSize={scale*0.045} fill="#94A3B8" letterSpacing="0.1em">FRONT · STREET</text>
-      </svg>
+      <text x={W/2} y={-shape.pad*0.72} textAnchor="middle" fontSize={scale*0.045} fill="#94A3B8" letterSpacing="0.1em">REAR WALL</text>
+      <text x={W/2} y={H+shape.pad*0.92} textAnchor="middle" fontSize={scale*0.045} fill="#94A3B8" letterSpacing="0.1em">FRONT · STREET</text>
+    </svg>
+  )
+}
+
+function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }) {
+  const fd = floorData(survey, floorKey)
+  const shape = useMemo(() => getShapePoints(fd.layout, fd.mirrored, fd.outline), [fd.layout, fd.mirrored, fd.outline])
+
+  const height = survey.ceilingHeights?.[floorKey]
+  const gapAnns = survey.gapAnnotations?.[floorKey] ?? {}
+  const gapList = Object.entries(gapAnns).filter(([, v]) => ftInToInches(v) > 0)
+  const floorNotesEntries = Object.entries(survey.stepNotes ?? {})
+    .filter(([k]) => k.startsWith(`${floorKey}-`))
+  const floorNotes = floorNotesEntries.filter(([, v]) => v.note?.trim())
+
+  const featureRows = floorFeatureRows(fd)
+  // Every on-site photo captured for this floor — chimney/staircase photos
+  // plus any step-note photos (gap crops, side-openings, partitions) — so the
+  // export always shows what was actually photographed, not just the plan.
+  const floorPhotos = [
+    ...featureRows.flatMap(r => r.photos.map(src => ({ src, label: r.feature }))),
+    ...floorNotesEntries.flatMap(([k, v]) => photoList(v).map(src => ({ src, label: `Step ${k.split('-')[1] ?? ''}`.trim() }))),
+  ]
+
+  const depthLabel = fd.depthOverride ?? fd.outline.length
+
+  return (
+    <section className="print-page">
+      <div className="print-page-head">
+        <span className="print-logo-sm">Plot</span>
+        <span className="print-addr-sm">{survey.address || 'Property Survey'}</span>
+      </div>
+      <h2 className="print-floor-title">
+        {FLOOR_LABEL[floorKey]}
+        {height && <span className="print-floor-ceil"> · Floor-to-floor {ftInLabel(height)}</span>}
+      </h2>
+      {floorKey === 'f3' && survey.thirdFloorFootprint === 'flat' && (
+        <p className="print-line" style={{ marginTop: 0 }}>
+          Flat footprint — the rear bump-out stops at the 2nd floor (shown as roof).
+        </p>
+      )}
+
+      {/* ── Per-floor snapshot ── */}
+      <table className="print-opening-table">
+        <tbody>
+          <tr><td className="print-feature-label">Footprint</td><td>{ftInLabel(fd.outline.width)} wide × {ftInLabel(depthLabel)} deep</td></tr>
+          <tr><td className="print-feature-label">Floor area</td><td>{floorAreaSqft(survey, floorKey).toLocaleString()} sq ft</td></tr>
+          <tr><td className="print-feature-label">Floor-to-floor height</td><td>{height ? ftInLabel(height) : '—'}</td></tr>
+          <tr><td className="print-feature-label">Openings</td><td>{fd.openings.length || '—'}</td></tr>
+          <tr><td className="print-feature-label">Interior features</td><td>{featureRows.length || '—'}</td></tr>
+        </tbody>
+      </table>
+
+      {/* ── Plan 1 — outline + overall dimensions only ── */}
+      <h3 className="print-section-label">Outline &amp; dimensions</h3>
+      <FloorPlanDrawing fd={fd} shape={shape} mode="outline" />
+
+      {/* ── Plan 2 — openings + interior features (measurements in tables below) ── */}
+      <h3 className="print-section-label">Openings &amp; features</h3>
+      <FloorPlanDrawing fd={fd} shape={shape} mode="detail" />
 
       {/* ── Opening schedule ── */}
       {fd.openings.length > 0 && (
@@ -311,13 +350,36 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
   )
 }
 
+// Short human label for a stepNotes key like "f2-9" → "2nd Floor · Partitions".
+const STEP_NAME: Record<string, string> = {
+  '6': 'Side openings', '7': 'Chimney', '8': 'Staircase', '9': 'Partitions', '10': 'Height',
+}
+function stepNoteLabel(key: string): string {
+  const [floor, step] = key.split('-')
+  const fl = FLOOR_LABEL[floor as FloorKey] ?? floor
+  const st = STEP_NAME[step] ?? `Step ${step}`
+  return `${fl} · ${st}`
+}
+
+// Final page — a complete, everything-in-one-place detail dump: every site
+// photo, and every free-text note/comment captured anywhere in the survey.
 function AppendixPage({ survey }: { survey: Survey }) {
   // Older surveys may still carry named exterior-photo slots; fold them in
   // alongside the current bulk site-photo list so nothing already saved is lost.
   const legacyPhotos = Object.values(survey.exteriorPhotos ?? {}).filter((p): p is string => !!p)
   const photos = [...legacyPhotos, ...(survey.attachments ?? [])]
-  const comments = survey.finalComments || survey.notes
-  if (!photos.length && !comments) return null
+
+  // Consolidate every note the surveyor typed anywhere, labeled by where.
+  const stepNotes = Object.entries(survey.stepNotes ?? {})
+    .filter(([, v]) => v.note?.trim())
+    .map(([k, v]) => ({ label: stepNoteLabel(k), note: v.note.trim() }))
+  const allComments = [
+    ...stepNotes,
+    ...(survey.finalComments?.trim() ? [{ label: 'Further comments', note: survey.finalComments.trim() }] : []),
+    ...(survey.notes?.trim() && survey.notes !== survey.finalComments ? [{ label: 'General notes', note: survey.notes.trim() }] : []),
+  ]
+
+  if (!photos.length && !allComments.length) return null
 
   return (
     <section className="print-page">
@@ -325,7 +387,21 @@ function AppendixPage({ survey }: { survey: Survey }) {
         <span className="print-logo-sm">Plot</span>
         <span className="print-addr-sm">{survey.address || 'Property Survey'}</span>
       </div>
-      <h2 className="print-floor-title">Photos &amp; Notes</h2>
+      <h2 className="print-floor-title">Complete Survey Detail</h2>
+
+      {allComments.length > 0 && (
+        <>
+          <h3 className="print-section-label">All notes &amp; comments</h3>
+          <table className="print-opening-table">
+            <thead><tr><th>Where</th><th>Note</th></tr></thead>
+            <tbody>
+              {allComments.map((c, i) => (
+                <tr key={i}><td className="print-feature-label" style={{ whiteSpace: 'nowrap' }}>{c.label}</td><td>{c.note}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </>
+      )}
 
       {photos.length > 0 && (
         <>
@@ -337,13 +413,6 @@ function AppendixPage({ survey }: { survey: Survey }) {
               </figure>
             ))}
           </div>
-        </>
-      )}
-
-      {comments && (
-        <>
-          <h3 className="print-section-label">Further comments</h3>
-          <p className="print-line">{comments}</p>
         </>
       )}
     </section>
@@ -373,14 +442,14 @@ function SummaryPage({ survey }: { survey: Survey }) {
           <tr><td className="print-feature-label">Transom windows</td><td>{transomSummary(survey)}</td></tr>
           {survey.floorCount === 3 && (
             <tr><td className="print-feature-label">3rd-floor footprint</td>
-              <td>{survey.thirdFloorFootprint === 'flat' ? `Flat (front block)${survey.thirdFloorRoofDeck ? ' · rooftop deck' : ''}` : 'Same as 2nd floor'}</td></tr>
+              <td>{survey.thirdFloorFootprint === 'flat' ? 'Flat (bump-out ends at 2nd)' : 'Same as 2nd floor'}</td></tr>
           )}
         </tbody>
       </table>
 
       <h3 className="print-section-label">Square footage</h3>
       <table className="print-opening-table">
-        <thead><tr><th>Floor</th><th>Area (sq ft)</th><th>Ceiling height</th></tr></thead>
+        <thead><tr><th>Floor</th><th>Area (sq ft)</th><th>Floor-to-floor height</th></tr></thead>
         <tbody>
           {areas.map(a => (
             <tr key={a.key}><td>{a.label}</td><td>{a.sqft.toLocaleString()}</td><td>{ceil(a.key)}</td></tr>
