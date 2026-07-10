@@ -1,5 +1,5 @@
 import type { Survey, FloorKey, FloorData, Opening, FtIn } from '@/types/survey'
-import { floorData, floorKeysFor, FLOOR_LABEL, ftInToInches, ftInLabel, inchesToFtIn } from '@/types/survey'
+import { floorData, floorKeysFor, FLOOR_LABEL, ftInToInches, ftInLabel, inchesToFtIn, photoList } from '@/types/survey'
 import { getShapePoints } from '@/lib/geometry'
 
 // Pure measurement helpers shared by the PDF/print view and the Excel export.
@@ -68,7 +68,7 @@ export interface FeatureRow {
   feature: string
   measurement: string
   detail: string
-  photoUrl?: string
+  photos: string[]
 }
 
 function gapDetail(gapAbove?: FtIn, gapBelow?: FtIn): string {
@@ -87,6 +87,7 @@ export function floorFeatureRows(fd: FloorData): FeatureRow[] {
       feature: 'Vestibule',
       measurement: `${ftInLabel(feat.vestibule.width)} wide × ${ftInLabel(feat.vestibule.depth)} deep`,
       detail: `${feat.vestibule.side ?? 'left'} corner`,
+      photos: [],
     })
   }
 
@@ -95,7 +96,7 @@ export function floorFeatureRows(fd: FloorData): FeatureRow[] {
     feature: chimneys.length > 1 ? `Chimney ${i + 1}` : 'Chimney',
     measurement: `${ftInLabel(c.length)} × ${ftInLabel(c.thickness)}`,
     detail: gapDetail(c.gapAbove, c.gapBelow),
-    photoUrl: c.photoUrl,
+    photos: photoList(c),
   }))
 
   const staircases = feat.staircases ?? []
@@ -107,7 +108,7 @@ export function floorFeatureRows(fd: FloorData): FeatureRow[] {
       feature: `Staircase${staircases.length > 1 ? ` ${i + 1}` : ''} (${s.type})`,
       measurement,
       detail: gapDetail(s.gapAbove, s.gapBelow),
-      photoUrl: s.photoUrl,
+      photos: photoList(s),
     })
   })
 
@@ -116,6 +117,7 @@ export function floorFeatureRows(fd: FloorData): FeatureRow[] {
     feature: `Partition ${i + 1}`,
     measurement: ftInLabel(p.length),
     detail: p.orientation === 'h' ? 'horizontal' : 'vertical',
+    photos: [],
   }))
 
   return rows

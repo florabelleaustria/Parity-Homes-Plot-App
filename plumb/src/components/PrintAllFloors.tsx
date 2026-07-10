@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { Survey, FloorKey, Opening } from '@/types/survey'
-import { FLOOR_LABEL, floorData, floorKeysFor, ftInToInches, ftInLabel } from '@/types/survey'
+import { FLOOR_LABEL, floorData, floorKeysFor, ftInToInches, ftInLabel, photoList } from '@/types/survey'
 import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
 import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary, basementLabel, floorFeatureRows } from '@/lib/area'
 
@@ -121,11 +121,11 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
 
   const featureRows = floorFeatureRows(fd)
   // Every on-site photo captured for this floor — chimney/staircase photos
-  // plus any step-note photo (gap crops, side-openings, partitions) — so the
+  // plus any step-note photos (gap crops, side-openings, partitions) — so the
   // export always shows what was actually photographed, not just the plan.
   const floorPhotos = [
-    ...featureRows.filter(r => r.photoUrl).map(r => ({ src: r.photoUrl!, label: r.feature })),
-    ...floorNotesEntries.filter(([, v]) => v.photoUrl).map(([k, v]) => ({ src: v.photoUrl!, label: k.split('-')[1] ? `Step ${k.split('-')[1]}` : 'Photo' })),
+    ...featureRows.flatMap(r => r.photos.map(src => ({ src, label: r.feature }))),
+    ...floorNotesEntries.flatMap(([k, v]) => photoList(v).map(src => ({ src, label: `Step ${k.split('-')[1] ?? ''}`.trim() }))),
   ]
 
   return (

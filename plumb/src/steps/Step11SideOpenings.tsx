@@ -1,11 +1,10 @@
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { OpeningGapPlan } from '@/components/OpeningGapPlan'
 import { FtInInput } from '@/components/FtInInput'
+import { PhotoStrip } from '@/components/PhotoStrip'
 import { sideOpeningWallSide } from '@/lib/openingPresets'
-import { defaultSideWindow } from '@/types/survey'
-import { compressPhoto } from '@/lib/photo'
-import { Camera, X } from 'lucide-react'
+import { defaultSideWindow, photoList } from '@/types/survey'
 
 /**
  * Side openings on the rear bump-out (F1 only, before the chimney step).
@@ -17,7 +16,6 @@ export function Step11SideOpenings() {
   const { activeFloorData, activeSurvey, activeFloor, activeStep, setSideOpenings, setSideWindow, setStepNote } = useSurveyStore()
   const fd = activeFloorData()
   const survey = activeSurvey()
-  const photoInputRef = useRef<HTMLInputElement>(null)
 
   const [phase, setPhase] = useState<'q1' | 'q2' | 'show' | 'no'>(
     survey?.sideOpenings === true ? 'show' : survey?.sideOpenings === false ? 'no' : 'q1'
@@ -27,16 +25,6 @@ export function Step11SideOpenings() {
   const noteKey = `${activeFloor}-${activeStep}`
   const stepNote = survey.stepNotes?.[noteKey] ?? { note: '' }
   const note = stepNote.note
-  const photoUrl = stepNote.photoUrl
-
-  const onPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      try { setStepNote(noteKey, { ...stepNote, photoUrl: await compressPhoto(file) }) }
-      catch (err) { console.error('Photo failed', err) }
-    }
-    e.target.value = ''
-  }
 
   const YesNo = ({ onYes, onNo }: { onYes: () => void; onNo: () => void }) => (
     <div className="flex gap-3">
@@ -154,22 +142,12 @@ export function Step11SideOpenings() {
         )
       })()}
 
-      {/* On-site photo */}
-      {photoUrl ? (
-        <div className="relative">
-          <img src={photoUrl} alt="Side openings" className="w-full rounded-xl object-cover max-h-48" />
-          <button onClick={() => setStepNote(noteKey, { ...stepNote, photoUrl: undefined })}
-            className="absolute top-2 right-2 flex items-center gap-1 bg-black/55 text-white text-xs font-medium px-2.5 py-1 rounded-lg hover:bg-black/75 transition-colors">
-            <X size={12} /> Remove
-          </button>
-        </div>
-      ) : (
-        <button onClick={() => photoInputRef.current?.click()}
-          className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl border-2 border-dashed border-neutral-300 text-neutral-500 hover:border-plot-400 hover:text-plot-600 transition-colors text-sm font-medium">
-          <Camera size={16} /> Add photo
-        </button>
-      )}
-      <input ref={photoInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPhoto} />
+      {/* On-site photos (any number) */}
+      <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+        <label className="text-sm font-semibold text-neutral-700 mb-2 block">Photos</label>
+        <PhotoStrip photos={photoList(stepNote)} label="Add photo"
+          onChange={photos => setStepNote(noteKey, { ...stepNote, photoUrls: photos, photoUrl: undefined })} />
+      </div>
 
       {/* Additional notes */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4">

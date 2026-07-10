@@ -94,7 +94,8 @@ export interface ChimneyData {
   rotation?: 0 | 90 | 180 | 270
   gapAbove?: FtIn  // annotation: gap above chimney (not to scale)
   gapBelow?: FtIn  // annotation: gap below chimney (not to scale)
-  photoUrl?: string  // on-site photo of the chimney
+  photoUrl?: string     // legacy single photo — read via photoList()
+  photoUrls?: string[]  // on-site photos of the chimney
 }
 
 export interface VestibuleData {
@@ -117,7 +118,8 @@ export interface StaircaseData {
   flipped?: boolean         // mirror the shape horizontally
   gapAbove?: FtIn
   gapBelow?: FtIn
-  photoUrl?: string         // on-site photo of the staircase
+  photoUrl?: string         // legacy single photo — read via photoList()
+  photoUrls?: string[]      // on-site photos of the staircase
 }
 
 /** An interior partition wall — an axis-aligned segment of a measured length,
@@ -184,7 +186,17 @@ export interface FloorData {
 
 export interface StepNote {
   note: string
-  photoUrl?: string
+  photoUrl?: string      // legacy single photo — read via photoList()
+  photoUrls?: string[]   // multiple on-site photos
+}
+
+/** Normalizes the "one or many photos" fields on any feature/step that carries
+ *  photos. Reads the new photoUrls array, falling back to the legacy single
+ *  photoUrl so older saved surveys keep their photo. */
+export function photoList(o: { photoUrls?: string[]; photoUrl?: string } | undefined | null): string[] {
+  if (!o) return []
+  if (o.photoUrls && o.photoUrls.length) return o.photoUrls
+  return o.photoUrl ? [o.photoUrl] : []
 }
 
 // ── Survey ────────────────────────────────────────────────────────

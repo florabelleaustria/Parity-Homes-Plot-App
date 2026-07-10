@@ -3,11 +3,11 @@ import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import type { PlanCtx } from '@/components/FloorPlanSVG'
 import { FtInInput } from '@/components/FtInInput'
+import { PhotoStrip } from '@/components/PhotoStrip'
 import { TransomToggle } from '@/components/TransomToggle'
-import { ftInToInches, inchesToFtIn, ftInLabel } from '@/types/survey'
+import { ftInToInches, inchesToFtIn, ftInLabel, photoList } from '@/types/survey'
 import type { StaircaseData, StaircaseType } from '@/types/survey'
-import { compressPhoto } from '@/lib/photo'
-import { Trash2, ChevronLeft, Plus, Camera, X } from 'lucide-react'
+import { Trash2, ChevronLeft, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const STAIR_C = '#3A5FA3'
@@ -240,8 +240,6 @@ export function Step9Staircase() {
   })
   const [activeId, setActiveId] = useState<string|null>(null)
   const planDimsRef = useRef<{ W: number; H: number }|null>(null)
-  const photoInputRef = useRef<HTMLInputElement>(null)
-  const photoTargetRef = useRef<string|null>(null)
 
   if (!fd) return null
   const staircases = fd.interiorFeatures.staircases ?? []
@@ -261,20 +259,6 @@ export function Step9Staircase() {
     setPhase('edit')
   }
   const patch = (p: Partial<Omit<StaircaseData,'id'>>) => { if (active) updateStaircase(active.id, p) }
-  const triggerPhotoFor = (id: string) => {
-    photoTargetRef.current = id
-    photoInputRef.current?.click()
-  }
-  const onStairPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    const targetId = photoTargetRef.current
-    if (file && targetId) {
-      try { updateStaircase(targetId, { photoUrl: await compressPhoto(file) }) }
-      catch (err) { console.error('Photo failed', err) }
-    }
-    e.target.value = ''
-    photoTargetRef.current = null
-  }
   // Switch type, resetting to that type's typical dimensions.
   const setType = (type: StaircaseType) => {
     const d = TYPE_DEFAULTS[type]
@@ -429,22 +413,12 @@ export function Step9Staircase() {
           )}
         </div>
 
-        {/* On-site photo */}
-        {active.photoUrl ? (
-          <div className="relative">
-            <img src={active.photoUrl} alt="Staircase" className="w-full rounded-xl object-cover max-h-48" />
-            <button onClick={() => patch({ photoUrl: undefined })}
-              className="absolute top-2 right-2 flex items-center gap-1 bg-black/55 text-white text-xs font-medium px-2.5 py-1 rounded-lg hover:bg-black/75 transition-colors">
-              <X size={12} /> Remove
-            </button>
-          </div>
-        ) : (
-          <button onClick={() => triggerPhotoFor(active.id)}
-            className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl border-2 border-dashed border-neutral-300 text-neutral-500 hover:border-plot-400 hover:text-plot-600 transition-colors text-sm font-medium">
-            <Camera size={16} /> Add staircase photo
-          </button>
-        )}
-        <input ref={photoInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onStairPhoto} />
+        {/* On-site photos (any number) */}
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold text-neutral-700">Photos</h3>
+          <PhotoStrip photos={photoList(active)} label="Add staircase photo"
+            onChange={photos => patch({ photoUrls: photos, photoUrl: undefined })} />
+        </div>
 
         {/* Navigation */}
         <div className="flex gap-2">
@@ -519,8 +493,8 @@ export function Step9Staircase() {
         <div className="flex flex-col gap-2">
           {staircases.map((sc, i) => (
             <div key={sc.id} className="flex flex-col bg-white border border-neutral-200 rounded-xl overflow-hidden">
-              {sc.photoUrl && (
-                <img src={sc.photoUrl} alt="Staircase" className="w-full object-cover max-h-36" />
+              {photoList(sc)[0] && (
+                <img src={photoList(sc)[0]} alt="Staircase" className="w-full object-cover max-h-36" />
               )}
               <div className="flex items-center justify-between px-4 py-2.5">
                 <div>
@@ -529,13 +503,10 @@ export function Step9Staircase() {
                   </span>
                   <p className="text-xs text-neutral-400 mt-0.5">
                     {ftInLabel(sc.width)} wide · {ftInLabel(sc.length)} long
+                    {photoList(sc).length > 0 ? ` · ${photoList(sc).length} photo${photoList(sc).length > 1 ? 's' : ''}` : ''}
                   </p>
                 </div>
                 <div className="flex gap-1">
-                  <button onClick={() => triggerPhotoFor(sc.id)}
-                    className="p-1.5 text-neutral-400 hover:text-plot-600 transition-colors" title="Add photo">
-                    <Camera size={14} />
-                  </button>
                   <button onClick={() => { setActiveId(sc.id); setPhase('edit') }}
                     className="px-3 py-1.5 text-xs text-plot-600 border border-plot-200 rounded-lg hover:bg-plot-50 transition-colors font-medium">
                     Edit
@@ -580,9 +551,6 @@ export function Step9Staircase() {
           className="w-full mt-2 border border-neutral-300 rounded-xl px-3 py-2.5 text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-plot-300 focus:border-plot-400 transition-all bg-white resize-none"
         />
       </div>
-
-      {/* Shared hidden file input (used by camera buttons in each staircase row) */}
-      <input ref={photoInputRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onStairPhoto} />
     </div>
   )
 }
