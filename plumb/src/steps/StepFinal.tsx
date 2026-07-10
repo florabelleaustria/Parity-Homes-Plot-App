@@ -1,12 +1,6 @@
 import { useRef } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
-import { Camera, X, Paperclip } from 'lucide-react'
-
-const PHOTO_VIEWS = [
-  { key: 'facade' as const, label: 'Facade',    desc: 'Front street-facing view' },
-  { key: 'rear'   as const, label: 'Rear',      desc: 'Rear of the building' },
-  { key: 'side'   as const, label: 'Side',      desc: 'Side elevation (if applicable)' },
-]
+import { Camera, X } from 'lucide-react'
 
 function compressPhoto(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -31,26 +25,15 @@ function compressPhoto(file: File): Promise<string> {
 }
 
 export function StepFinal() {
-  const { activeSurvey, setExteriorPhoto, addAttachment, removeAttachment, setFinalComments } = useSurveyStore()
+  const { activeSurvey, addAttachment, removeAttachment, setFinalComments } = useSurveyStore()
   const survey = activeSurvey()
-  const fileRefs = useRef<Partial<Record<string, HTMLInputElement | null>>>({})
-  const attachRef = useRef<HTMLInputElement | null>(null)
+  const photoRef = useRef<HTMLInputElement | null>(null)
 
   if (!survey) return null
 
-  const photos      = survey.exteriorPhotos   ?? {}
-  const attachments = survey.attachments      ?? []
+  const photos = survey.attachments ?? []
 
-  const handlePhoto = async (view: 'facade' | 'rear' | 'side', e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
-    try {
-      setExteriorPhoto(view, await compressPhoto(file))
-    } catch { /* ignore compression errors */ }
-    e.target.value = ''
-  }
-
-  const handleAttachments = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handlePhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
     for (const file of files) {
       try { addAttachment(await compressPhoto(file)) }
@@ -63,78 +46,20 @@ export function StepFinal() {
     <div className="flex flex-col gap-7">
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Final Details</h2>
-        <p className="text-sm text-neutral-500 mt-0.5">Exterior photos, attachments and notes before finishing.</p>
+        <p className="text-sm text-neutral-500 mt-0.5">Site photos and any further comments before finishing.</p>
       </div>
 
-      {/* ── Exterior photos ──────────────────────────────────────── */}
+      {/* ── Site & property photos (optional, bulk, no fixed slots) ── */}
       <div>
-        <h3 className="text-sm font-semibold text-neutral-800 mb-1">Exterior Photos</h3>
+        <h3 className="text-sm font-semibold text-neutral-800 mb-1">Site Photos <span className="font-normal text-neutral-400">(optional)</span></h3>
         <p className="text-xs text-neutral-400 mb-3">
-          Upload photos of facade, rear, and side where applicable.
+          Upload any photos of the site or property — facade, rear, side, interior, whatever's useful. Add as many as you like.
         </p>
-        <div className="flex flex-col gap-3">
-          {PHOTO_VIEWS.map(({ key, label, desc }) => (
-            <div key={key} className="bg-white border border-neutral-200 rounded-xl overflow-hidden">
-              {photos[key] ? (
-                <div className="relative">
-                  <img src={photos[key]} alt={label} className="w-full max-h-52 object-cover" />
-                  {/* Overlay controls */}
-                  <div className="absolute top-2 right-2 flex gap-1.5">
-                    <button
-                      onClick={() => fileRefs.current[key]?.click()}
-                      className="flex items-center gap-1 bg-black/55 text-white text-xs font-medium px-2.5 py-1 rounded-lg"
-                    >
-                      <Camera size={12} /> Replace
-                    </button>
-                    <button
-                      onClick={() => setExteriorPhoto(key, undefined)}
-                      className="bg-black/55 text-white p-1 rounded-lg"
-                    >
-                      <X size={14} />
-                    </button>
-                  </div>
-                  <div className="px-3 py-2 border-t border-neutral-100">
-                    <p className="text-xs font-semibold text-neutral-700">{label}</p>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  onClick={() => fileRefs.current[key]?.click()}
-                  className="w-full flex items-center gap-3 px-4 py-4 text-left hover:bg-neutral-50 transition-colors"
-                >
-                  <div className="w-10 h-10 rounded-xl bg-neutral-100 flex items-center justify-center flex-shrink-0">
-                    <Camera size={18} className="text-neutral-400" />
-                  </div>
-                  <div>
-                    <p className="text-sm font-semibold text-neutral-800">{label}</p>
-                    <p className="text-xs text-neutral-400">{desc}</p>
-                  </div>
-                </button>
-              )}
-              <input
-                ref={el => { fileRefs.current[key] = el }}
-                type="file"
-                accept="image/*"
-                capture="environment"
-                className="hidden"
-                onChange={e => handlePhoto(key, e)}
-              />
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* ── Additional attachments (optional) ────────────────────── */}
-      <div>
-        <h3 className="text-sm font-semibold text-neutral-800 mb-1">Additional Attachments <span className="font-normal text-neutral-400">(optional)</span></h3>
-        <p className="text-xs text-neutral-400 mb-3">
-          Any extra photos worth keeping — interior shots, details, anything else.
-        </p>
-        {attachments.length > 0 && (
+        {photos.length > 0 && (
           <div className="grid grid-cols-3 gap-2 mb-3">
-            {attachments.map((src, i) => (
+            {photos.map((src, i) => (
               <div key={i} className="relative rounded-xl overflow-hidden border border-neutral-200">
-                <img src={src} alt={`Attachment ${i + 1}`} className="w-full h-24 object-cover" />
+                <img src={src} alt={`Site photo ${i + 1}`} className="w-full h-24 object-cover" />
                 <button
                   onClick={() => removeAttachment(i)}
                   className="absolute top-1 right-1 bg-black/55 text-white p-1 rounded-lg"
@@ -146,19 +71,19 @@ export function StepFinal() {
           </div>
         )}
         <button
-          onClick={() => attachRef.current?.click()}
+          onClick={() => photoRef.current?.click()}
           className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-neutral-300 text-neutral-500 hover:border-plot-400 hover:text-plot-600 transition-colors"
         >
-          <Paperclip size={16} />
-          <span className="text-sm font-semibold">Add attachment</span>
+          <Camera size={16} />
+          <span className="text-sm font-semibold">Add photos</span>
         </button>
         <input
-          ref={attachRef}
+          ref={photoRef}
           type="file"
           accept="image/*"
           multiple
           className="hidden"
-          onChange={handleAttachments}
+          onChange={handlePhotos}
         />
       </div>
 

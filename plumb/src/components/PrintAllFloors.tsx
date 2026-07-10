@@ -272,11 +272,12 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
 }
 
 function AppendixPage({ survey }: { survey: Survey }) {
-  const photos = survey.exteriorPhotos ?? {}
-  const photoEntries = (['facade', 'rear', 'side'] as const).filter(k => photos[k])
-  const attachments = survey.attachments ?? []
+  // Older surveys may still carry named exterior-photo slots; fold them in
+  // alongside the current bulk site-photo list so nothing already saved is lost.
+  const legacyPhotos = Object.values(survey.exteriorPhotos ?? {}).filter((p): p is string => !!p)
+  const photos = [...legacyPhotos, ...(survey.attachments ?? [])]
   const comments = survey.finalComments || survey.notes
-  if (!photoEntries.length && !attachments.length && !comments) return null
+  if (!photos.length && !comments) return null
 
   return (
     <section className="print-page">
@@ -286,27 +287,13 @@ function AppendixPage({ survey }: { survey: Survey }) {
       </div>
       <h2 className="print-floor-title">Photos &amp; Notes</h2>
 
-      {photoEntries.length > 0 && (
+      {photos.length > 0 && (
         <>
-          <h3 className="print-section-label">Exterior photos</h3>
+          <h3 className="print-section-label">Site photos</h3>
           <div className="print-photo-grid">
-            {photoEntries.map(k => (
-              <figure key={k} className="print-photo">
-                <img src={photos[k]} alt={k} />
-                <figcaption>{k}</figcaption>
-              </figure>
-            ))}
-          </div>
-        </>
-      )}
-
-      {attachments.length > 0 && (
-        <>
-          <h3 className="print-section-label">Additional attachments</h3>
-          <div className="print-photo-grid">
-            {attachments.map((src, i) => (
+            {photos.map((src, i) => (
               <figure key={i} className="print-photo">
-                <img src={src} alt={`Attachment ${i + 1}`} />
+                <img src={src} alt={`Site photo ${i + 1}`} />
               </figure>
             ))}
           </div>
