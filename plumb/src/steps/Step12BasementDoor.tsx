@@ -108,10 +108,11 @@ export function Step12BasementDoor() {
       {/* Static plan preview — fitted so it reads large without zooming */}
       <FloorPlanSVG fd={fd} fit />
 
-      {/* Basement floor-to-ceiling height */}
+      {/* Basement floor-to-floor height (finish floor → 1st-floor finish floor) */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4">
-        <h3 className="text-sm font-semibold text-neutral-900 mb-2">Basement floor-to-ceiling height</h3>
-        <FtInInput compact label="Height" value={survey.ceilingHeights?.basement ?? emptyFtIn()}
+        <h3 className="text-sm font-semibold text-neutral-900 mb-2">Floor-to-floor height</h3>
+        <p className="text-xs text-neutral-400 mb-2">Basement finish floor → 1st-floor finish floor.</p>
+        <FtInInput compact label="Floor-to-floor" value={survey.ceilingHeights?.basement ?? emptyFtIn()}
           onChange={v => setCeilingHeight('basement', v)} />
       </div>
 

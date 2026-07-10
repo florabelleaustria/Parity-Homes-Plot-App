@@ -200,7 +200,7 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     // Non-F1 floors open on a plan overview (step 6) before the Chimney step (7).
     // (Step 6 is Side Openings on F1, the floor-plan intro on upper floors.)
     setFloor: (floor) => set({ activeFloor: floor, activeStep: floor === 'f1' ? 1 : 6 }),
-    nextStep: () => set(s => ({ activeStep: Math.min(s.activeStep + 1, 9) })),
+    nextStep: () => set(s => ({ activeStep: Math.min(s.activeStep + 1, 10) })),
     prevStep: () => set(s => ({ activeStep: Math.max(s.activeStep - 1, 1) })),
 
     setAddress: (address) => mutate(s => ({ ...s, address })),

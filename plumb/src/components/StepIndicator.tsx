@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils'
 import type { Layout } from '@/types/survey'
 
 // The 1st-floor drawing steps only — the setup (name/address/layout) lives in the
-// "General" tab, and Final is reached after the last floor. Steps 2..9.
+// "General" tab, and Final is reached after the last floor. Steps 2..10.
 const STEPS: { step: number; label: string }[] = [
   { step: 2, label: 'Orient' },
   { step: 3, label: 'Outline' },
@@ -12,6 +12,7 @@ const STEPS: { step: number; label: string }[] = [
   { step: 7, label: 'Chimney' },
   { step: 8, label: 'Staircase' },
   { step: 9, label: 'Walls' },
+  { step: 10, label: 'Height' },
 ]
 
 interface StepIndicatorProps {

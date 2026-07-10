@@ -13,6 +13,7 @@ import { Step10Partitions } from '@/steps/Step10Partitions'
 import { Step11SideOpenings } from '@/steps/Step11SideOpenings'
 import { Step12BasementDoor } from '@/steps/Step12BasementDoor'
 import { StepFloorIntro } from '@/steps/StepFloorIntro'
+import { StepFloorHeight } from '@/steps/StepFloorHeight'
 import { StepFinal } from '@/steps/StepFinal'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
 import { ArrowLeft, ArrowRight, LogOut } from 'lucide-react'
@@ -22,7 +23,7 @@ import { cn } from '@/lib/utils'
 
 // Step map (1-based, F1):
 //   1 General (setup) · 2 Orient · 3 Outline · 4 Front Door · 5 Rear Door · 6 Side Openings
-//   · 7 Chimney · 8 Staircase · 9 Partitions · 10 Final
+//   · 7 Chimney · 8 Staircase · 9 Partitions · 10 Floor-to-floor height · 11 Final
 // Step 1 is the "General" tab (name/address/structure/layout); Side Openings (6)
 // is F1-only and skipped on flatback. Non-F1 floors open on a plan overview (6).
 const FRONTDOOR_STEP = 4
@@ -32,7 +33,8 @@ const FLOORINTRO_STEP = 6   // upper floors reuse step 6 as the plan overview
 const CHIMNEY_STEP   = 7
 const STAIRCASE_STEP = 8
 const PARTITION_STEP = 9
-const FINAL_STEP     = 10
+const HEIGHT_STEP    = 10   // floor-to-floor height — its own screen, per floor
+const FINAL_STEP     = 11
 
 function StepContent({ step, layout }: { step: number; layout: string }) {
   if (step === 1)               return <Step1Layout />
@@ -44,6 +46,7 @@ function StepContent({ step, layout }: { step: number; layout: string }) {
   if (step === CHIMNEY_STEP)    return <Step8Chimney />
   if (step === STAIRCASE_STEP)  return <Step9Staircase />
   if (step === PARTITION_STEP)  return <Step10Partitions />
+  if (step === HEIGHT_STEP)     return <StepFloorHeight />
   if (step === FINAL_STEP)      return <StepFinal />
   return null
 }
@@ -111,9 +114,11 @@ export function SurveyPage() {
     stepIncomplete = !answered(fd.interiorFeatures.noStaircases, (fd.interiorFeatures.staircases ?? []).length)
     incompleteMessage = 'Answer the staircase question to continue'
   } else if (activeStep === PARTITION_STEP && fd) {
-    const partAnswered = answered(fd.interiorFeatures.noPartitions, (fd.interiorFeatures.partitions ?? []).length)
-    stepIncomplete = !partAnswered || !ceilingSet(activeFloor)
-    incompleteMessage = !partAnswered ? 'Answer the partitions question to continue' : 'Enter the ceiling height to continue'
+    stepIncomplete = !answered(fd.interiorFeatures.noPartitions, (fd.interiorFeatures.partitions ?? []).length)
+    incompleteMessage = 'Answer the partitions question to continue'
+  } else if (activeStep === HEIGHT_STEP) {
+    stepIncomplete = !ceilingSet(activeFloor)
+    incompleteMessage = 'Enter the floor-to-floor height to continue'
   }
 
   // Top section tabs: General · 1st · Basement · 2nd · 3rd
@@ -157,10 +162,11 @@ export function SurveyPage() {
       // Flatback has no rear bump-out → skip Side Openings (rear door → chimney)
       if (layout === 'flatback' && activeStep === REARDOOR_STEP) { setStep(CHIMNEY_STEP); return }
     }
-    // Chimney → Staircase → Partitions, then next floor or Final (every floor).
-    if (activeStep < PARTITION_STEP) { nextStep(); return }
-    // Leaving Partitions = this floor is done. Mark it saved/complete (data is
-    // already persisted continuously — this is a visible checkpoint so the
+    // Chimney → Staircase → Partitions → Floor-to-floor height, then next floor
+    // or Final (every floor).
+    if (activeStep < HEIGHT_STEP) { nextStep(); return }
+    // Leaving the height step = this floor is done. Mark it saved/complete (data
+    // is already persisted continuously — this is a visible checkpoint so the
     // surveyor knows this floor's inputs are locked in) before moving on.
     setFloorLocked(activeFloor, true)
     const next = keys[floorIdx + 1]
@@ -170,9 +176,9 @@ export function SurveyPage() {
 
   const handlePrev = () => {
     if (onFinal) {
-      // Go back to last floor's partitions step
+      // Go back to the last floor's height step (its final per-floor screen)
       setFloor(keys[keys.length - 1])
-      setStep(PARTITION_STEP)
+      setStep(HEIGHT_STEP)
       return
     }
     if (onBasement) { setFloor('f1'); setStep(PARTITION_STEP); return }
@@ -193,9 +199,9 @@ export function SurveyPage() {
     ? 'Finish Survey'
     : onBasement
       ? 'Finish Basement'
-      : isLastFloor && activeStep === PARTITION_STEP
+      : isLastFloor && activeStep === HEIGHT_STEP
         ? 'Final Details'
-        : activeStep === PARTITION_STEP
+        : activeStep === HEIGHT_STEP
           ? `Finish ${FLOOR_LABEL[activeFloor]}`
           : 'Next'
 
@@ -253,12 +259,15 @@ export function SurveyPage() {
           <StepFloorIntro />
         ) : (
           <div className="flex flex-col gap-3">
-            <p className="text-xs text-neutral-500">
-              {FLOOR_LABEL[activeFloor]} shares the same footprint as Floor 1.
-            </p>
+            {activeStep !== HEIGHT_STEP && (
+              <p className="text-xs text-neutral-500">
+                {FLOOR_LABEL[activeFloor]} shares the same footprint as Floor 1.
+              </p>
+            )}
             {activeStep === CHIMNEY_STEP   && <Step8Chimney />}
             {activeStep === STAIRCASE_STEP && <Step9Staircase />}
             {activeStep === PARTITION_STEP && <Step10Partitions />}
+            {activeStep === HEIGHT_STEP    && <StepFloorHeight />}
           </div>
         )}
       </main>
