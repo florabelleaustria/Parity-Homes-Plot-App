@@ -1,10 +1,9 @@
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { Logo } from '@/components/Logo'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
-import { FinalFloorPlan } from '@/components/FinalFloorPlan'
-import { Home, FileDown, DoorOpen, AppWindow, Flame, Pencil, Mail, FileSpreadsheet } from 'lucide-react'
+import { Home, FileDown, Pencil, Mail, FileSpreadsheet, Eye } from 'lucide-react'
 import { floorKeysFor, floorData, FLOOR_LABEL, ftInLabel } from '@/types/survey'
-import type { Survey, FloorKey } from '@/types/survey'
+import type { Survey } from '@/types/survey'
 import { exportExcel } from '@/lib/measure'
 
 // Plain-text survey summary for the email body (no backend — mailto only).
@@ -31,68 +30,11 @@ function buildEmailBody(survey: Survey): string {
   return lines.join('\n')
 }
 
-function FloorSummary({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }) {
-  const fd = floorData(survey, floorKey)
-  const doors   = fd.openings.filter(o => o.type === 'door')
-  const windows = fd.openings.filter(o => o.type === 'window')
-  const features = fd.interiorFeatures
-  const chimneys = features.chimneys.filter(c => typeof c.xPct === 'number')
-
-  return (
-    <div className="bg-white rounded-2xl border border-neutral-200 overflow-hidden">
-      {/* Floor header */}
-      <div className="px-4 py-3 border-b border-neutral-100 flex items-center justify-between">
-        <h3 className="text-sm font-semibold text-neutral-900">{FLOOR_LABEL[floorKey]}</h3>
-        <span className="text-xs text-neutral-400">
-          {fd.openings.length === 0 ? 'No openings' : `${fd.openings.length} opening${fd.openings.length !== 1 ? 's' : ''}`}
-        </span>
-      </div>
-
-      {/* Full dimensioned plan */}
-      <div className="px-3 py-4 bg-neutral-50 border-b border-neutral-100">
-        <FinalFloorPlan survey={survey} floorKey={floorKey} />
-      </div>
-
-      {/* Feature tags */}
-      {(doors.length > 0 || windows.length > 0 || features.vestibule || chimneys.length > 0 || (features.staircases ?? []).length > 0) && (
-        <div className="px-4 py-3 flex flex-wrap gap-2">
-          {doors.length > 0 && (
-            <span className="flex items-center gap-1 text-xs bg-plot-50 text-plot-700 border border-plot-100 px-2.5 py-1 rounded-full font-medium">
-              <DoorOpen size={11} /> {doors.length} door{doors.length !== 1 ? 's' : ''}
-            </span>
-          )}
-          {windows.length > 0 && (
-            <span className="flex items-center gap-1 text-xs bg-blue-50 text-blue-700 border border-blue-100 px-2.5 py-1 rounded-full font-medium">
-              <AppWindow size={11} /> {windows.length} window{windows.length !== 1 ? 's' : ''}
-            </span>
-          )}
-          {features.vestibule && (
-            <span className="flex items-center gap-1 text-xs bg-orange-50 text-orange-700 border border-orange-100 px-2.5 py-1 rounded-full font-medium">
-              Vestibule {ftInLabel(features.vestibule.width)} × {ftInLabel(features.vestibule.depth)}
-            </span>
-          )}
-          {chimneys.length > 0 && (
-            <span className="flex items-center gap-1 text-xs bg-neutral-100 text-neutral-700 border border-neutral-200 px-2.5 py-1 rounded-full font-medium">
-              <Flame size={11} /> {chimneys.length} chimney{chimneys.length !== 1 ? 's' : ''}
-            </span>
-          )}
-          {(features.staircases ?? []).map(sc => (
-            <span key={sc.id} className="flex items-center gap-1 text-xs bg-indigo-50 text-indigo-700 border border-indigo-100 px-2.5 py-1 rounded-full font-medium capitalize">
-              {sc.type} staircase
-            </span>
-          ))}
-        </div>
-      )}
-    </div>
-  )
-}
-
 // ── Main completion page ────────────────────────────────────────────
 
 export function CompletionPage() {
   const { goHome, openSurvey, activeSurvey } = useSurveyStore()
   const survey = activeSurvey()
-  const keys = survey ? floorKeysFor(survey) : []
   const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
 
   const emailSurvey = () => {
@@ -129,17 +71,16 @@ export function CompletionPage() {
           </div>
         </div>
 
-        {/* Floor reviews */}
-        <main className="flex-1 max-w-2xl mx-auto w-full px-4 py-5 flex flex-col gap-4">
-          {survey && keys.map(k => (
-            <FloorSummary key={k} survey={survey} floorKey={k} />
-          ))}
+        {/* PDF preview — exactly what will export */}
+        <main className="flex-1 max-w-3xl mx-auto w-full px-4 py-5">
+          <div className="flex items-center gap-2 mb-3 text-xs text-neutral-500">
+            <Eye size={14} className="text-plot-500" />
+            <span>Preview of your export — this is exactly what the PDF will contain. Review it, then export below.</span>
+          </div>
 
-          {/* Notes */}
-          {survey?.notes && (
-            <div className="bg-white rounded-2xl border border-neutral-200 px-4 py-3">
-              <p className="text-xs font-semibold text-neutral-500 uppercase tracking-wide mb-1">Field Notes</p>
-              <p className="text-sm text-neutral-700 whitespace-pre-wrap">{survey.notes}</p>
+          {survey && (
+            <div className="pdf-preview">
+              <PrintAllFloors survey={survey} />
             </div>
           )}
 
