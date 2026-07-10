@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback, useRef, type RefObject } from 'react'
 import type { FloorData, Opening } from '@/types/survey'
 import { ftInToInches } from '@/types/survey'
 import { getDimAnnotations } from '@/lib/geometry'
-import { getShapePoints, pointsToPath, pWallMetrics } from '@/lib/geometry'
+import { getShapePoints, pointsToPath } from '@/lib/geometry'
 import { buildWalls } from '@/lib/planUtils'
 import type { WallSeg } from '@/lib/planUtils'
 import { CadGrid } from '@/components/CadGrid'
@@ -154,29 +154,10 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
   const path = pointsToPath(shape.points)
   const wallList = useMemo(() => buildWalls(shape), [shape])
 
-  // Optional ghost outline (e.g. the rear bump-out that ends at the floor below).
-  // The front-block portion ends up hidden under this floor's own opaque fill
-  // (drawn on top), so only the sliver behind the rear wall — the old wing/
-  // notch — is actually visible, reading as "roof" behind the real floor.
-  const ghost = useMemo(() => {
-    if (!fd.ghost) return null
-    const { layout, mirrored, outline, offsetY } = fd.ghost
-    const gs = getShapePoints(layout, mirrored, outline)
-    const pts = gs.points.map(p => ({ x: p.x, y: p.y + offsetY }))
-    // Centre the "ROOF" label on the visible sliver itself (the wing/notch),
-    // not the whole floor's width — they rarely share the same width.
-    let labelX = gs.width / 2
-    if (layout === 'p-wall') {
-      const { W, wWing } = pWallMetrics(outline)
-      labelX = mirrored ? W - wWing / 2 : wWing / 2
-    } else if (layout === 'l-wall') {
-      // Deep side (the roof sliver) is OPPOSITE the notch: left when
-      // non-mirrored (notch at rear-right), right when mirrored.
-      const nW = Math.max(ftInToInches(outline.width2), 0) || gs.width * 0.4
-      labelX = mirrored ? (gs.width + nW) / 2 : (gs.width - nW) / 2
-    }
-    return { path: pointsToPath(pts), minY: Math.min(...pts.map(p => p.y)), labelX }
-  }, [fd.ghost])
+  // Optional roof box — the rear bump-out that stops at the floor below, drawn
+  // as a distinct faint box ABOVE this floor's rear wall (fd.ghost is an
+  // explicit polygon in this floor's coords; see flatRoofGhost).
+  const ghost = fd.ghost ?? null
 
   const W = shape.width, H = shape.height
   const scale = Math.max(W, H)
@@ -387,12 +368,10 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
               <path d={ghost.path} fill="#94A3B8" stroke="none" opacity={0.16} />
               <path d={ghost.path} fill="none" stroke="#94A3B8" strokeWidth={wallW * 0.7}
                 strokeDasharray={`${scale * 0.02} ${scale * 0.014}`} strokeLinejoin="miter" opacity={0.85} />
-              {ghost.minY < -1 && (
-                <text x={ghost.labelX} y={ghost.minY / 2} textAnchor="middle" dominantBaseline="central"
-                  fontSize={fs * 0.7} fill="#64748B" letterSpacing="0.08em" fontFamily="system-ui,sans-serif">
-                  ROOF
-                </text>
-              )}
+              <text x={ghost.labelX} y={ghost.labelY} textAnchor="middle" dominantBaseline="central"
+                fontSize={fs * 0.7} fill="#64748B" letterSpacing="0.08em" fontFamily="system-ui,sans-serif">
+                ROOF
+              </text>
             </g>
           )}
           {/* Floor fill — also acts as tap-to-place target when onPlanClick is set */}
@@ -434,7 +413,7 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
           {!mini && !cropWall && <text x={W / 2} y={H + shape.pad * 0.92} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">FRONT · STREET</text>}
 
           {/* Outline dimension annotations — always shown for spatial reference */}
-          {(!mini || showDims) && getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape, fd.depthOverride ? ftInToInches(fd.depthOverride) : undefined).map(a => {
+          {(!mini || showDims) && getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape).map(a => {
             const dimColor = '#94A3B8'
             const txtColor = '#64748B'
             const sw = scale * 0.005

@@ -1,4 +1,4 @@
-import { pWallFrontBlockDepth } from '@/lib/geometry'
+import { pWallFrontBlockDepth, pWallMetrics, pointsToPath } from '@/lib/geometry'
 
 export type Layout = 'flatback' | 'l-wall' | 'p-wall'
 export type WallSide = string   // 'front'|'rear'|'left'|'right' + 'step-N' for connectors
@@ -170,16 +170,12 @@ export interface FloorData {
   /** Annotated wall-segment gaps (window-to-window, window-to-corner) keyed
    *  by a stable segment id — see OpeningGapPlan. Not to scale. */
   gapAnnotations?: Record<string, FtIn>
-  /** A faint outline drawn behind this floor (e.g. the rear bump-out that stops
-   *  at the floor below, shown as roof). offsetY shifts it into this floor's
-   *  coordinate system so the front walls align. */
-  ghost?: { layout: Layout; mirrored: boolean; outline: OutlineDimensions; offsetY: number }
-  /** Overrides the depth (length) dimension LABEL + line span without changing
-   *  the drawn floor. Used by the flat 3rd floor: the solid floor is only the
-   *  front block, but the depth measured (floor + the roof behind it) is the
-   *  building's full Length 1, so the dimension reads that and spans the whole
-   *  footprint incl. the ghost roof. */
-  depthOverride?: FtIn
+  /** A faint "roof" region drawn ABOVE this floor's rear wall (negative y) — the
+   *  bump-out that stops at the floor below. An explicit polygon so the solid
+   *  floor stays a clean rectangle and the roof reads as a separate box behind
+   *  it. `minY` (negative) is how far above the rear wall it reaches, so the
+   *  view can include it. */
+  ghost?: { path: string; labelX: number; labelY: number; minY: number }
 }
 
 // ── Step notes ────────────────────────────────────────────────────
@@ -298,22 +294,47 @@ export function floorKeysFor(survey: Survey): FloorKey[] {
 }
 
 /**
- * 3rd-floor "flat" footprint: a plain rectangle covering just the full-width
- * FRONT BLOCK — the rear bump-out (wing/notch) stops at the 2nd floor and is
- * drawn as a roof behind this floor instead (see the `ghost` field this feeds
- * into `floorData()`), never as walkable floor space.
- *  · p-wall  — front-block depth, computed the same way the outline shape
- *              itself resumes full width (pWallFrontBlockDepth), so the real
- *              floor's rear wall always lines up exactly with the roof edge.
+ * 3rd-floor "flat" footprint: a plain full-width rectangle covering the FRONT
+ * BLOCK the surveyor kept — the rear bump-out (wing/notch) stops at the 2nd
+ * floor and is drawn as a separate roof box behind this floor (see
+ * flatRoofGhost), never as walkable floor space.
+ *  · p-wall  — the entered front-block depth (length2); falls back to the
+ *              geometric front block when it wasn't entered.
  *  · l-wall  — length minus the rear notch depth (length2).
+ * The DEPTH dimension therefore sits on the solid floor and reads this value.
  */
 export function thirdFloorFlatOutline(survey: Survey): OutlineDimensions {
   const L  = ftInToInches(survey.outline.length)
   const L2 = ftInToInches(survey.outline.length2)
   let flatLen = L
-  if (survey.layout === 'p-wall')      flatLen = pWallFrontBlockDepth(survey.outline)
+  if (survey.layout === 'p-wall')      flatLen = L2 > 0 ? L2 : pWallFrontBlockDepth(survey.outline)
   else if (survey.layout === 'l-wall') flatLen = L - (L2 > 0 ? L2 : L * 0.3)
-  return { ...emptyOutline(), width: survey.outline.width, length: inchesToFtIn(Math.round(Math.max(flatLen, 60))) }
+  return { ...emptyOutline(), width: survey.outline.width, length: inchesToFtIn(Math.round(Math.max(flatLen, 12))) }
+}
+
+/**
+ * The roof box drawn ABOVE a flat 3rd floor's rear wall — the bump-out that
+ * stopped at the 2nd floor. Returned in the flat floor's own coords (y=0 is the
+ * rear wall; the box sits at negative y). null when there's nothing to roof.
+ */
+export function flatRoofGhost(survey: Survey): FloorData['ghost'] {
+  const W = ftInToInches(survey.outline.width) || 200
+  const L = ftInToInches(survey.outline.length) || 440
+  let x0: number, w: number, d: number
+  if (survey.layout === 'p-wall') {
+    const m = pWallMetrics(survey.outline)
+    w = m.wWing; d = m.dWing
+    x0 = survey.mirrored ? m.W - m.wWing : 0
+  } else if (survey.layout === 'l-wall') {
+    const nW = ftInToInches(survey.outline.width2) || W * 0.4
+    const nL = ftInToInches(survey.outline.length2) || L * 0.3
+    w = W - nW; d = nL
+    x0 = survey.mirrored ? nW : 0
+  } else {
+    return undefined
+  }
+  const pts = [{ x: x0, y: -d }, { x: x0 + w, y: -d }, { x: x0 + w, y: 0 }, { x: x0, y: 0 }]
+  return { path: pointsToPath(pts), labelX: x0 + w / 2, labelY: -d / 2, minY: -d }
 }
 
 /** True when the 3rd floor is configured as a flat (rectangular) footprint. */
@@ -327,14 +348,9 @@ export function floorData(survey: Survey, key: FloorKey): FloorData {
   // which is drawn as a plain rectangle over the front block.
   const flat = isFlatThirdFloor(survey, key)
   const outline = flat ? thirdFloorFlatOutline(survey) : survey.outline
-  // Flat 3rd floor: ghost the full footprint (the bump-out that ends below) behind
-  // it, shifted so the two front walls line up.
-  const ghost = flat
-    ? {
-        layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline,
-        offsetY: ftInToInches(outline.length) - ftInToInches(survey.outline.length),
-      }
-    : undefined
+  // Flat 3rd floor: the solid floor is a clean full-width front-block rectangle;
+  // the bump-out that stopped below is a roof box drawn behind its rear wall.
+  const ghost = flat ? flatRoofGhost(survey) : undefined
   return {
     layout: flat ? 'flatback' : survey.layout,
     mirrored: flat ? false : survey.mirrored,
@@ -345,8 +361,5 @@ export function floorData(survey: Survey, key: FloorKey): FloorData {
     interiorFeatures: survey.interiorFeatures?.[key] ?? emptyInteriorFeatures(),
     gapAnnotations: survey.gapAnnotations?.[key] ?? {},
     ghost,
-    // Flat 3rd floor: the depth measured is Length 1 (the whole footprint incl.
-    // the roofed-over bump-out), not just the shorter drawn front block.
-    depthOverride: flat ? survey.outline.length : undefined,
   }
 }

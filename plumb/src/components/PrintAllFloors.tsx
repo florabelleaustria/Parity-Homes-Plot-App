@@ -111,23 +111,23 @@ function FloorPlanDrawing({ fd, shape, mode }: { fd: FloorData; shape: ReturnTyp
   const sw = scale * 0.005
   const wallList = buildWalls(shape)
   const feats = fd.interiorFeatures
-  const dims = mode === 'outline'
-    ? getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape, fd.depthOverride ? ftInToInches(fd.depthOverride) : undefined)
-    : []
+  const dims = mode === 'outline' ? getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape) : []
 
-  // Ghost — the roofed-over bump-out on a flat 3rd floor (shown faintly behind).
-  const ghost = fd.ghost ? (() => {
-    const gs = getShapePoints(fd.ghost.layout, fd.ghost.mirrored, fd.ghost.outline)
-    const pts = gs.points.map(p => ({ x: p.x, y: p.y + fd.ghost!.offsetY }))
-    return pointsToPath(pts)
-  })() : null
+  // Roof box (flat 3rd floor bump-out) sits ABOVE the rear wall at negative y —
+  // expand the viewBox upward so it isn't clipped.
+  const ghost = fd.ghost ?? null
+  const [vx, vy, vw, vh] = shape.viewBox.split(' ').map(Number)
+  const topY = ghost ? Math.min(vy, ghost.minY - shape.pad * 0.5) : vy
+  const viewBox = `${vx} ${topY} ${vw} ${vh + (vy - topY)}`
 
   return (
-    <svg viewBox={shape.viewBox} preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"
+    <svg viewBox={viewBox} preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg"
       className="print-plan-svg">
       {ghost && <>
-        <path d={ghost} fill="#94A3B8" opacity={0.14} />
-        <path d={ghost} fill="none" stroke="#94A3B8" strokeWidth={wallW*0.6} strokeDasharray={`${scale*0.02} ${scale*0.013}`} opacity={0.8} />
+        <path d={ghost.path} fill="#94A3B8" opacity={0.14} />
+        <path d={ghost.path} fill="none" stroke="#94A3B8" strokeWidth={wallW*0.6} strokeDasharray={`${scale*0.02} ${scale*0.013}`} opacity={0.8} />
+        <text x={ghost.labelX} y={ghost.labelY} textAnchor="middle" dominantBaseline="central"
+          fontSize={fs*0.6} fill="#64748B" letterSpacing="0.08em" fontFamily="system-ui,sans-serif">ROOF</text>
       </>}
       <path d={path} fill={FILL_C} stroke="none" />
       <path d={path} fill="none" stroke={WALL_C} strokeWidth={wallW} strokeLinejoin="miter" />
@@ -236,7 +236,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
     ...floorNotesEntries.flatMap(([k, v]) => photoList(v).map(src => ({ src, label: `Step ${k.split('-')[1] ?? ''}`.trim() }))),
   ]
 
-  const depthLabel = fd.depthOverride ?? fd.outline.length
+  const depthLabel = fd.outline.length
 
   return (
     <section className="print-page">

@@ -1,7 +1,7 @@
 import { Layers, Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
-import { FLOOR_LABEL, emptyInteriorFeatures, thirdFloorFlatOutline, ftInToInches } from '@/types/survey'
+import { FLOOR_LABEL, emptyInteriorFeatures, thirdFloorFlatOutline, flatRoofGhost } from '@/types/survey'
 import type { FloorData } from '@/types/survey'
 import { buildAllFloorOpenings, openingDimsOf } from '@/lib/openingPresets'
 import { cn } from '@/lib/utils'
@@ -47,13 +47,8 @@ export function StepFloorIntro() {
     layout: 'flatback', mirrored: false, outline: flatOutline,
     frontOpeningSide: survey.frontOpeningSide, rearOpeningConfig: survey.rearOpeningConfig,
     openings: flatOpenings, interiorFeatures: baseFeat,
-    ghost: {
-      layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline,
-      offsetY: ftInToInches(flatOutline.length) - ftInToInches(survey.outline.length),
-    },
-    // Depth reads Length 1 (whole footprint incl. the roofed bump-out), not the
-    // shorter drawn front block.
-    depthOverride: survey.outline.length,
+    // The cut-off bump-out drawn as a roof box behind the solid front block.
+    ghost: flatRoofGhost(survey),
   } : null
 
   return (
