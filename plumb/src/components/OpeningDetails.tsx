@@ -12,6 +12,8 @@ interface Props {
   which: 'front' | 'rear'
   /** Rendered between the opening dimensions and the facade photo (e.g. the gap chips). */
   interlude?: React.ReactNode
+  /** Extra dimension row(s) placed right after the door (e.g. the front transom). */
+  afterDoor?: React.ReactNode
 }
 
 /**
@@ -19,7 +21,7 @@ interface Props {
  * free-notes field. Shared by the Front-Door (step 4) and Rear-Door (step 5)
  * screens.
  */
-export function OpeningDetails({ which, interlude }: Props) {
+export function OpeningDetails({ which, interlude, afterDoor }: Props) {
   const { activeSurvey, activeFloor, activeStep, setOpeningDim, setVestibuleDim, setExteriorPhoto, setStepNote } = useSurveyStore()
   const survey = activeSurvey()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -46,25 +48,20 @@ export function OpeningDetails({ which, interlude }: Props) {
     e.target.value = ''
   }
 
-  const dimRow = (label: string, kind: typeof doorKind | typeof winKind) => (
-    <div className="flex flex-col gap-2 py-2.5">
-      <span className="text-sm font-semibold text-neutral-700">{label}</span>
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-        <FtInInput
-          label="Width"
-          value={dims[kind].width}
-          onChange={(v: FtIn) => setOpeningDim(kind, 'width', v)}
-          compact
-        />
-        <FtInInput
-          label="Height"
-          value={dims[kind].height}
-          onChange={(v: FtIn) => setOpeningDim(kind, 'height', v)}
-          compact
-        />
+  // Front wall is measured height-first (door → transom → windows), matching
+  // how the surveyor reads the facade.
+  const dimRow = (label: string, kind: typeof doorKind | typeof winKind) => {
+    const width = <FtInInput key="w" label="Width" value={dims[kind].width} onChange={(v: FtIn) => setOpeningDim(kind, 'width', v)} compact />
+    const height = <FtInInput key="h" label="Height" value={dims[kind].height} onChange={(v: FtIn) => setOpeningDim(kind, 'height', v)} compact />
+    return (
+      <div className="flex flex-col gap-2 py-2.5">
+        <span className="text-sm font-semibold text-neutral-700">{label}</span>
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+          {which === 'front' ? [height, width] : [width, height]}
+        </div>
       </div>
-    </div>
-  )
+    )
+  }
 
   return (
     <div className="flex flex-col gap-3">
@@ -76,6 +73,7 @@ export function OpeningDetails({ which, interlude }: Props) {
         </div>
         <div className="divide-y divide-neutral-100">
           {dimRow(which === 'front' ? 'Front door' : 'Rear door', doorKind)}
+          {afterDoor}
           {dimRow(which === 'front' ? 'Front windows' : 'Rear windows', winKind)}
           {which === 'front' && (
             <div className="flex flex-col gap-2 py-2.5">

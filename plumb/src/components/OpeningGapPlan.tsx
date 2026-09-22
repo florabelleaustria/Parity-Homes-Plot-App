@@ -22,6 +22,10 @@ interface Props {
    * wall, where the door is a free opening that must be located off the window.
    */
   includeDoorGaps?: boolean
+  /** Only gaps BETWEEN openings (window↔window, door↔window) — no corner gaps. */
+  skipCornerGaps?: boolean
+  /** Tag each opening (Door / W1 / W2…) and tint it so it reads at a glance. */
+  labelOpenings?: boolean
   /** Cap how many gap chips are shown (e.g. 2 = only corner→first and first→second). */
   maxSegments?: number
   /** Drawn after the floor fill but before wall openings (e.g. vestibule partitions). */
@@ -36,7 +40,7 @@ interface Segment { key: string; wall: string; start: number; end: number }
  * emitted to a *window* (we never measure corner→door). Door↔window gaps are
  * emitted only when `includeDoorGaps` is set.
  */
-function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps: boolean): Segment[] {
+function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps: boolean, skipCornerGaps = false): Segment[] {
   const byWall = new Map<string, Opening[]>()
   for (const o of openings) byWall.set(o.wall, [...(byWall.get(o.wall) ?? []), o])
 
@@ -59,6 +63,7 @@ function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps:
     for (let i = 0; i < withCorners.length - 1; i++) {
       const a = withCorners[i], b = withCorners[i + 1]
       if (a.corner && b.corner) continue                         // bare wall, no openings
+      if (skipCornerGaps && (a.corner || b.corner)) continue
       if (a.corner) { if (b.isDoor) continue }                   // corner → window only
       else if (b.corner) { if (a.isDoor) continue }              // window → corner only
       else if (!includeDoorGaps && (a.isDoor || b.isDoor)) continue  // skip door↔window unless asked
@@ -72,7 +77,7 @@ function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps:
  * Tap-to-edit leader callouts marking bare-wall gaps that need an on-site
  * measurement. Purely an annotation — never moves a drawn opening.
  */
-export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false, maxSegments, underlay, hint }: Props) {
+export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false, skipCornerGaps = false, labelOpenings = false, maxSegments, underlay, hint }: Props) {
   const { setGapAnnotation } = useSurveyStore()
   const [edit, setEdit] = useState<{ key: string; val: FtIn } | null>(null)
 
@@ -80,16 +85,58 @@ export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false
     <>
       <FloorPlanSVG fd={fd} hint={hint} cropWall={cropWall} fit={!cropWall} underlay={underlay}>
         {(ctx) => {
-          const { wallList, scale, shape } = ctx
-          let segments = wallSegments(openings, wallList, includeDoorGaps)
+          const { wallList, scale, shape, wallW } = ctx
+          let segments = wallSegments(openings, wallList, includeDoorGaps, skipCornerGaps)
           if (maxSegments != null) segments = segments.slice(0, maxSegments)
-          if (!segments.length) return null
+          if (!segments.length && !labelOpenings) return null
           const fs = scale * 0.030
           const pad = shape.pad
           const sw = scale * 0.005
 
+          // Opening tags drawn just inside the wall (the gap chips sit outside).
+          const winNo = new Map<string, number>()
+          if (labelOpenings) {
+            for (const w of wallList) {
+              openings.filter(o => o.wall === w.side && o.type !== 'door')
+                .sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
+                .forEach((o, i) => winNo.set(o.id, i + 1))
+            }
+          }
+          const tags = labelOpenings ? openings.map(o => {
+            const wall = wallList.find(w => w.side === o.wall)
+            if (!wall) return null
+            const start = Math.min(ftInToInches(o.offsetFromEdge), wall.len)
+            const w = Math.min(Math.max(ftInToInches(o.width), 6), wall.len - start)
+            const mid = start + w / 2
+            const isDoor = o.type === 'door'
+            const label = isDoor ? 'Door' : `W${winNo.get(o.id) ?? ''}`
+            const tfs = fs * 0.9
+            const tw = label.length * tfs * 0.62 + tfs * 1.0
+            const th = tfs * 1.5
+            const d = wallW / 2 + th / 2 + sw * 4
+            const cx = wall.x1 + wall.ux * mid + wall.nx * d
+            const cy = wall.y1 + wall.uy * mid + wall.ny * d
+            return (
+              <g key={`tag-${o.id}`} pointerEvents="none">
+                {!isDoor && (
+                  <line
+                    x1={wall.x1 + wall.ux * start} y1={wall.y1 + wall.uy * start}
+                    x2={wall.x1 + wall.ux * (start + w)} y2={wall.y1 + wall.uy * (start + w)}
+                    stroke={ACCENT} strokeOpacity={0.35} strokeWidth={wallW * 1.6} />
+                )}
+                <rect x={cx - tw / 2} y={cy - th / 2} width={tw} height={th} rx={th / 2}
+                  fill={isDoor ? '#334155' : ACCENT} />
+                <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central"
+                  fontSize={tfs} fontWeight="700" fontFamily="system-ui,sans-serif" fill="white">
+                  {label}
+                </text>
+              </g>
+            )
+          }) : null
+
           return (
             <>
+              {tags}
               {segments.map((seg) => {
                 const wall = wallList.find(w => w.side === seg.wall)
                 if (!wall) return null

@@ -4,11 +4,10 @@ import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { OpeningDetails } from '@/components/OpeningDetails'
 import { OpeningGapPlan } from '@/components/OpeningGapPlan'
-import { TransomToggle } from '@/components/TransomToggle'
 import { FtInInput } from '@/components/FtInInput'
 import { frontDoorWidthIn, frontOpenings, frontVestibule, planWidthIn } from '@/lib/openingPresets'
 import { defaultOpeningDims, defaultTransomDim, ftInToInches } from '@/types/survey'
-import type { FloorData, OpeningSide, TransomKey, FtIn } from '@/types/survey'
+import type { FloorData, OpeningSide, FtIn } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
 export function Step4FrontDoor() {
@@ -41,19 +40,19 @@ export function Step4FrontDoor() {
   // Front-only floor for the gap crop, so the cropped plan never hints at the rear.
   const frontOnly: FloorData = { ...floor, openings: floor.openings.filter(o => o.wall === 'front') }
 
-  // Transom question + (when present) its measured size.
-  const transomDimOf = (key: TransomKey) => survey.transomDims?.[key] ?? defaultTransomDim()
-  const setTD = (key: TransomKey, field: 'width' | 'height', v: FtIn) =>
-    setTransomDim(key, { ...transomDimOf(key), [field]: v })
-  const transomBlock = (key: TransomKey, label: string) => (
-    <div className="flex flex-col gap-2">
-      <TransomToggle label={label} value={!!survey.transoms?.[key]} onChange={v => setTransom({ [key]: v } as Record<TransomKey, boolean>)} />
-      {survey.transoms?.[key] && (
-        <div className="grid grid-cols-2 gap-2">
-          <FtInInput compact label="Transom width" value={transomDimOf(key).width} onChange={v => setTD(key, 'width', v)} />
-          <FtInInput compact label="Transom height" value={transomDimOf(key).height} onChange={v => setTD(key, 'height', v)} />
-        </div>
-      )}
+  // The front door always has a transom — no Yes/No, just its size (height first).
+  const transom = survey.transomDims?.frontDoor ?? defaultTransomDim()
+  const setT = (field: 'width' | 'height', v: FtIn) => {
+    if (!survey.transoms?.frontDoor) setTransom({ frontDoor: true })
+    setTransomDim('frontDoor', { ...transom, [field]: v })
+  }
+  const transomRow = (
+    <div className="flex flex-col gap-2 py-2.5">
+      <span className="text-sm font-semibold text-neutral-700">Transom <span className="font-normal text-neutral-400">(over the front door)</span></span>
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+        <FtInInput compact label="Height" value={transom.height} onChange={v => setT('height', v)} />
+        <FtInInput compact label="Width" value={transom.width} onChange={v => setT('width', v)} />
+      </div>
     </div>
   )
 
@@ -123,24 +122,19 @@ export function Step4FrontDoor() {
         Entry door + 2 front windows + vestibule · shown on the 1st floor plan
       </p>
 
-      {/* Transom windows over the doors */}
-      <div className="rounded-2xl border border-neutral-200 bg-white p-4 flex flex-col gap-3">
-        <h3 className="text-sm font-semibold text-neutral-900">Transom windows</h3>
-        {transomBlock('frontDoor', 'Is there a transom window on the front door?')}
-        {transomBlock('vestibuleDoor', 'Is there a transom window on the vestibule door?')}
-      </div>
-
-      <OpeningDetails which="front" interlude={
+      <OpeningDetails which="front" afterDoor={transomRow} interlude={
         <div className="pt-2 border-t border-neutral-100">
           <h3 className="text-sm font-semibold text-neutral-900">Window gaps</h3>
           <p className="text-xs text-neutral-500 mt-0.5 mb-3">
-            Tap a chip to record the gap between the windows and out to the corner.
+            Tap a chip to record just two gaps: between the two windows, and between the door and its nearest window.
           </p>
           <OpeningGapPlan
             fd={frontOnly}
             openings={frontOnly.openings}
             cropWall="front"
             includeDoorGaps
+            skipCornerGaps
+            labelOpenings
             underlay={({ W, H, wallW, scale }) =>
               frontOnly.interiorFeatures.vestibule ? (
                 <VestibuleLayer

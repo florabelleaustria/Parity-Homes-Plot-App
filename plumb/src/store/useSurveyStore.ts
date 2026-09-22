@@ -5,7 +5,7 @@ import type {
   OpeningDims, SideWindowDim, BasementRearDoor, BasementWindowDim, TransomFlags, ThirdFloorFootprint,
   TransomKey, OpeningDim, BasementType,
 } from '@/types/survey'
-import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultSideWindow, defaultBasementWindow } from '@/types/survey'
+import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultSideWindow, defaultBasementWindow, defaultTransomDim } from '@/types/survey'
 import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
 import { buildAllFloorOpenings, frontVestibule, openingDimsOf } from '@/lib/openingPresets'
 
@@ -24,6 +24,9 @@ function regenFront(survey: Survey, side: OpeningSide, dims: OpeningDims): Surve
     ...survey,
     frontOpeningSide: side,
     frontDoorSet: true,
+    // No Yes/No question any more — the front door's transom is always measured.
+    transoms: { ...survey.transoms, frontDoor: true },
+    transomDims: { ...survey.transomDims, frontDoor: survey.transomDims?.frontDoor ?? defaultTransomDim() },
     interiorFeatures: {
       ...survey.interiorFeatures,
       f1: { ...f1Feat, vestibule: frontVestibule(side, f1Feat.vestibule) },
