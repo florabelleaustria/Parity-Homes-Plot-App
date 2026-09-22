@@ -482,7 +482,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
 
 // Short human label for a stepNotes key like "f2-9" → "2nd Floor · Partitions".
 const STEP_NAME: Record<string, string> = {
-  '6': 'Side openings', '7': 'Chimney', '8': 'Staircase', '9': 'Partitions', '10': 'Height',
+  '4': 'Front wall', '5': 'Rear wall', '6': 'Side openings', '7': 'Chimney', '8': 'Staircase', '9': 'Partitions', '10': 'Height',
 }
 function stepNoteLabel(key: string): string {
   const [floor, step] = key.split('-')
