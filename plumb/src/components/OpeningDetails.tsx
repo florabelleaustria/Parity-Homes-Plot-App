@@ -75,17 +75,22 @@ export function OpeningDetails({ which, interlude, afterDoor }: Props) {
           {dimRow(which === 'front' ? 'Front door' : 'Rear door', doorKind)}
           {afterDoor}
           {dimRow(which === 'front' ? 'Front windows' : 'Rear windows', winKind)}
-          {which === 'front' && (
-            <div className="flex flex-col gap-2 py-2.5">
-              <span className="text-sm font-semibold text-neutral-700">Vestibule <span className="font-normal text-neutral-400">(inside)</span></span>
-              <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-                <FtInInput label="Width" value={vestW} onChange={(v: FtIn) => setVestibuleDim('width', v)} compact />
-                <FtInInput label="Depth" value={vestD} onChange={(v: FtIn) => setVestibuleDim('depth', v)} compact />
-              </div>
-            </div>
-          )}
         </div>
       </div>
+
+      {/* Vestibule — its own card, right after the opening dimensions */}
+      {which === 'front' && (
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+          <div className="flex items-center gap-2 mb-1">
+            <Ruler size={15} className="text-plot-500" />
+            <h3 className="text-sm font-semibold text-neutral-900">Enter vestibule dimensions <span className="font-normal text-neutral-400">(inside)</span></h3>
+          </div>
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-2 py-2.5">
+            <FtInInput label="Width" value={vestW} onChange={(v: FtIn) => setVestibuleDim('width', v)} compact />
+            <FtInInput label="Depth" value={vestD} onChange={(v: FtIn) => setVestibuleDim('depth', v)} compact />
+          </div>
+        </div>
+      )}
 
       {/* Interlude — door/window gaps come before the photo & notes */}
       {interlude}

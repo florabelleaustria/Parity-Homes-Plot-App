@@ -22,8 +22,6 @@ interface Props {
    * wall, where the door is a free opening that must be located off the window.
    */
   includeDoorGaps?: boolean
-  /** Only gaps BETWEEN openings (window↔window, door↔window) — no corner gaps. */
-  skipCornerGaps?: boolean
   /** Tag each opening (Door / W1 / W2…) and tint it so it reads at a glance. */
   labelOpenings?: boolean
   /** Cap how many gap chips are shown (e.g. 2 = only corner→first and first→second). */
@@ -40,7 +38,7 @@ interface Segment { key: string; wall: string; start: number; end: number }
  * emitted to a *window* (we never measure corner→door). Door↔window gaps are
  * emitted only when `includeDoorGaps` is set.
  */
-function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps: boolean, skipCornerGaps = false): Segment[] {
+function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps: boolean): Segment[] {
   const byWall = new Map<string, Opening[]>()
   for (const o of openings) byWall.set(o.wall, [...(byWall.get(o.wall) ?? []), o])
 
@@ -63,7 +61,6 @@ function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps:
     for (let i = 0; i < withCorners.length - 1; i++) {
       const a = withCorners[i], b = withCorners[i + 1]
       if (a.corner && b.corner) continue                         // bare wall, no openings
-      if (skipCornerGaps && (a.corner || b.corner)) continue
       if (a.corner) { if (b.isDoor) continue }                   // corner → window only
       else if (b.corner) { if (a.isDoor) continue }              // window → corner only
       else if (!includeDoorGaps && (a.isDoor || b.isDoor)) continue  // skip door↔window unless asked
@@ -77,7 +74,7 @@ function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps:
  * Tap-to-edit leader callouts marking bare-wall gaps that need an on-site
  * measurement. Purely an annotation — never moves a drawn opening.
  */
-export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false, skipCornerGaps = false, labelOpenings = false, maxSegments, underlay, hint }: Props) {
+export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false, labelOpenings = false, maxSegments, underlay, hint }: Props) {
   const { setGapAnnotation } = useSurveyStore()
   const [edit, setEdit] = useState<{ key: string; val: FtIn } | null>(null)
 
@@ -86,7 +83,7 @@ export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false
       <FloorPlanSVG fd={fd} hint={hint} cropWall={cropWall} fit={!cropWall} underlay={underlay}>
         {(ctx) => {
           const { wallList, scale, shape, wallW } = ctx
-          let segments = wallSegments(openings, wallList, includeDoorGaps, skipCornerGaps)
+          let segments = wallSegments(openings, wallList, includeDoorGaps)
           if (maxSegments != null) segments = segments.slice(0, maxSegments)
           if (!segments.length && !labelOpenings) return null
           const fs = scale * 0.030
@@ -96,9 +93,14 @@ export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false
           // Opening tags drawn just inside the wall (the gap chips sit outside).
           const winNo = new Map<string, number>()
           if (labelOpenings) {
+            // Number windows outward from the door (W1 = nearest the door), so
+            // the last one is always the window beside the side wall.
+            const at = (o: Opening) => ftInToInches(o.offsetFromEdge)
             for (const w of wallList) {
-              openings.filter(o => o.wall === w.side && o.type !== 'door')
-                .sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
+              const onWall = openings.filter(o => o.wall === w.side)
+              const door = onWall.find(o => o.type === 'door')
+              onWall.filter(o => o.type !== 'door')
+                .sort((a, b) => door ? Math.abs(at(a) - at(door)) - Math.abs(at(b) - at(door)) : at(a) - at(b))
                 .forEach((o, i) => winNo.set(o.id, i + 1))
             }
           }
