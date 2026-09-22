@@ -76,6 +76,8 @@ interface SurveyStore {
   setFrontOpeningSide: (side: OpeningSide) => void
   setFrontDoorSide: (side: OpeningSide) => void
   setRearDoorSide: (side: OpeningSide) => void
+  setRearWallStable: (stable: boolean) => void
+  toggleRebuildWall: (side: string) => void
   setSideOpenings: (keep: boolean) => void
   setSideWindow: (patch: Partial<SideWindowDim>) => void
   setBasementRearWindows: (keep: boolean) => void
@@ -228,6 +230,11 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     setFrontDoorSide: (side) => mutate(s => regenFront(s, side, openingDimsOf(s))),
 
     setRearDoorSide: (side) => mutate(s => regenRear(s, side, openingDimsOf(s))),
+    setRearWallStable: (stable) => mutate(s => ({ ...s, rearWallStable: stable })),
+    toggleRebuildWall: (side) => mutate(s => {
+      const cur = s.rebuildWalls ?? []
+      return { ...s, rebuildWalls: cur.includes(side) ? cur.filter(w => w !== side) : [...cur, side] }
+    }),
 
     setSideOpenings: (keep) => mutate(s => regenAll({ ...s, sideOpenings: keep }, openingDimsOf(s))),
 

@@ -6,8 +6,8 @@ import type { Layout } from '@/types/survey'
 const STEPS: { step: number; label: string }[] = [
   { step: 2, label: 'Orient' },
   { step: 3, label: 'Outline' },
-  { step: 4, label: 'Front Door' },
-  { step: 5, label: 'Rear Door' },
+  { step: 4, label: 'Front Wall' },
+  { step: 5, label: 'Rear Wall' },
   { step: 6, label: 'Side' },
   { step: 7, label: 'Chimney' },
   { step: 8, label: 'Staircase' },

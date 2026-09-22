@@ -99,8 +99,11 @@ export function SurveyPage() {
     stepIncomplete = !survey.frontDoorSet
     incompleteMessage = 'Choose the front door side to continue'
   } else if (isF1 && activeStep === REARDOOR_STEP) {
-    stepIncomplete = !survey.rearDoorSet
-    incompleteMessage = 'Choose the rear door side to continue'
+    const rebuildUnmarked = survey.rearWallStable === false && !(survey.rebuildWalls ?? []).length
+    stepIncomplete = !survey.rearDoorSet || survey.rearWallStable === undefined || rebuildUnmarked
+    incompleteMessage = !survey.rearDoorSet ? 'Choose the rear door side to continue'
+      : survey.rearWallStable === undefined ? 'Answer the rear wall condition to continue'
+      : 'Tap the walls to be rebuilt to continue'
   } else if (isF1 && activeStep === SIDEOPEN_STEP && layout !== 'flatback') {
     stepIncomplete = survey.sideOpenings === undefined
     incompleteMessage = 'Answer the side openings question to continue'

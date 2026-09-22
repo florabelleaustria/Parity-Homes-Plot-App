@@ -4,7 +4,7 @@ import { FLOOR_LABEL, floorData, floorKeysFor, ftInToInches, ftInLabel, photoLis
 import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
 import { buildWalls, type WallSeg } from '@/lib/planUtils'
 import { DoorSVG, WindowSVG } from '@/components/FloorPlanSVG'
-import { floorAreas, totalSqft, floorAreaSqft, openingHeightLabel, doorDetailLabel, transomSummary, basementLabel, floorFeatureRows } from '@/lib/area'
+import { floorAreas, totalSqft, floorAreaSqft, openingHeightLabel, doorDetailLabel, transomSummary, rearWallSummary, basementLabel, floorFeatureRows } from '@/lib/area'
 
 const WALL_C  = '#2C3E50'
 const FILL_C  = '#F7F2E8'
@@ -570,6 +570,7 @@ function SummaryPage({ survey }: { survey: Survey }) {
           <tr><td className="print-feature-label">Layout</td><td style={{ textTransform: 'capitalize' }}>{survey.layout.replace('-', ' ')}{survey.mirrored ? ' (mirrored)' : ''}</td></tr>
           <tr><td className="print-feature-label">Basement</td><td>{basementLabel(survey)}</td></tr>
           <tr><td className="print-feature-label">Transom windows</td><td>{transomSummary(survey)}</td></tr>
+          <tr><td className="print-feature-label">Rear wall condition</td><td>{rearWallSummary(survey)}</td></tr>
           {survey.floorCount === 3 && (
             <tr><td className="print-feature-label">3rd-floor footprint</td>
               <td>{survey.thirdFloorFootprint === 'flat' ? 'Flat (bump-out ends at 2nd)' : 'Same as 2nd floor'}</td></tr>

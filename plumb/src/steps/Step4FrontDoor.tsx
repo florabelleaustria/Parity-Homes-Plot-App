@@ -59,7 +59,7 @@ export function Step4FrontDoor() {
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h2 className="text-lg font-semibold text-neutral-900">Front Door Location</h2>
+        <h2 className="text-lg font-semibold text-neutral-900">Front Wall</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
           Tap the picture that matches the building. The vestibule follows the door.
         </p>

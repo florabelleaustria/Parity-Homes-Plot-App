@@ -54,6 +54,19 @@ export function transomSummary(survey: Survey): string {
   return parts.length ? parts.join(', ') : 'none'
 }
 
+/** Human name for a plan wall ('step-N' = the Nth connector wall of the bump-out). */
+export function wallName(side: string): string {
+  if (side.startsWith('step-')) return `Bump-out wall ${Number(side.slice(5)) + 1}`
+  return `${side.charAt(0).toUpperCase()}${side.slice(1)} wall`
+}
+
+export function rearWallSummary(survey: Survey): string {
+  if (survey.rearWallStable === undefined) return '—'
+  if (survey.rearWallStable) return 'Structurally stable, keep as is'
+  const walls = survey.rebuildWalls ?? []
+  return walls.length ? `Rebuild: ${walls.map(wallName).join(', ')}` : 'Rebuild (walls not marked)'
+}
+
 export function basementLabel(survey: Survey): string {
   if (!survey.hasBasement) return 'None'
   if (survey.basementType === 'english') return 'English'
