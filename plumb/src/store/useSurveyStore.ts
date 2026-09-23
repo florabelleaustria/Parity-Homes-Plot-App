@@ -7,7 +7,7 @@ import type {
 } from '@/types/survey'
 import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultSideWindow, defaultBasementWindow, defaultTransomDim } from '@/types/survey'
 import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
-import { buildAllFloorOpenings, frontVestibule, openingDimsOf } from '@/lib/openingPresets'
+import { buildAllFloorOpenings, frontVestibule, openingDimsOf, upperWindowDimsFor } from '@/lib/openingPresets'
 
 // ── Opening regeneration (shared by the door-side and dimension actions) ──
 // Rebuild every floor's openings from the current front/rear sides + dims so
@@ -87,7 +87,8 @@ interface SurveyStore {
   setBasementFrontDoorHeight: (height: FtIn) => void
   setBasementRearDoor: (door: BasementRearDoor | undefined) => void
   setBasementWindow: (patch: Partial<BasementWindowDim>) => void
-  setOpeningDim: (kind: keyof OpeningDims, field: 'width' | 'height', value: FtIn) => void
+  setOpeningDim: (kind: keyof OpeningDims, field: 'width' | 'height' | 'sill', value: FtIn) => void
+  setUpperWindowDim: (floor: 'f2' | 'f3', wall: 'front' | 'rear', field: 'width' | 'height' | 'sill', value: FtIn) => void
   setVestibuleDim: (field: 'width' | 'depth', value: FtIn) => void
   setRearOpeningConfig: (config: string) => void
   setFloorCount: (count: 2 | 3) => void
@@ -280,6 +281,14 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       if (kind === 'frontDoor' || kind === 'frontWindow') next = regenFront(next, next.frontOpeningSide, dims)
       else next = regenRear(next, (next.rearOpeningConfig as OpeningSide) ?? 'left', dims)
       return next
+    }),
+
+    // A 2nd/3rd-floor window size that differs from the 1st floor. The first
+    // edit copies the 1st-floor size for that wall, then changes one field.
+    setUpperWindowDim: (floor, wall, field, value) => mutate(s => {
+      const cur = upperWindowDimsFor(s, floor)[wall]
+      const upper = { ...s.upperWindowDims, [floor]: { ...s.upperWindowDims?.[floor], [wall]: { ...cur, [field]: value } } }
+      return regenAll({ ...s, upperWindowDims: upper }, openingDimsOf(s))
     }),
 
     setVestibuleDim: (field, value) => mutate(s => {

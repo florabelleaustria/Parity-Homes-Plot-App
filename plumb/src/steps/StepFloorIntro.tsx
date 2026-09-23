@@ -1,9 +1,10 @@
-import { Layers, Check } from 'lucide-react'
+import { Layers, Check, Ruler } from 'lucide-react'
+import { FtInInput } from '@/components/FtInInput'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
-import { FLOOR_LABEL, emptyInteriorFeatures, thirdFloorFlatOutline, flatRoofGhost } from '@/types/survey'
-import type { FloorData } from '@/types/survey'
-import { buildAllFloorOpenings, openingDimsOf } from '@/lib/openingPresets'
+import { FLOOR_LABEL, emptyInteriorFeatures, thirdFloorFlatOutline, flatRoofGhost, inchesToFtIn } from '@/types/survey'
+import type { FloorData, FtIn } from '@/types/survey'
+import { buildAllFloorOpenings, openingDimsOf, upperWindowDimsFor } from '@/lib/openingPresets'
 import { cn } from '@/lib/utils'
 
 /**
@@ -13,7 +14,7 @@ import { cn } from '@/lib/utils'
  * instead be set to a flat (rectangular) footprint.
  */
 export function StepFloorIntro() {
-  const { activeFloorData, activeFloor, activeSurvey, setThirdFloorFootprint } = useSurveyStore()
+  const { activeFloorData, activeFloor, activeSurvey, setThirdFloorFootprint, setUpperWindowDim } = useSurveyStore()
   const fd = activeFloorData()
   const survey = activeSurvey()
   if (!fd || !survey) return null
@@ -115,8 +116,35 @@ export function StepFloorIntro() {
       {/* The 2nd floor shows the plan here; the 3rd floor uses the option cards above. */}
       {!showFootprint && <FloorPlanSVG fd={fd} fit />}
 
+      {/* This floor's own window sizes — they often differ from the 1st floor */}
+      {(activeFloor === 'f2' || activeFloor === 'f3') && (!showFootprint || footprint) && (
+        <div className="rounded-2xl border border-neutral-200 bg-white p-4">
+          <div className="flex items-center gap-2 mb-0.5">
+            <Ruler size={15} className="text-plot-500" />
+            <h3 className="text-sm font-semibold text-neutral-900">Windows on the {label.toLowerCase()}</h3>
+          </div>
+          <p className="text-xs text-neutral-500">Filled in from the 1st floor — change any that are different here.</p>
+          <div className="divide-y divide-neutral-100">
+            {(['front', 'rear'] as const).map(wall => {
+              const d = upperWindowDimsFor(survey, activeFloor)[wall]
+              const set = (field: 'width' | 'height' | 'sill') => (v: FtIn) => setUpperWindowDim(activeFloor, wall, field, v)
+              return (
+                <div key={wall} className="flex flex-col gap-2 py-2.5">
+                  <span className="text-sm font-semibold text-neutral-700">{wall === 'front' ? 'Front windows' : 'Rear windows'}</span>
+                  <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+                    <FtInInput compact label="Height" value={d.height} onChange={set('height')} />
+                    <FtInInput compact label="Width" value={d.width} onChange={set('width')} />
+                    <FtInInput compact label="Bottom to floor" value={d.sill ?? inchesToFtIn(36)} onChange={set('sill')} />
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
       <p className="text-xs text-neutral-400 text-center">
-        Openings are carried up from the 1st floor · tap Next for the chimney, staircase &amp; partitions.
+        Window positions follow the 1st floor · tap Next for the chimney, staircase &amp; partitions.
       </p>
     </div>
   )

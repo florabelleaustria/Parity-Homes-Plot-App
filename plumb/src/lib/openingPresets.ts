@@ -1,5 +1,5 @@
-import type { Opening, OpeningSide, OpeningDims, Survey, VestibuleData, FloorData, FloorKey, SideWindowDim, WallSide } from '@/types/survey'
-import { ftInToInches, inchesToFtIn, defaultOpeningDims, defaultSideWindow, defaultBasementWindow, floorKeysFor } from '@/types/survey'
+import type { Opening, OpeningSide, OpeningDims, OpeningDim, Survey, VestibuleData, FloorData, FloorKey, SideWindowDim, WallSide } from '@/types/survey'
+import { ftInToInches, inchesToFtIn, defaultOpeningDims, defaultSideWindow, defaultBasementWindow, floorKeysFor, windowSillIn } from '@/types/survey'
 import { getShapePoints } from '@/lib/geometry'
 import { buildWalls, type WallSeg } from '@/lib/planUtils'
 
@@ -30,6 +30,22 @@ function dimsOf(survey: Survey): OpeningDims {
   return survey.openingDims ?? defaultOpeningDims()
 }
 export { dimsOf as openingDimsOf }
+
+/** A 2nd/3rd floor's front + rear window sizes — each wall follows the 1st
+ *  floor until the surveyor enters a different size for that floor. */
+export function upperWindowDimsFor(survey: Survey, key: 'f2' | 'f3'): { front: OpeningDim; rear: OpeningDim } {
+  const d = dimsOf(survey)
+  const u = survey.upperWindowDims?.[key]
+  return { front: u?.front ?? d.frontWindow, rear: u?.rear ?? d.rearWindow }
+}
+
+/** Resize a window to a measured size, keeping its centre where it was. */
+function sized(o: Opening, d: OpeningDim): Opening {
+  const w = ftInToInches(d.width), sill = windowSillIn(d)
+  const centre = ftInToInches(o.offsetFromEdge) + ftInToInches(o.width) / 2
+  return { ...o, offsetFromEdge: toFI(Math.max(0, centre - w / 2)), width: toFI(w),
+    sillHeight: toFI(sill), headerHeight: toFI(sill + ftInToInches(d.height)) }
+}
 
 /**
  * Front wall preset: an entry door centred inside the vestibule (swinging
@@ -68,10 +84,11 @@ export function frontOpenings(W: number, side: OpeningSide, includeDoor: boolean
   const win1Off = regionStart + winGap
   const win2Off = regionStart + 2 * winGap + winWEff
 
+  const sill = windowSillIn(dims.frontWindow)
   const mkWin = (off: number): Opening => ({
     id: mkId(), wall: 'front', type: 'window',
     offsetFromEdge: toFI(off), width: toFI(winWEff),
-    sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + winH),
+    sillHeight: toFI(sill), headerHeight: toFI(sill + winH),
   })
   const win1 = mkWin(win1Off), win2 = mkWin(win2Off)
 
@@ -227,12 +244,16 @@ function evenSpaced(windows: Opening[], wallLen: number): Opening[] {
  */
 function upperFloorOpenings(
   f1Front: Opening[], f1Rear: Opening[], f1Side: Opening[], walls: WallSeg[], includeSide: boolean,
+  win: { front: OpeningDim; rear: OpeningDim },
 ): Opening[] {
   const frontLen = walls.find(w => w.side === 'front')?.len
   const rearLen  = walls.filter(w => w.side === 'rear').sort((a, b) => b.len - a.len)[0]?.len
 
-  const front = frontLen ? evenSpaced(toWindows(f1Front), frontLen) : toWindows(f1Front)
-  const rearWins = toWindows(f1Rear)
+  // Every window on a wall takes this floor's measured size (incl. the one over
+  // the 1st-floor door), then the row is re-spaced evenly.
+  const frontWins = toWindows(f1Front).map(o => sized(o, win.front))
+  const front = frontLen ? evenSpaced(frontWins, frontLen) : frontWins
+  const rearWins = toWindows(f1Rear).map(o => sized(o, win.rear))
   const rearMain = rearWins.filter(o => o.wall === 'rear')
   const rearStep = rearWins.filter(o => o.wall !== 'rear')   // indent (step-wall) window — leave it
   const rear = rearLen ? [...evenSpaced(rearMain, rearLen), ...rearStep] : rearWins
@@ -279,15 +300,16 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
     else if (key === 'basement') result[key] = basementOps
     // Side openings sit on the rear bump-out (a 2-storey ell) — carry them to
     // the 2nd floor only, not the 3rd.
-    else if (key === 'f2')       result[key] = upperFloorOpenings(f1Front, f1Rear, f1Side, walls, true)
+    else if (key === 'f2')       result[key] = upperFloorOpenings(f1Front, f1Rear, f1Side, walls, true, upperWindowDimsFor(survey, 'f2'))
     else if (survey.thirdFloorFootprint === 'flat') {
       // Flat 3rd floor: a plain full-width rectangle. The front windows carry up,
       // and the rear gets the same windows aligned directly opposite the front.
-      const flatFront = evenSpaced(toWindows(f1Front), W)
-      const flatRear  = flatFront.map(o => ({ ...o, id: mkId(), wall: 'rear' as const }))
+      const win = upperWindowDimsFor(survey, 'f3')
+      const flatFront = evenSpaced(toWindows(f1Front).map(o => sized(o, win.front)), W)
+      const flatRear  = flatFront.map(o => sized({ ...o, id: mkId(), wall: 'rear' as const }, win.rear))
       result[key] = [...flatFront, ...flatRear]
     }
-    else                         result[key] = upperFloorOpenings(f1Front, f1Rear, f1Side, walls, false)
+    else                         result[key] = upperFloorOpenings(f1Front, f1Rear, f1Side, walls, false, upperWindowDimsFor(survey, 'f3'))
   }
   return result
 }
@@ -353,6 +375,7 @@ export function rearOpenings(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outlin
   const doorW = ftInToInches(dims.rearDoor.width)
   const winW  = ftInToInches(dims.rearWindow.width)
   const winH  = ftInToInches(dims.rearWindow.height)
+  const winSill = windowSillIn(dims.rearWindow)
   const doorH = ftInToInches(dims.rearDoor.height)
   const L = rearWall.len
   const margin = 8
@@ -380,7 +403,7 @@ export function rearOpenings(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outlin
   out.push({
     id: mkId(), wall: 'rear', type: 'window',
     offsetFromEdge: toFI(winOff), width: toFI(ww),
-    sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + winH),
+    sillHeight: toFI(winSill), headerHeight: toFI(winSill + winH),
   })
 
   if (includeDoor) {
@@ -400,7 +423,7 @@ export function rearOpenings(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outlin
       out.push({
         id: mkId(), wall: indent.side, type: 'window',
         offsetFromEdge: toFI((indent.len - iw) / 2), width: toFI(iw),
-        sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + winH),
+        sillHeight: toFI(winSill), headerHeight: toFI(winSill + winH),
       })
     }
   }

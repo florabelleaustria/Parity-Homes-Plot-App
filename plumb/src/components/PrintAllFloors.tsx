@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
-import type { Survey, FloorKey, FloorData, FtIn, Opening } from '@/types/survey'
-import { FLOOR_LABEL, floorData, floorKeysFor, ftInLabel, photoList, defaultOpeningDims, defaultTransomDim } from '@/types/survey'
+import type { Survey, FloorKey, FloorData, FtIn, Opening, OpeningDim } from '@/types/survey'
+import { FLOOR_LABEL, floorData, floorKeysFor, ftInLabel, photoList, defaultOpeningDims, defaultTransomDim, inchesToFtIn, windowSillIn } from '@/types/survey'
+import { upperWindowDimsFor } from '@/lib/openingPresets'
 import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
 import { buildWalls } from '@/lib/planUtils'
 import { floorAreas, totalSqft, floorAreaSqft, openingHeightLabel, transomSummary, rearWallSummary, heightLabel, basementLabel, floorFeatureRows, wallName } from '@/lib/area'
@@ -86,6 +87,8 @@ function SpecTable({ rows }: { rows: [string, string][] }) {
 }
 
 const sizeLabel = (w: FtIn, h: FtIn) => `${ftInLabel(w)} wide × ${ftInLabel(h)} high`
+/** A window: its size plus how high it sits (bottom of window → finish floor). */
+const windowLabel = (d: OpeningDim) => `${sizeLabel(d.width, d.height)} · ${ftInLabel(inchesToFtIn(windowSillIn(d)))} from floor`
 
 /** Openings summarised per wall, e.g. "2 windows · 3' 6" wide × 4' high". */
 function openingRows(openings: Opening[]): [string, string][] {
@@ -159,7 +162,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
         <SpecTable rows={[
           ['Front door', sizeLabel(dims.frontDoor.width, dims.frontDoor.height)],
           ...(frontTransom ? [['Transom', sizeLabel(frontTransom.width, frontTransom.height)] as [string, string]] : []),
-          ['Front windows', sizeLabel(dims.frontWindow.width, dims.frontWindow.height)],
+          ['Front windows', windowLabel(dims.frontWindow)],
         ]} />
         {feats.vestibule && (
           <div className="print-block">
@@ -177,7 +180,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
         <SpecTable rows={[
           ['Rear door', sizeLabel(dims.rearDoor.width, dims.rearDoor.height)],
           ...(rearTransom ? [['Transom', sizeLabel(rearTransom.width, rearTransom.height)] as [string, string]] : []),
-          ['Rear windows', sizeLabel(dims.rearWindow.width, dims.rearWindow.height)],
+          ['Rear windows', windowLabel(dims.rearWindow)],
           ['Condition', rearWallSummary(survey)],
         ]} />
         {survey.rearWallStable === false && (survey.rebuildWalls ?? []).length > 0 && (
@@ -199,8 +202,20 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
           ]]} />
         </>}
       </> : <>
-        {/* Upper floors / basement: openings follow the 1st floor — sizes are enough */}
-        {fd.openings.length > 0 && <>
+        {/* Upper floors: just this floor's front + rear window sizes (positions
+            follow the 1st floor). Basement keeps its per-wall list (it has doors). */}
+        {floorKey === 'f2' || floorKey === 'f3' ? (() => {
+          const win = upperWindowDimsFor(survey, floorKey)
+          const has = (wall: string) => fd.openings.some(o => o.wall === wall && o.type === 'window')
+          const rows: [string, string][] = [
+            ...(has('front') ? [['Front windows', windowLabel(win.front)] as [string, string]] : []),
+            ...(has('rear') ? [['Rear windows', windowLabel(win.rear)] as [string, string]] : []),
+          ]
+          return rows.length > 0 && <>
+            <h3 className="print-section-label">Windows</h3>
+            <SpecTable rows={rows} />
+          </>
+        })() : fd.openings.length > 0 && <>
           <h3 className="print-section-label">Openings</h3>
           <SpecTable rows={openingRows(fd.openings)} />
         </>}

@@ -35,7 +35,7 @@ export function buildWorkbook(survey: Survey): XLSX.WorkBook {
 
   // ── Measurements sheet (all openings, every floor) ──
   const rows: (string | number)[][] = [
-    ['Floor', 'Wall', 'Type', 'Width', 'Width (in)', 'Height', 'From corner (in)', 'Detail'],
+    ['Floor', 'Wall', 'Type', 'Width', 'Width (in)', 'Height', 'Bottom to floor', 'From corner (in)', 'Detail'],
   ]
   for (const key of floorKeysFor(survey)) {
     const fd = floorData(survey, key)
@@ -47,13 +47,14 @@ export function buildWorkbook(survey: Survey): XLSX.WorkBook {
         ftInLabel(o.width),
         ftInToInches(o.width),
         openingHeightLabel(o),
+        o.type === 'window' ? ftInLabel(o.sillHeight) : '',
         ftInToInches(o.offsetFromEdge),
         doorDetailLabel(o),
       ])
     }
   }
   const ws2 = XLSX.utils.aoa_to_sheet(rows)
-  ws2['!cols'] = [{ wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 9 }, { wch: 10 }, { wch: 9 }, { wch: 15 }, { wch: 24 }]
+  ws2['!cols'] = [{ wch: 10 }, { wch: 10 }, { wch: 8 }, { wch: 9 }, { wch: 10 }, { wch: 9 }, { wch: 14 }, { wch: 15 }, { wch: 24 }]
   XLSX.utils.book_append_sheet(wb, ws2, 'Measurements')
 
   // ── Interior Features sheet (vestibule/chimney/staircase/partitions, every

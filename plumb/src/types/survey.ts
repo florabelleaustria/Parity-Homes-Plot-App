@@ -45,7 +45,16 @@ export interface OutlineDimensions {
 }
 
 // ── Opening dimensions (measured door/window sizes) ────────────────
-export interface OpeningDim { width: FtIn; height: FtIn }
+export interface OpeningDim {
+  width: FtIn; height: FtIn
+  sill?: FtIn   // windows only: bottom of the window to the finish floor (unset = 3' 0")
+}
+/** A window's sill in inches (bottom of window → finish floor). */
+export function windowSillIn(d: OpeningDim): number {
+  return d.sill ? ftInToInches(d.sill) : 36
+}
+/** Window sizes for one upper floor — unset walls follow the 1st floor. */
+export interface UpperWindowDims { front?: OpeningDim; rear?: OpeningDim }
 export interface OpeningDims {
   frontDoor: OpeningDim
   frontWindow: OpeningDim
@@ -242,6 +251,7 @@ export interface Survey {
   rearDoorSet?: boolean           // the rear door step has been reached — only then are rear openings generated
   rearWallStable?: boolean        // rear wall step: true = structurally stable as is, false = needs rebuild (unset = unanswered)
   rebuildWalls?: WallSide[]       // when rearWallStable === false: the walls tapped as "to be rebuilt"
+  upperWindowDims?: Partial<Record<'f2' | 'f3', UpperWindowDims>>  // 2nd/3rd floor window sizes when they differ from the 1st
   transoms?: TransomFlags         // transom windows over the front/vestibule/rear doors
   transomDims?: TransomDims       // measured sizes of those transoms
   basementType?: BasementType     // when hasBasement: English vs standard

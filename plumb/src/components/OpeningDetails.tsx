@@ -49,11 +49,16 @@ export function OpeningDetails({ which, interlude, afterDoor }: Props) {
   const dimRow = (label: string, kind: typeof doorKind | typeof winKind) => {
     const width = <FtInInput key="w" label="Width" value={dims[kind].width} onChange={(v: FtIn) => setOpeningDim(kind, 'width', v)} compact />
     const height = <FtInInput key="h" label="Height" value={dims[kind].height} onChange={(v: FtIn) => setOpeningDim(kind, 'height', v)} compact />
+    // Windows also record how high they sit: bottom of the window to the finish floor.
+    const sill = kind === winKind
+      ? <FtInInput key="s" label="Bottom to floor" value={dims[kind].sill ?? inchesToFtIn(36)} onChange={(v: FtIn) => setOpeningDim(kind, 'sill', v)} compact />
+      : null
     return (
       <div className="flex flex-col gap-2 py-2.5">
         <span className="text-sm font-semibold text-neutral-700">{label}</span>
         <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
           {which === 'front' ? [height, width] : [width, height]}
+          {sill}
         </div>
       </div>
     )
