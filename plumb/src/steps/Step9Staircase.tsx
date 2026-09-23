@@ -221,10 +221,16 @@ function DimChips({ sc, halfX, halfY, fs: planFs }: { sc: StaircaseData; halfX: 
     )
   }
 
+  // Width runs across the treads (local X), length along the run (local Y).
+  // The bottom chip spans the on-screen X extent and the side chip the Y
+  // extent, so a 90°/270° turn swaps which measurement each one shows.
+  const upright = sc.rotation === 0 || sc.rotation === 180
+  const acrossLabel = ftInLabel(upright ? sc.width : sc.length)   // on-screen horizontal extent
+  const alongLabel  = ftInLabel(upright ? sc.length : sc.width)   // on-screen vertical extent
   return (
     <>
-      {chip(ftInLabel(sc.width),  halfX + fs*0.6,        0,               'w')}
-      {chip(ftInLabel(sc.length), 0,                     halfY + fs*0.5 + th/2, 'l')}
+      {chip(alongLabel,  halfX + fs*0.6 + tw(alongLabel)/2, 0,                     'l')}
+      {chip(acrossLabel, 0,                                 halfY + fs*0.5 + th/2, 'w')}
     </>
   )
 }
