@@ -1,6 +1,6 @@
-import { useRef } from 'react'
-import { Camera, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { compressPhoto } from '@/lib/photo'
+import { PhotoPicker } from '@/components/PhotoPicker'
 
 interface Props {
   /** Current photos (data URLs). */
@@ -18,16 +18,12 @@ interface Props {
  * behave the same and always allow multiple.
  */
 export function PhotoStrip({ photos, onChange, label = 'Add photos' }: Props) {
-  const inputRef = useRef<HTMLInputElement>(null)
-
-  const onPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? [])
+  const onPick = async (files: File[]) => {
     const added: string[] = []
     for (const f of files) {
       try { added.push(await compressPhoto(f)) } catch { /* ignore */ }
     }
     if (added.length) onChange([...photos, ...added])
-    e.target.value = ''
   }
 
   return (
@@ -47,11 +43,7 @@ export function PhotoStrip({ photos, onChange, label = 'Add photos' }: Props) {
           ))}
         </div>
       )}
-      <button onClick={() => inputRef.current?.click()}
-        className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl border-2 border-dashed border-neutral-300 text-neutral-500 hover:border-plot-400 hover:text-plot-600 transition-colors text-sm font-medium">
-        <Camera size={16} /> {photos.length ? 'Add more photos' : label}
-      </button>
-      <input ref={inputRef} type="file" accept="image/*" capture="environment" multiple className="hidden" onChange={onPick} />
+      <PhotoPicker onFiles={onPick} label={photos.length ? 'Add more photos' : label} />
     </div>
   )
 }

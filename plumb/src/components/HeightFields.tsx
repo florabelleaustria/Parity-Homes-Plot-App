@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils'
 const MODES: { mode: HeightMode; desc: string }[] = [
   { mode: 'floor-to-floor',   desc: 'Finish floor to the finish floor above' },
   { mode: 'floor-to-ceiling', desc: 'Finish floor to this floor’s ceiling' },
-  { mode: 'no-flooring',      desc: 'No finished floor — from the joists / subfloor' },
+  { mode: 'no-flooring',      desc: 'The floor has no flooring — no height to enter' },
 ]
 
 /**
@@ -42,13 +42,11 @@ export function HeightFields({ floor, aboveLabel }: { floor: FloorKey; aboveLabe
           </button>
         ))}
       </div>
-      {mode && (
+      {mode && mode !== 'no-flooring' && (
         <div className="pt-1">
           <FtInInput compact label={HEIGHT_MODE_LABEL[mode]} value={value}
             onChange={v => setCeilingHeight(floor, v)} />
-          <p className="text-xs text-neutral-400 mt-2">
-            {mode === 'no-flooring' ? 'Joists / subfloor' : 'Finish floor'} → {toLabel}
-          </p>
+          <p className="text-xs text-neutral-400 mt-2">Finish floor → {toLabel}</p>
         </div>
       )}
     </div>

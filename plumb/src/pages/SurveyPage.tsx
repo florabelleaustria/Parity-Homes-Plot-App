@@ -81,6 +81,8 @@ export function SurveyPage() {
   const answered = (no: boolean | undefined, count: number) => no !== undefined || count > 0
   const ceilingSet = (key: FloorKey) => ftInToInches(survey.ceilingHeights?.[key] ?? emptyFtIn()) > 0
   const heightModeSet = (key: FloorKey) => !!survey.heightModes?.[key]
+  // "No flooring" has nothing to measure, so choosing it completes the height.
+  const heightDone = (key: FloorKey) => heightModeSet(key) && (survey.heightModes?.[key] === 'no-flooring' || ceilingSet(key))
 
   let stepIncomplete = false
   let incompleteMessage = ''
@@ -91,7 +93,7 @@ export function SurveyPage() {
   } else if (onBasement) {
     const win = survey.basementWindow
     const winSet = !!win && ftInToInches(win.width) > 0 && ftInToInches(win.height) > 0
-    stepIncomplete = !winSet || !heightModeSet('basement') || !ceilingSet('basement')
+    stepIncomplete = !winSet || !heightDone('basement')
     incompleteMessage = !winSet ? 'Enter the window size to continue'
       : !heightModeSet('basement') ? 'Choose how the height is measured to continue'
       : 'Enter the height to continue'
@@ -123,7 +125,7 @@ export function SurveyPage() {
     stepIncomplete = !answered(fd.interiorFeatures.noPartitions, (fd.interiorFeatures.partitions ?? []).length)
     incompleteMessage = 'Answer the partitions question to continue'
   } else if (activeStep === HEIGHT_STEP) {
-    stepIncomplete = !heightModeSet(activeFloor) || !ceilingSet(activeFloor)
+    stepIncomplete = !heightDone(activeFloor)
     incompleteMessage = !heightModeSet(activeFloor) ? 'Choose how the height is measured to continue' : 'Enter the height to continue'
   }
 

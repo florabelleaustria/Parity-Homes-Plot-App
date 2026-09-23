@@ -56,9 +56,10 @@ export function transomSummary(survey: Survey): string {
 
 /** A floor's height with how it was measured, e.g. `9' 2" (floor to ceiling)`. */
 export function heightLabel(survey: Survey, key: FloorKey): string {
+  const mode = survey.heightModes?.[key] ?? 'floor-to-floor'
+  if (mode === 'no-flooring') return 'No flooring (not measured)'
   const h = survey.ceilingHeights?.[key]
   if (!h || ftInToInches(h) <= 0) return '—'
-  const mode = survey.heightModes?.[key] ?? 'floor-to-floor'
   return `${ftInLabel(h)} (${HEIGHT_MODE_LABEL[mode].toLowerCase()})`
 }
 

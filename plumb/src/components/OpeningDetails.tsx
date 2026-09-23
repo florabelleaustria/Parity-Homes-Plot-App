@@ -1,7 +1,7 @@
-import { useRef } from 'react'
-import { Camera, Ruler, X } from 'lucide-react'
+import { Ruler, X } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FtInInput } from '@/components/FtInInput'
+import { PhotoPicker } from '@/components/PhotoPicker'
 import { compressPhoto } from '@/lib/photo'
 import { defaultOpeningDims } from '@/types/survey'
 import { DEFAULT_VEST_W, DEFAULT_VEST_D } from '@/lib/openingPresets'
@@ -24,7 +24,6 @@ interface Props {
 export function OpeningDetails({ which, interlude, afterDoor }: Props) {
   const { activeSurvey, activeFloor, activeStep, setOpeningDim, setVestibuleDim, setExteriorPhoto, setStepNote } = useSurveyStore()
   const survey = activeSurvey()
-  const fileRef = useRef<HTMLInputElement>(null)
   if (!survey) return null
 
   const dims: OpeningDims = survey.openingDims ?? defaultOpeningDims()
@@ -40,12 +39,9 @@ export function OpeningDetails({ which, interlude, afterDoor }: Props) {
   const noteKey = `${activeFloor}-${activeStep}`
   const note = survey.stepNotes?.[noteKey]?.note ?? ''
 
-  const onPhoto = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (!file) return
+  const onPhoto = async ([file]: File[]) => {
     try { setExteriorPhoto(photoView, await compressPhoto(file)) }
     catch (err) { console.error('Photo failed', err) }
-    e.target.value = ''
   }
 
   // Front wall is measured height-first (door → transom → windows), matching
@@ -109,16 +105,11 @@ export function OpeningDetails({ which, interlude, afterDoor }: Props) {
             <p className="mt-2 text-xs text-neutral-500 text-center capitalize">{facadeLabel} photo</p>
           </div>
         ) : (
-          <button
-            onClick={() => fileRef.current?.click()}
-            className="w-full flex flex-col items-center justify-center gap-2 py-6 rounded-xl border-2 border-dashed border-neutral-300 text-neutral-500 hover:border-plot-400 hover:text-plot-600 transition-colors"
-          >
-            <Camera size={26} />
-            <span className="text-sm font-semibold">Attach {facadeLabel} photo</span>
-            <span className="text-xs text-neutral-400">Tap to take or choose a picture</span>
-          </button>
+          <div className="flex flex-col gap-2">
+            <span className="text-sm font-semibold text-neutral-700 capitalize">{facadeLabel} photo</span>
+            <PhotoPicker multiple={false} onFiles={onPhoto} />
+          </div>
         )}
-        <input ref={fileRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={onPhoto} />
       </div>
 
       {/* Additional notes */}

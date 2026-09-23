@@ -1,6 +1,6 @@
-import { useRef } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
-import { Camera, X } from 'lucide-react'
+import { X } from 'lucide-react'
+import { PhotoPicker } from '@/components/PhotoPicker'
 
 function compressPhoto(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -27,19 +27,15 @@ function compressPhoto(file: File): Promise<string> {
 export function StepFinal() {
   const { activeSurvey, addAttachment, removeAttachment, setFinalComments } = useSurveyStore()
   const survey = activeSurvey()
-  const photoRef = useRef<HTMLInputElement | null>(null)
-
   if (!survey) return null
 
   const photos = survey.attachments ?? []
 
-  const handlePhotos = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = Array.from(e.target.files ?? [])
+  const handlePhotos = async (files: File[]) => {
     for (const file of files) {
       try { addAttachment(await compressPhoto(file)) }
       catch { /* ignore compression errors */ }
     }
-    e.target.value = ''
   }
 
   return (
@@ -84,21 +80,7 @@ export function StepFinal() {
             ))}
           </div>
         )}
-        <button
-          onClick={() => photoRef.current?.click()}
-          className="w-full flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-dashed border-neutral-300 text-neutral-500 hover:border-plot-400 hover:text-plot-600 transition-colors"
-        >
-          <Camera size={16} />
-          <span className="text-sm font-semibold">Add photos</span>
-        </button>
-        <input
-          ref={photoRef}
-          type="file"
-          accept="image/*"
-          multiple
-          className="hidden"
-          onChange={handlePhotos}
-        />
+        <PhotoPicker onFiles={handlePhotos} />
       </div>
 
     </div>
