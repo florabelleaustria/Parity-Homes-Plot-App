@@ -106,8 +106,8 @@ function ends(p: PartitionData, W: number, H: number) {
 }
 
 /**
- * Interior partitions step. Yes/No first; then pick the wall's direction and
- * tap the plan where it is — it drops in running wall to wall. Drag to
+ * Interior partitions step. Yes/No first; then pick horizontal/vertical, enter
+ * the length, and tap the plan to place it (snapped to the walls). Drag to
  * fine-tune; editing its length makes it a partial wall.
  */
 export function Step10Partitions() {
@@ -124,6 +124,7 @@ export function Step10Partitions() {
   })
   const [noSelected, setNoSelected] = useState(false)
   const [formOrient, setFormOrient] = useState<'h' | 'v'>('h')
+  const [formLength, setFormLength] = useState<FtIn>({ ft: 0, in: 0 })
   // Geometry snapshot from the last render — used by drag + tap-to-place.
   const geomRef = useRef<{ W: number; H: number; points: Pt[]; inset: number } | null>(null)
 
@@ -162,11 +163,18 @@ export function Step10Partitions() {
   const note = stepNote?.note ?? ''
 
   // Tap the plan where a wall is → a new wall-to-wall partition there.
+  // Tap the plan → a wall of the entered length there, snapped to the grid and
+  // walls (a length that fills the room becomes a wall-to-wall wall).
+  const lengthSet = ftInToInches(formLength) > 0
   const handlePlanClick = (x: number, y: number, W: number, H: number) => {
-    const g = geomRef.current; if (!g) return
-    const full = fitFull(formOrient, snapG(formOrient === 'h' ? y : x), W, H, g.points)
-    if (!full) return
-    addPartition({ orientation: formOrient, length: full.length, xPct: full.cx / W, yPct: full.cy / H, fullSpan: true })
+    const g = geomRef.current; if (!g || !lengthSet) return
+    const draft: PartitionData = { id: '', orientation: formOrient, length: formLength, xPct: x / W, yPct: y / H }
+    const { cx, cy, length } = snapWall(draft, x, y, W, H, g.points, g.inset)
+    const full = fitFull(formOrient, formOrient === 'h' ? cy : cx, W, H, g.points)
+    const fills = !!full && ftInToInches(formLength) >= ftInToInches(full.length) - 1
+    addPartition(fills && full
+      ? { orientation: formOrient, length: full.length, xPct: full.cx / W, yPct: full.cy / H, fullSpan: true }
+      : { orientation: formOrient, length, xPct: cx / W, yPct: cy / H })
   }
 
   const makeFull = (p: PartitionData) => {
@@ -210,7 +218,7 @@ export function Step10Partitions() {
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Interior Partitions</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          Pick the direction, then tap the plan where the wall is. It runs wall to wall. Drag it to fine-tune.
+          Pick horizontal or vertical, enter the wall's length, then tap the plan to place it. Drag it to fine-tune.
         </p>
         <button onClick={() => setPhase('question')}
           className="self-start text-xs text-neutral-400 underline mt-0.5">
@@ -218,20 +226,26 @@ export function Step10Partitions() {
         </button>
       </div>
 
-      {/* Direction of the next wall to tap in */}
-      <div className="flex gap-2">
-        {([['h', 'Across (side to side)'], ['v', 'Lengthwise (front to back)']] as const).map(([key, label]) => (
-          <button key={key} onClick={() => setFormOrient(key)}
-            className={cn('flex-1 py-2.5 px-2 rounded-xl text-sm font-semibold border-2 transition-all',
-              formOrient === key ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-500 hover:border-plot-300')}>
-            {label}
-          </button>
-        ))}
+      {/* Next wall: 1) direction, 2) length, 3) tap the plan */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
+        <div className="flex gap-2">
+          {([['h', 'Horizontal', 'side to side'], ['v', 'Vertical', 'front to back']] as const).map(([key, label, sub]) => (
+            <button key={key} onClick={() => setFormOrient(key)}
+              className={cn('flex-1 py-2 px-2 flex flex-col items-center rounded-xl text-sm font-semibold border-2 transition-all',
+                formOrient === key ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-500 hover:border-plot-300')}>
+              {label}<span className="text-xs font-normal opacity-70">{sub}</span>
+            </button>
+          ))}
+        </div>
+        <FtInInput compact label="Length" value={formLength} onChange={setFormLength} />
+        <p className={cn('text-xs', lengthSet ? 'text-plot-700' : 'text-neutral-400')}>
+          {lengthSet ? 'Now tap the plan where this wall is.' : 'Enter the length first, then tap the plan to place it.'}
+        </p>
       </div>
 
-      {/* Plan — tap to add a wall-to-wall partition; drag to fine-tune */}
+      {/* Plan — tap to place the wall at that length; drag to fine-tune */}
       <FloorPlanSVG fd={fd} onPlanClick={handlePlanClick}
-        hint="Tap where the wall is to add it · drag a wall to move it"
+        hint={lengthSet ? 'Tap the plan to place the wall · drag a wall to move it' : 'Enter the length above first'}
         underlay={(ctx) => fd.interiorFeatures.vestibule ? (
           <VestibuleLayer
             vestibule={fd.interiorFeatures.vestibule}
@@ -294,7 +308,7 @@ export function Step10Partitions() {
               <div key={p.id} className="flex flex-col gap-2 bg-white border border-neutral-200 rounded-xl px-3 py-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-semibold text-neutral-700">
-                    Wall {i + 1} <span className="font-normal text-neutral-400">· {p.orientation === 'h' ? 'Across' : 'Lengthwise'}{p.fullSpan ? ' · wall to wall' : ''}</span>
+                    Wall {i + 1} <span className="font-normal text-neutral-400">· {p.orientation === 'h' ? 'Horizontal' : 'Vertical'}{p.fullSpan ? ' · wall to wall' : ''}</span>
                   </span>
                   <button onClick={() => removePartition(p.id)}
                     className="p-1.5 text-red-400 hover:text-red-600 transition-colors">

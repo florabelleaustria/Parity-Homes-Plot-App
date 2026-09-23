@@ -277,10 +277,19 @@ export interface Survey {
   ceilingHeights?: Partial<Record<FloorKey, FtIn>>   // each floor's measured height (see heightModes for what it spans)
   heightModes?: Partial<Record<FloorKey, HeightMode>> // unset on older surveys = floor to floor
   floorPhotos?: Partial<Record<FloorKey, string[]>>  // general photos of each floor, taken before finishing it
-  exteriorPhotos?: { facade?: string; rear?: string; side?: string }
+  exteriorPhotos?: { facade?: string; rear?: string; side?: string }  // legacy single photos — read via wallPhotoList()
+  wallPhotos?: { front?: string[]; rear?: string[] }   // Front / Rear Wall screen photos (up to 5 each)
   attachments?: string[]          // optional extra photos/attachments added on the final step
   finalComments?: string          // free-text further comments on the final step
   gapAnnotations?: Partial<Record<FloorKey, Record<string, FtIn>>>
+}
+
+/** A wall screen's photos, falling back to the old single facade/rear photo. */
+export function wallPhotoList(survey: Survey, wall: 'front' | 'rear'): string[] {
+  const list = survey.wallPhotos?.[wall]
+  if (list) return list
+  const legacy = survey.exteriorPhotos?.[wall === 'front' ? 'facade' : 'rear']
+  return legacy ? [legacy] : []
 }
 
 export const SURVEY_VERSION = 4

@@ -2,6 +2,9 @@ import { X } from 'lucide-react'
 import { compressPhoto } from '@/lib/photo'
 import { PhotoPicker } from '@/components/PhotoPicker'
 
+/** Most photos any one spot in the survey takes. */
+export const MAX_PHOTOS = 5
+
 interface Props {
   /** Current photos (data URLs). */
   photos: string[]
@@ -9,18 +12,21 @@ interface Props {
   onChange: (photos: string[]) => void
   /** Button label when empty (e.g. "Add staircase photo"). */
   label?: string
+  /** Cap on how many photos this spot holds (default 5). */
+  max?: number
 }
 
 /**
- * Reusable multi-photo capture strip — take/choose ANY number of photos, shown
- * as a thumbnail grid with per-photo remove. Used by every step that captures
- * on-site photos (chimney, staircase, partitions, side openings, …) so they all
- * behave the same and always allow multiple.
+ * Reusable multi-photo capture strip — up to `max` photos (camera or gallery),
+ * shown as a thumbnail grid with per-photo remove. Used by every screen that
+ * captures on-site photos so they all behave the same.
  */
-export function PhotoStrip({ photos, onChange, label = 'Add photos' }: Props) {
+export function PhotoStrip({ photos, onChange, label = 'Add photos', max = MAX_PHOTOS }: Props) {
+  const room = Math.max(0, max - photos.length)
+
   const onPick = async (files: File[]) => {
     const added: string[] = []
-    for (const f of files) {
+    for (const f of files.slice(0, room)) {   // a gallery pick past the cap keeps only what fits
       try { added.push(await compressPhoto(f)) } catch { /* ignore */ }
     }
     if (added.length) onChange([...photos, ...added])
@@ -43,7 +49,9 @@ export function PhotoStrip({ photos, onChange, label = 'Add photos' }: Props) {
           ))}
         </div>
       )}
-      <PhotoPicker onFiles={onPick} label={photos.length ? 'Add more photos' : label} />
+      {room > 0
+        ? <PhotoPicker onFiles={onPick} label={`${photos.length ? 'Add more photos' : label} · ${photos.length} of ${max}`} />
+        : <p className="text-xs text-neutral-500">{max} of {max} photos — remove one to add another.</p>}
     </div>
   )
 }

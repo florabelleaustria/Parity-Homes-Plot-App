@@ -1,9 +1,8 @@
-import { Ruler, X } from 'lucide-react'
+import { Ruler } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FtInInput } from '@/components/FtInInput'
-import { PhotoPicker } from '@/components/PhotoPicker'
-import { compressPhoto } from '@/lib/photo'
-import { defaultOpeningDims } from '@/types/survey'
+import { PhotoStrip } from '@/components/PhotoStrip'
+import { defaultOpeningDims, wallPhotoList } from '@/types/survey'
 import { DEFAULT_VEST_W, DEFAULT_VEST_D } from '@/lib/openingPresets'
 import { inchesToFtIn } from '@/types/survey'
 import type { FtIn, OpeningDims } from '@/types/survey'
@@ -22,7 +21,7 @@ interface Props {
  * screens.
  */
 export function OpeningDetails({ which, interlude, afterDoor }: Props) {
-  const { activeSurvey, activeFloor, activeStep, setOpeningDim, setVestibuleDim, setExteriorPhoto, setStepNote } = useSurveyStore()
+  const { activeSurvey, activeFloor, activeStep, setOpeningDim, setVestibuleDim, setWallPhotos, setStepNote } = useSurveyStore()
   const survey = activeSurvey()
   if (!survey) return null
 
@@ -32,17 +31,10 @@ export function OpeningDetails({ which, interlude, afterDoor }: Props) {
   const vestD = vestibule?.depth ?? inchesToFtIn(DEFAULT_VEST_D)
   const doorKind = which === 'front' ? 'frontDoor' : 'rearDoor'
   const winKind  = which === 'front' ? 'frontWindow' : 'rearWindow'
-  const photoView: 'facade' | 'rear' = which === 'front' ? 'facade' : 'rear'
   const facadeLabel = which === 'front' ? 'front facade' : 'rear facade'
 
-  const photoUrl = survey.exteriorPhotos?.[photoView]
   const noteKey = `${activeFloor}-${activeStep}`
   const note = survey.stepNotes?.[noteKey]?.note ?? ''
-
-  const onPhoto = async ([file]: File[]) => {
-    try { setExteriorPhoto(photoView, await compressPhoto(file)) }
-    catch (err) { console.error('Photo failed', err) }
-  }
 
   // Front wall is measured height-first (door → transom → windows), matching
   // how the surveyor reads the facade.
@@ -96,25 +88,11 @@ export function OpeningDetails({ which, interlude, afterDoor }: Props) {
       {/* Interlude — door/window gaps come before the photo & notes */}
       {interlude}
 
-      {/* Facade photo */}
-      <div className="rounded-2xl border border-neutral-200 bg-white p-4">
-        {photoUrl ? (
-          <div className="relative">
-            <img src={photoUrl} alt={facadeLabel} className="w-full rounded-xl object-cover max-h-56" />
-            <button
-              onClick={() => setExteriorPhoto(photoView, undefined)}
-              className="absolute top-2 right-2 flex items-center gap-1 bg-black/55 text-white text-xs font-medium px-2.5 py-1 rounded-lg hover:bg-black/75 transition-colors"
-            >
-              <X size={12} /> Remove
-            </button>
-            <p className="mt-2 text-xs text-neutral-500 text-center capitalize">{facadeLabel} photo</p>
-          </div>
-        ) : (
-          <div className="flex flex-col gap-2">
-            <span className="text-sm font-semibold text-neutral-700 capitalize">{facadeLabel} photo</span>
-            <PhotoPicker multiple={false} onFiles={onPhoto} />
-          </div>
-        )}
+      {/* Facade photos (up to 5) */}
+      <div className="rounded-2xl border border-neutral-200 bg-white p-4 flex flex-col gap-2">
+        <span className="text-sm font-semibold text-neutral-700 capitalize">{facadeLabel} photos</span>
+        <PhotoStrip photos={wallPhotoList(survey, which)} label={`Add ${facadeLabel} photo`}
+          onChange={photos => setWallPhotos(which, photos)} />
       </div>
 
       {/* Additional notes */}

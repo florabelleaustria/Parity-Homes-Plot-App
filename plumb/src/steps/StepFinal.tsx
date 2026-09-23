@@ -1,42 +1,13 @@
 import { useSurveyStore } from '@/store/useSurveyStore'
-import { X } from 'lucide-react'
-import { PhotoPicker } from '@/components/PhotoPicker'
-
-function compressPhoto(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = e => {
-      const img = new Image()
-      img.onload = () => {
-        const canvas = document.createElement('canvas')
-        const maxSize = 1200
-        const ratio = Math.min(maxSize / img.width, maxSize / img.height, 1)
-        canvas.width  = Math.round(img.width  * ratio)
-        canvas.height = Math.round(img.height * ratio)
-        canvas.getContext('2d')!.drawImage(img, 0, 0, canvas.width, canvas.height)
-        resolve(canvas.toDataURL('image/jpeg', 0.8))
-      }
-      img.onerror = reject
-      img.src = e.target!.result as string
-    }
-    reader.onerror = reject
-    reader.readAsDataURL(file)
-  })
-}
+import { PhotoStrip } from '@/components/PhotoStrip'
 
 export function StepFinal() {
-  const { activeSurvey, addAttachment, removeAttachment, setFinalComments } = useSurveyStore()
+  const { activeSurvey, setAttachments, setFinalComments } = useSurveyStore()
   const survey = activeSurvey()
   if (!survey) return null
 
   const photos = survey.attachments ?? []
 
-  const handlePhotos = async (files: File[]) => {
-    for (const file of files) {
-      try { addAttachment(await compressPhoto(file)) }
-      catch { /* ignore compression errors */ }
-    }
-  }
 
   return (
     <div className="flex flex-col gap-7">
@@ -63,24 +34,9 @@ export function StepFinal() {
       <div>
         <h3 className="text-sm font-semibold text-neutral-800 mb-1">Site Photos <span className="font-normal text-neutral-400">(optional)</span></h3>
         <p className="text-xs text-neutral-400 mb-3">
-          Upload any photos of the site or property — facade, rear, side, interior, whatever's useful. Add as many as you like.
+          Upload any photos of the site or property — facade, rear, side, interior, whatever's useful. Up to 5 photos.
         </p>
-        {photos.length > 0 && (
-          <div className="grid grid-cols-3 gap-2 mb-3">
-            {photos.map((src, i) => (
-              <div key={i} className="relative rounded-xl overflow-hidden border border-neutral-200">
-                <img src={src} alt={`Site photo ${i + 1}`} className="w-full h-24 object-cover" />
-                <button
-                  onClick={() => removeAttachment(i)}
-                  className="absolute top-1 right-1 bg-black/55 text-white p-1 rounded-lg"
-                >
-                  <X size={12} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-        <PhotoPicker onFiles={handlePhotos} />
+        <PhotoStrip photos={photos} label="Add site photos" onChange={setAttachments} />
       </div>
 
     </div>

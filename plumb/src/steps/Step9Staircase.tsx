@@ -142,6 +142,33 @@ export function StairShape({ sc, wallW }: { sc: StaircaseData; wallW: number }) 
   )
 }
 
+// Gap-from-wall labels (↑ gap above / ↓ gap below), same idea as the chimney's.
+// Stacked on the LEFT of the stair — DimChips uses the right, top and bottom.
+export function StairGapChips({ sc, halfX, halfY, fs: planFs }: { sc: StaircaseData; halfX: number; halfY: number; fs: number }) {
+  const fs = planFs * 0.7
+  const th = fs * 1.4
+  const items = ([['↑', sc.gapAbove, -1], ['↓', sc.gapBelow, 1]] as const)
+    .filter(([, v]) => v && ftInToInches(v) > 0)
+  if (!items.length) return null
+  return (
+    <>
+      {items.map(([arrow, v, dir]) => {
+        const label = `${arrow} ${ftInLabel(v!)}`
+        const w = label.length * fs * 0.6 + fs * 0.9
+        const cx = -halfX - fs * 0.6 - w / 2
+        const cy = dir * Math.min(halfY * 0.5, halfY - th / 2)
+        return (
+          <g key={arrow}>
+            <rect x={cx - w / 2} y={cy - th / 2} width={w} height={th} rx={th / 2} fill="white" stroke="#94A3B8" strokeWidth={fs * 0.1} />
+            <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central"
+              fontSize={fs} fontWeight="600" fill="#64748B" fontFamily="system-ui,sans-serif">{label}</text>
+          </g>
+        )
+      })}
+    </>
+  )
+}
+
 // Dimension chips for a staircase. For L-shape the chips are placed INSIDE
 // the legs (same rotation as StairShape) so each label is physically on the
 // dimension it describes.
@@ -397,6 +424,7 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
                             onTouchStart={e => startDrag(e, ctx, sc)}
                             onClick={e => e.stopPropagation()} />
                           <DimChips sc={sc} halfX={halfX} halfY={halfY} fs={fs} />
+                          <StairGapChips sc={sc} halfX={halfX} halfY={halfY} fs={fs} />
                         </>
                       )}
                     </g>
@@ -422,6 +450,15 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
               <FtInInput compact label="Length" value={active.length} onChange={v => patch({ length: v })} />
             </div>
           )}
+        </div>
+
+        {/* Gaps from the wall — same as the chimney */}
+        <div className="flex flex-col gap-2">
+          <h3 className="text-sm font-semibold text-neutral-700">Gap measurements</h3>
+          <div className="grid grid-cols-2 gap-2">
+            <FtInInput compact label="Gap above" value={active.gapAbove ?? { ft: 0, in: 0 }} onChange={v => patch({ gapAbove: v })} />
+            <FtInInput compact label="Gap below" value={active.gapBelow ?? { ft: 0, in: 0 }} onChange={v => patch({ gapBelow: v })} />
+          </div>
         </div>
 
         {/* On-site photos (any number) */}
@@ -491,6 +528,7 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
                   <g key={sc.id} transform={`translate(${sc.xPct*ctx.W} ${sc.yPct*ctx.H})`}>
                     <StairShape sc={sc} wallW={ctx.wallW} />
                     <DimChips sc={sc} halfX={halfX} halfY={halfY} fs={fs} />
+                    <StairGapChips sc={sc} halfX={halfX} halfY={halfY} fs={fs} />
                   </g>
                 )
               })}

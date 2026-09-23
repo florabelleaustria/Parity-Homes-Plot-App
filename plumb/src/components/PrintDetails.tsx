@@ -5,7 +5,7 @@ import { buildWalls, type WallSeg } from '@/lib/planUtils'
 import { DoorSVG, WindowSVG } from '@/components/FloorPlanSVG'
 import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { wallSegments, windowNumbers } from '@/components/OpeningGapPlan'
-import { StairShape, DimChips, halfExtents } from '@/steps/Step9Staircase'
+import { StairShape, DimChips, StairGapChips, halfExtents } from '@/steps/Step9Staircase'
 import { frontDoorWidthIn } from '@/lib/openingPresets'
 import { wallName } from '@/lib/area'
 
@@ -269,6 +269,7 @@ export function FeaturePlan({ fd, shape, kind }: { fd: FloorData; shape: Shape; 
           <g key={sc.id} transform={`translate(${sc.xPct * W} ${sc.yPct * H})`}>
             <StairShape sc={sc} wallW={wallW} />
             <DimChips sc={sc} halfX={halfX} halfY={halfY} fs={scale * 0.07} />
+            <StairGapChips sc={sc} halfX={halfX} halfY={halfY} fs={scale * 0.07} />
           </g>
         )
       })}

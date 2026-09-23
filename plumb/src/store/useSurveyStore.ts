@@ -126,6 +126,8 @@ interface SurveyStore {
   setHeightMode: (floor: FloorKey, mode: HeightMode) => void
   setFloorPhotos: (floor: FloorKey, photos: string[]) => void
   setExteriorPhoto: (view: 'facade' | 'rear' | 'side', dataUrl: string | undefined) => void
+  setWallPhotos: (wall: 'front' | 'rear', photos: string[]) => void
+  setAttachments: (photos: string[]) => void
   addAttachment: (dataUrl: string) => void
   removeAttachment: (index: number) => void
   setFinalComments: (text: string) => void
@@ -388,6 +390,13 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       mutate(s => ({ ...s, floorPhotos: { ...(s.floorPhotos ?? {}), [floor]: photos } })),
     setExteriorPhoto: (view, dataUrl) =>
       mutate(s => ({ ...s, exteriorPhotos: { ...(s.exteriorPhotos ?? {}), [view]: dataUrl } })),
+    // Replaces the old single facade/rear photo (it moves into this list).
+    setWallPhotos: (wall, photos) => mutate(s => ({
+      ...s,
+      wallPhotos: { ...s.wallPhotos, [wall]: photos },
+      exteriorPhotos: { ...s.exteriorPhotos, [wall === 'front' ? 'facade' : 'rear']: undefined },
+    })),
+    setAttachments: (photos) => mutate(s => ({ ...s, attachments: photos })),
     addAttachment: (dataUrl) =>
       mutate(s => ({ ...s, attachments: [...(s.attachments ?? []), dataUrl] })),
     removeAttachment: (index) =>

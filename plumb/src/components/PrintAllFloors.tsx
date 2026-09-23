@@ -1,6 +1,6 @@
 import { useMemo } from 'react'
 import type { Survey, FloorKey, FloorData, FtIn, Opening, OpeningDim } from '@/types/survey'
-import { FLOOR_LABEL, floorData, floorKeysFor, ftInLabel, photoList, defaultOpeningDims, defaultTransomDim, inchesToFtIn, windowSillIn } from '@/types/survey'
+import { FLOOR_LABEL, floorData, floorKeysFor, ftInLabel, photoList, defaultOpeningDims, defaultTransomDim, inchesToFtIn, windowSillIn, wallPhotoList } from '@/types/survey'
 import { upperWindowDimsFor } from '@/lib/openingPresets'
 import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
 import { buildWalls } from '@/lib/planUtils'
@@ -123,6 +123,8 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
   const floorNotesEntries = Object.entries(survey.stepNotes ?? {}).filter(([k]) => k.startsWith(`${floorKey}-`))
   const floorNotes = floorNotesEntries.filter(([, v]) => v.note?.trim())
   const floorPhotos = [
+    ...(isF1 ? wallPhotoList(survey, 'front').map(src => ({ src, label: 'Front wall' })) : []),
+    ...(isF1 ? wallPhotoList(survey, 'rear').map(src => ({ src, label: 'Rear wall' })) : []),
     ...(survey.floorPhotos?.[floorKey] ?? []).map(src => ({ src, label: `${FLOOR_LABEL[floorKey]}` })),
     ...floorFeatureRows(fd).flatMap(r => r.photos.map(src => ({ src, label: r.feature }))),
     ...floorNotesEntries.flatMap(([, v]) => photoList(v).map(src => ({ src, label: 'Step photo' }))),
@@ -295,7 +297,8 @@ function stepNoteLabel(key: string): string {
 function AppendixPage({ survey }: { survey: Survey }) {
   // Older surveys may still carry named exterior-photo slots; fold them in
   // alongside the current bulk site-photo list so nothing already saved is lost.
-  const legacyPhotos = Object.values(survey.exteriorPhotos ?? {}).filter((p): p is string => !!p)
+  // Front/rear wall photos print with the 1st floor; only an old side photo lands here.
+  const legacyPhotos = [survey.exteriorPhotos?.side].filter((p): p is string => !!p)
   const photos = [...legacyPhotos, ...(survey.attachments ?? [])]
 
   // Consolidate every note the surveyor typed anywhere, labeled by where.
