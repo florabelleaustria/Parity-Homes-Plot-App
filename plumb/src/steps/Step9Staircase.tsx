@@ -89,7 +89,7 @@ function buildStaircase(type: StaircaseType, w: number, l1: number, l2: number) 
   return { outer, treads, arrow }
 }
 
-function halfExtents(s: StaircaseData) {
+export function halfExtents(s: StaircaseData) {
   const w = ftInToInches(s.width), l1 = ftInToInches(s.length)
   const l2 = s.length2 ? ftInToInches(s.length2) : l1
   const baseX = s.type === 'l-shaped' ? l2/2 : w/2
@@ -116,7 +116,7 @@ function svgPointOf(svg: SVGSVGElement|null, cx: number, cy: number) {
 }
 
 // Renders the stair shape centred at origin (caller applies translate)
-function StairShape({ sc, wallW }: { sc: StaircaseData; wallW: number }) {
+export function StairShape({ sc, wallW }: { sc: StaircaseData; wallW: number }) {
   const w = ftInToInches(sc.width), l1 = ftInToInches(sc.length)
   const l2 = sc.length2 ? ftInToInches(sc.length2) : l1
   const { outer, treads, arrow } = buildStaircase(sc.type, w, l1, l2)
@@ -145,7 +145,7 @@ function StairShape({ sc, wallW }: { sc: StaircaseData; wallW: number }) {
 // Dimension chips for a staircase. For L-shape the chips are placed INSIDE
 // the legs (same rotation as StairShape) so each label is physically on the
 // dimension it describes.
-function DimChips({ sc, halfX, halfY, fs: planFs }: { sc: StaircaseData; halfX: number; halfY: number; fs: number }) {
+export function DimChips({ sc, halfX, halfY, fs: planFs }: { sc: StaircaseData; halfX: number; halfY: number; fs: number }) {
   const fs = planFs * 0.75   // smaller than the plan's wall labels — the stair is a detail
   const th = fs*1.4
   const tw = (l: string) => l.length*fs*0.55 + fs*0.9

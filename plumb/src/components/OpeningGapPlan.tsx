@@ -31,14 +31,14 @@ interface Props {
   hint?: string
 }
 
-interface Segment { key: string; wall: string; start: number; end: number }
+export interface Segment { key: string; wall: string; start: number; end: number }
 
 /**
  * Bare-wall stretches that need an on-site measurement. A corner gap is only
  * emitted to a *window* (we never measure corner→door). Door↔window gaps are
  * emitted only when `includeDoorGaps` is set.
  */
-function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps: boolean): Segment[] {
+export function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps: boolean): Segment[] {
   const byWall = new Map<string, Opening[]>()
   for (const o of openings) byWall.set(o.wall, [...(byWall.get(o.wall) ?? []), o])
 
@@ -71,6 +71,24 @@ function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps:
 }
 
 /**
+ * Window numbers per wall, counted outward from the door (W1 = nearest the
+ * door), so the last one is always the window beside the side wall. Shared
+ * with the PDF so the report labels match what the surveyor tapped.
+ */
+export function windowNumbers(openings: Opening[], wallList: WallSeg[]): Map<string, number> {
+  const winNo = new Map<string, number>()
+  const at = (o: Opening) => ftInToInches(o.offsetFromEdge)
+  for (const w of wallList) {
+    const onWall = openings.filter(o => o.wall === w.side)
+    const door = onWall.find(o => o.type === 'door')
+    onWall.filter(o => o.type !== 'door')
+      .sort((a, b) => door ? Math.abs(at(a) - at(door)) - Math.abs(at(b) - at(door)) : at(a) - at(b))
+      .forEach((o, i) => winNo.set(o.id, i + 1))
+  }
+  return winNo
+}
+
+/**
  * Tap-to-edit leader callouts marking bare-wall gaps that need an on-site
  * measurement. Purely an annotation — never moves a drawn opening.
  */
@@ -91,19 +109,7 @@ export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false
           const sw = scale * 0.005
 
           // Opening tags drawn just inside the wall (the gap chips sit outside).
-          const winNo = new Map<string, number>()
-          if (labelOpenings) {
-            // Number windows outward from the door (W1 = nearest the door), so
-            // the last one is always the window beside the side wall.
-            const at = (o: Opening) => ftInToInches(o.offsetFromEdge)
-            for (const w of wallList) {
-              const onWall = openings.filter(o => o.wall === w.side)
-              const door = onWall.find(o => o.type === 'door')
-              onWall.filter(o => o.type !== 'door')
-                .sort((a, b) => door ? Math.abs(at(a) - at(door)) - Math.abs(at(b) - at(door)) : at(a) - at(b))
-                .forEach((o, i) => winNo.set(o.id, i + 1))
-            }
-          }
+          const winNo = labelOpenings ? windowNumbers(openings, wallList) : new Map<string, number>()
           const tags = labelOpenings ? openings.map(o => {
             const wall = wallList.find(w => w.side === o.wall)
             if (!wall) return null
