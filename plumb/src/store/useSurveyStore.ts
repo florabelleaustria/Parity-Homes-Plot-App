@@ -1,3 +1,4 @@
+import { uid } from '@/lib/utils'
 import { create } from 'zustand'
 import type {
   Survey, FloorKey, FloorData, Opening, OutlineDimensions, Layout, OpeningSide,
@@ -219,7 +220,7 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
         const existing = surveys.find(e => e.id === s.id)
         if (existing && JSON.stringify(existing) === JSON.stringify(s)) { skipped++; continue }
         const copy = existing
-          ? { ...s, id: crypto.randomUUID(), address: `${s.address || 'Untitled property'} (restored)` }
+          ? { ...s, id: uid(), address: `${s.address || 'Untitled property'} (restored)` }
           : s
         surveys = saveSurvey(copy, surveys)
         added++
@@ -315,7 +316,7 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     setHasBasement: (has) => mutate(s => ({ ...s, hasBasement: has })),
 
     addOpening: (opening) =>
-      mutateOpenings(list => [...list, { ...opening, id: crypto.randomUUID() }]),
+      mutateOpenings(list => [...list, { ...opening, id: uid() }]),
     updateOpening: (id, patch) =>
       mutateOpenings(list => list.map(o => o.id === id ? { ...o, ...patch } : o)),
     removeOpening: (id) =>
@@ -337,14 +338,14 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       // Upper floors have no exterior doors — convert all doors to windows
       const copied = (survey.openings[sourceFloor] ?? []).map(o => ({
         ...o,
-        id: crypto.randomUUID(),
+        id: uid(),
         type: 'window' as const,   // doors → windows on upper floors
       }))
       mutate(s => ({ ...s, openings: { ...s.openings, [st.activeFloor]: copied } }))
     },
 
     addChimney: (c) =>
-      mutateInterior(f => ({ ...f, chimneys: [...f.chimneys, { ...c, id: crypto.randomUUID() }] })),
+      mutateInterior(f => ({ ...f, chimneys: [...f.chimneys, { ...c, id: uid() }] })),
     updateChimney: (id, patch) =>
       mutateInterior(f => ({ ...f, chimneys: f.chimneys.map(c => c.id === id ? { ...c, ...patch } : c) })),
     removeChimney: (id) =>
@@ -354,7 +355,7 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     setNoStaircases: (val) => mutateInterior(f => ({ ...f, noStaircases: val })),
     addStaircase: (s) => mutateInterior(f => ({
       ...f,
-      staircases: [...(f.staircases ?? []), { id: crypto.randomUUID(), ...s }],
+      staircases: [...(f.staircases ?? []), { id: uid(), ...s }],
     })),
     updateStaircase: (id, patch) => mutateInterior(f => ({
       ...f,
@@ -367,7 +368,7 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     setNoPartitions: (val) => mutateInterior(f => ({ ...f, noPartitions: val })),
     addPartition: (p) => mutateInterior(f => ({
       ...f,
-      partitions: [...(f.partitions ?? []), { ...p, id: crypto.randomUUID() }],
+      partitions: [...(f.partitions ?? []), { ...p, id: uid() }],
     })),
     updatePartition: (id, patch) => mutateInterior(f => ({
       ...f,

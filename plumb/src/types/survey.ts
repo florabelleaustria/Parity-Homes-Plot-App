@@ -1,3 +1,4 @@
+import { uid } from '@/lib/utils'
 import { pWallMetrics, pointsToPath } from '@/lib/geometry'
 
 export type Layout = 'flatback' | 'l-wall' | 'p-wall'
@@ -286,7 +287,7 @@ export const SURVEY_VERSION = 4
 
 export function createSurvey(address: string = ''): Survey {
   return {
-    id: crypto.randomUUID(),
+    id: uid(),
     address,
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString(),

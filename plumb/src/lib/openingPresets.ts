@@ -1,3 +1,4 @@
+import { uid } from '@/lib/utils'
 import type { Opening, OpeningSide, OpeningDims, OpeningDim, Survey, VestibuleData, FloorData, FloorKey, SideWindowDim, WallSide } from '@/types/survey'
 import { ftInToInches, inchesToFtIn, defaultOpeningDims, defaultSideWindow, defaultBasementWindow, floorKeysFor, windowSillIn } from '@/types/survey'
 import { getShapePoints } from '@/lib/geometry'
@@ -7,7 +8,7 @@ import { buildWalls, type WallSeg } from '@/lib/planUtils'
 // store action and the step-4/5 preview thumbnails always draw the same thing.
 
 const toFI = inchesToFtIn
-const mkId = () => crypto.randomUUID()
+const mkId = () => uid()
 
 export const DEFAULT_VEST_W = 48   // vestibule width along the front wall (in) — wide enough that the entry door clears the side wall
 export const DEFAULT_VEST_D = 48   // vestibule depth inward (in)
