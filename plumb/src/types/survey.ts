@@ -130,6 +130,7 @@ export interface PartitionData {
   length: FtIn             // measured length (drawn to scale)
   xPct: number             // centre x as a fraction of plan width
   yPct: number             // centre y as a fraction of plan height
+  fullSpan?: boolean       // runs wall-to-wall — re-fits its length when moved
 }
 
 export interface FloorInteriorFeatures {

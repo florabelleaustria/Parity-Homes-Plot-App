@@ -82,6 +82,26 @@ function snapWall(p: PartitionData, rcx: number, rcy: number, W: number, H: numb
   return { cx, cy, length }
 }
 
+// A wall-to-wall partition at a cross position: 'h' at y=cross spans the
+// building's width there, 'v' at x=cross spans its depth.
+function fitFull(orientation: 'h' | 'v', cross: number, W: number, H: number, points: Pt[])
+  : { cx: number; cy: number; length: FtIn } | null {
+  // Clamp only to the footprint — never nudge a typed distance (e.g. mid-typing
+  // "0' 2"") to a grid step, or the inches field would jump under the user.
+  const c = Math.max(0, Math.min(orientation === 'h' ? H : W, cross))
+  // No inset: the outline is measured interior face to interior face, so a
+  // wall-to-wall partition is exactly that measurement (16' 8" wide = 16' 8").
+  const span = spanAt(points, orientation, c, 0)
+  if (!span) return null
+  const mid = (span[0] + span[1]) / 2
+  const length = inchesToFtIn(Math.round(span[1] - span[0]))
+  return orientation === 'h' ? { cx: mid, cy: c, length } : { cx: c, cy: mid, length }
+}
+
+// Horizontal walls are located off the FRONT wall (y=H), vertical ones off the LEFT (x=0).
+const distOf = (p: PartitionData, W: number, H: number) =>
+  inchesToFtIn(Math.max(0, Math.round(p.orientation === 'h' ? H - p.yPct * H : p.xPct * W)))
+
 // Endpoints of a wall in plan (inch) coords.
 function ends(p: PartitionData, W: number, H: number) {
   const cx = p.xPct * W, cy = p.yPct * H
@@ -111,7 +131,6 @@ export function Step10Partitions() {
   })
   const [noSelected, setNoSelected] = useState(false)
   const [formOrient, setFormOrient] = useState<'h' | 'v'>('h')
-  const [formLength, setFormLength] = useState<FtIn>(inchesToFtIn(96))
   // Geometry snapshot from the last render — used by drag + tap-to-place.
   const geomRef = useRef<{ W: number; H: number; points: Pt[]; inset: number } | null>(null)
 
@@ -130,7 +149,9 @@ export function Step10Partitions() {
     const dx = sp0.x - p.xPct * W, dy = sp0.y - p.yPct * H
     const onMove = (ev: MouseEvent | TouchEvent) => {
       const sp = getP(ev); if (!sp) return
-      const { cx, cy, length } = snapWall(p, sp.x - dx, sp.y - dy, W, H, points, inset)
+      const rx = sp.x - dx, ry = sp.y - dy
+      const full = p.fullSpan ? fitFull(p.orientation, snapG(p.orientation === 'h' ? ry : rx), W, H, points) : null
+      const { cx, cy, length } = full ?? snapWall(p, rx, ry, W, H, points, inset)
       updatePartition(p.id, { xPct: cx / W, yPct: cy / H, length })
     }
     const onUp = () => {
@@ -147,17 +168,34 @@ export function Step10Partitions() {
   const stepNote = activeSurvey()?.stepNotes?.[noteKey]
   const note = stepNote?.note ?? ''
 
-  // Tap the plan to drop the most-recently-added wall there (snapped).
+  // Tap the plan where a wall is → a new wall-to-wall partition there.
   const handlePlanClick = (x: number, y: number, W: number, H: number) => {
-    const g = geomRef.current; const p = partitions[partitions.length - 1]
-    if (!g || !p) return
-    const { cx, cy, length } = snapWall(p, x, y, W, H, g.points, g.inset)
-    updatePartition(p.id, { xPct: cx / W, yPct: cy / H, length })
+    const g = geomRef.current; if (!g) return
+    const full = fitFull(formOrient, snapG(formOrient === 'h' ? y : x), W, H, g.points)
+    if (!full) return
+    addPartition({ orientation: formOrient, length: full.length, xPct: full.cx / W, yPct: full.cy / H, fullSpan: true })
   }
 
-  const addWall = () => {
-    const n = partitions.length
-    addPartition({ orientation: formOrient, length: formLength, xPct: 0.5, yPct: 0.35 + (n % 4) * 0.1 })
+  // Typed distance → move the wall; wall-to-wall walls re-fit, partial ones keep their length.
+  const setDistance = (p: PartitionData, d: FtIn) => {
+    const g = geomRef.current; if (!g) return
+    const { W, H } = g
+    const cross = p.orientation === 'h' ? H - ftInToInches(d) : ftInToInches(d)
+    const full = p.fullSpan ? fitFull(p.orientation, cross, W, H, g.points) : null
+    const pos = full ?? (() => {
+      const cx = p.orientation === 'h' ? p.xPct * W : cross
+      const cy = p.orientation === 'h' ? cross : p.yPct * H
+      const s = snapWall(p, cx, cy, W, H, g.points, g.inset)
+      // snapWall grid-snaps the cross axis; keep the exact typed distance.
+      return p.orientation === 'h' ? { ...s, cy: Math.max(0, Math.min(H, cross)) } : { ...s, cx: Math.max(0, Math.min(W, cross)) }
+    })()
+    updatePartition(p.id, { xPct: pos.cx / W, yPct: pos.cy / H, length: pos.length })
+  }
+
+  const makeFull = (p: PartitionData) => {
+    const g = geomRef.current; if (!g) return
+    const full = fitFull(p.orientation, p.orientation === 'h' ? p.yPct * g.H : p.xPct * g.W, g.W, g.H, g.points)
+    if (full) updatePartition(p.id, { xPct: full.cx / g.W, yPct: full.cy / g.H, length: full.length, fullSpan: true })
   }
 
   // ── PHASE: QUESTION ───────────────────────────────────────────────
@@ -195,7 +233,7 @@ export function Step10Partitions() {
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Interior Partitions</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          Pick the direction and length, add it, then drag it — it snaps to the walls.
+          Pick the direction, then tap the plan where the wall is. It runs wall to wall. Type its distance to place it exactly.
         </p>
         <button onClick={() => setPhase('question')}
           className="self-start text-xs text-neutral-400 underline mt-0.5">
@@ -203,27 +241,20 @@ export function Step10Partitions() {
         </button>
       </div>
 
-      {/* Add-wall form */}
-      <div className="flex flex-col gap-3 rounded-2xl border border-neutral-200 bg-white p-4">
-        <div className="flex gap-2">
-          {([['h', 'Horizontal'], ['v', 'Vertical']] as const).map(([key, label]) => (
-            <button key={key} onClick={() => setFormOrient(key)}
-              className={cn('flex-1 py-2.5 rounded-xl text-sm font-semibold border-2 transition-all',
-                formOrient === key ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-500 hover:border-plot-300')}>
-              {label}
-            </button>
-          ))}
-        </div>
-        <FtInInput compact label="Length" value={formLength} onChange={setFormLength} />
-        <button onClick={addWall}
-          className="flex items-center justify-center gap-2 w-full py-2.5 bg-plot-500 hover:bg-plot-600 text-white rounded-xl text-sm font-semibold transition-colors">
-          <Plus size={15} /> Add wall to plan
-        </button>
+      {/* Direction of the next wall to tap in */}
+      <div className="flex gap-2">
+        {([['h', 'Across (side to side)'], ['v', 'Lengthwise (front to back)']] as const).map(([key, label]) => (
+          <button key={key} onClick={() => setFormOrient(key)}
+            className={cn('flex-1 py-2.5 px-2 rounded-xl text-sm font-semibold border-2 transition-all',
+              formOrient === key ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-500 hover:border-plot-300')}>
+            {label}
+          </button>
+        ))}
       </div>
 
-      {/* Plan — drag (or tap) to position; snaps to grid + walls */}
+      {/* Plan — tap to add a wall-to-wall partition; drag to fine-tune */}
       <FloorPlanSVG fd={fd} onPlanClick={handlePlanClick}
-        hint={partitions.length === 0 ? 'Add a wall above, then drag or tap to place it' : 'Drag a wall — or tap the plan to drop the latest one'}
+        hint="Tap where the wall is to add it · drag a wall to move it"
         underlay={(ctx) => fd.interiorFeatures.vestibule ? (
           <VestibuleLayer
             vestibule={fd.interiorFeatures.vestibule}
@@ -281,21 +312,36 @@ export function Step10Partitions() {
       {/* Wall list */}
       {partitions.length > 0 && (
         <div className="flex flex-col gap-2">
-          {partitions.map((p, i) => (
-            <div key={p.id} className="flex items-center gap-3 bg-white border border-neutral-200 rounded-xl px-3 py-2">
-              <span className="text-sm font-semibold text-neutral-700 w-24 flex-shrink-0">
-                Wall {i + 1} <span className="font-normal text-neutral-400">· {p.orientation === 'h' ? 'Horiz' : 'Vert'}</span>
-              </span>
-              <div className="flex-1">
-                <FtInInput compact label="Length" value={p.length}
-                  onChange={v => updatePartition(p.id, { length: v })} />
+          {partitions.map((p, i) => {
+            const g = geomRef.current
+            return (
+              <div key={p.id} className="flex flex-col gap-2 bg-white border border-neutral-200 rounded-xl px-3 py-2.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold text-neutral-700">
+                    Wall {i + 1} <span className="font-normal text-neutral-400">· {p.orientation === 'h' ? 'Across' : 'Lengthwise'}{p.fullSpan ? ' · wall to wall' : ''}</span>
+                  </span>
+                  <button onClick={() => removePartition(p.id)}
+                    className="p-1.5 text-red-400 hover:text-red-600 transition-colors">
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+                  {g && (
+                    <FtInInput compact label={p.orientation === 'h' ? 'Distance from front wall' : 'Distance from left wall'}
+                      value={distOf(p, g.W, g.H)} onChange={v => setDistance(p, v)} />
+                  )}
+                  <FtInInput compact label="Length" value={p.length}
+                    onChange={v => updatePartition(p.id, { length: v, fullSpan: false })} />
+                </div>
+                {!p.fullSpan && (
+                  <button onClick={() => makeFull(p)}
+                    className="self-start flex items-center gap-1 text-xs font-semibold text-plot-600 hover:text-plot-700">
+                    <Plus size={12} /> Make wall to wall
+                  </button>
+                )}
               </div>
-              <button onClick={() => removePartition(p.id)}
-                className="p-1.5 text-red-400 hover:text-red-600 transition-colors flex-shrink-0">
-                <Trash2 size={14} />
-              </button>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
 
