@@ -3,7 +3,7 @@ import type {
   Survey, FloorKey, FloorData, Opening, OutlineDimensions, Layout, OpeningSide,
   ChimneyData, VestibuleData, StaircaseData, PartitionData, FloorInteriorFeatures, StepNote, FtIn,
   OpeningDims, SideWindowDim, BasementRearDoor, BasementWindowDim, TransomFlags, ThirdFloorFootprint,
-  TransomKey, OpeningDim, BasementType,
+  TransomKey, OpeningDim, BasementType, HeightMode,
 } from '@/types/survey'
 import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultSideWindow, defaultBasementWindow, defaultTransomDim } from '@/types/survey'
 import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
@@ -53,10 +53,12 @@ interface SurveyStore {
   goHome: () => void
   newSurvey: () => void
   openSurvey: (id: string) => void
+  editSurveyAt: (id: string, floor: FloorKey, step: number) => void
   viewSurvey: (id: string) => void
   renameSurvey: (id: string, address: string) => void
   removeSurvey: (id: string) => void
   removeSurveys: (ids: string[]) => void
+  restoreSurveys: (list: Survey[]) => { added: number; skipped: number }
   setStep: (step: number) => void
   setFloor: (floor: FloorKey) => void
   nextStep: () => void
@@ -115,6 +117,8 @@ interface SurveyStore {
   setFloorLocked: (floor: FloorKey, locked: boolean) => void
   setStepNote: (key: string, patch: Partial<StepNote>) => void
   setCeilingHeight: (floor: FloorKey, v: FtIn) => void
+  setHeightMode: (floor: FloorKey, mode: HeightMode) => void
+  setFloorPhotos: (floor: FloorKey, photos: string[]) => void
   setExteriorPhoto: (view: 'facade' | 'rear' | 'side', dataUrl: string | undefined) => void
   addAttachment: (dataUrl: string) => void
   removeAttachment: (index: number) => void
@@ -179,6 +183,7 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     },
 
     openSurvey: (id) => set({ activeSurveyId: id, activeFloor: 'f1', activeStep: 1, page: 'survey' }),
+    editSurveyAt: (id, floor, step) => set({ activeSurveyId: id, activeFloor: floor, activeStep: step, page: 'survey' }),
     viewSurvey: (id) => set({ activeSurveyId: id, page: 'complete' }),
     renameSurvey: (id, address) => {
       const st = get()
@@ -191,6 +196,25 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       const surveys = deleteSurvey(id, get().surveys)
       const activeSurveyId = get().activeSurveyId === id ? null : get().activeSurveyId
       set({ surveys, activeSurveyId, page: activeSurveyId ? 'survey' : 'dashboard' })
+    },
+
+    // Restore from a backup file. A survey still present unchanged is skipped;
+    // one that has changed since the backup comes back as a separate
+    // "(restored)" copy, so a restore never overwrites newer work.
+    restoreSurveys: (list) => {
+      let surveys = get().surveys
+      let added = 0, skipped = 0
+      for (const s of list) {
+        const existing = surveys.find(e => e.id === s.id)
+        if (existing && JSON.stringify(existing) === JSON.stringify(s)) { skipped++; continue }
+        const copy = existing
+          ? { ...s, id: crypto.randomUUID(), address: `${s.address || 'Untitled property'} (restored)` }
+          : s
+        surveys = saveSurvey(copy, surveys)
+        added++
+      }
+      set({ surveys })
+      return { added, skipped }
     },
 
     removeSurveys: (ids) => {
@@ -338,6 +362,10 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     setFloorLocked: (floor, locked) => mutate(s => ({ ...s, floorLocked: { ...s.floorLocked, [floor]: locked } })),
     setCeilingHeight: (floor, v) =>
       mutate(s => ({ ...s, ceilingHeights: { ...(s.ceilingHeights ?? {}), [floor]: v } })),
+    setHeightMode: (floor, mode) =>
+      mutate(s => ({ ...s, heightModes: { ...(s.heightModes ?? {}), [floor]: mode } })),
+    setFloorPhotos: (floor, photos) =>
+      mutate(s => ({ ...s, floorPhotos: { ...(s.floorPhotos ?? {}), [floor]: photos } })),
     setExteriorPhoto: (view, dataUrl) =>
       mutate(s => ({ ...s, exteriorPhotos: { ...(s.exteriorPhotos ?? {}), [view]: dataUrl } })),
     addAttachment: (dataUrl) =>

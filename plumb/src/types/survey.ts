@@ -213,6 +213,14 @@ export function defaultTransomDim(): OpeningDim {
   return { width: { ft: 3, in: 0 }, height: { ft: 1, in: 0 } }
 }
 
+/** How a floor's height was measured — asked before the height is entered. */
+export type HeightMode = 'floor-to-floor' | 'floor-to-ceiling' | 'no-flooring'
+export const HEIGHT_MODE_LABEL: Record<HeightMode, string> = {
+  'floor-to-floor':   'Floor to floor',
+  'floor-to-ceiling': 'Floor to ceiling',
+  'no-flooring':      'No flooring',
+}
+
 /** Basement type: English (full-height, street-facing) or a standard basement. */
 export type BasementType = 'english' | 'standard'
 
@@ -254,7 +262,9 @@ export interface Survey {
   notes?: string
   floorLocked?: Partial<Record<FloorKey, boolean>>   // a floor marked "finished" — read-only until Edit
   stepNotes?: Record<string, StepNote>
-  ceilingHeights?: Partial<Record<FloorKey, FtIn>>
+  ceilingHeights?: Partial<Record<FloorKey, FtIn>>   // each floor's measured height (see heightModes for what it spans)
+  heightModes?: Partial<Record<FloorKey, HeightMode>> // unset on older surveys = floor to floor
+  floorPhotos?: Partial<Record<FloorKey, string[]>>  // general photos of each floor, taken before finishing it
   exteriorPhotos?: { facade?: string; rear?: string; side?: string }
   attachments?: string[]          // optional extra photos/attachments added on the final step
   finalComments?: string          // free-text further comments on the final step

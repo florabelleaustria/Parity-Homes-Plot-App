@@ -1,11 +1,12 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { Logo } from '@/components/Logo'
 import { MiniPlanSVG } from '@/components/MiniPlanSVG'
 import {
   Plus, Trash2, MapPin, Calendar, MoreVertical, Pencil, Eye, FilePenLine, X, ChevronLeft,
-  CheckCircle2, Circle, ListChecks,
+  CheckCircle2, Circle, ListChecks, LifeBuoy, Download, Upload,
 } from 'lucide-react'
+import { downloadBackup, parseBackup } from '@/lib/backup'
 import type { Survey } from '@/types/survey'
 
 function formatDate(iso: string) {
@@ -76,7 +77,25 @@ function SheetAction({ icon: Icon, label, sub, onClick, danger }: {
 }
 
 export function HomePage() {
-  const { surveys, newSurvey, openSurvey, viewSurvey, renameSurvey, removeSurvey, removeSurveys, goLanding } = useSurveyStore()
+  const { surveys, newSurvey, openSurvey, viewSurvey, renameSurvey, removeSurvey, removeSurveys, restoreSurveys, goLanding } = useSurveyStore()
+  const [backupOpen, setBackupOpen] = useState(false)
+  const [backupMsg, setBackupMsg] = useState<string | null>(null)
+  const restoreRef = useRef<HTMLInputElement>(null)
+
+  const onRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    try {
+      const { added, skipped } = restoreSurveys(parseBackup(await file.text()))
+      setBackupMsg(added
+        ? `Restored ${added} project${added > 1 ? 's' : ''}${skipped ? ` (${skipped} already up to date)` : ''}.`
+        : 'Everything in this backup is already here — nothing to restore.')
+    } catch (err) {
+      const full = err instanceof DOMException && err.name === 'QuotaExceededError'
+      setBackupMsg(full ? 'Not enough storage on this device to restore this backup.' : 'That file is not a Plot backup.')
+    }
+  }
   const [menuFor, setMenuFor] = useState<Survey | null>(null)
   const [renaming, setRenaming] = useState<Survey | null>(null)
   const [renameVal, setRenameVal] = useState('')
@@ -130,6 +149,12 @@ export function HomePage() {
                 <Logo size={24} />
               </button>
               <div className="flex items-center gap-2">
+                <button
+                  onClick={() => { setBackupMsg(null); setBackupOpen(true) }}
+                  className="flex items-center gap-1.5 text-neutral-600 hover:text-neutral-900 border border-neutral-200 hover:border-neutral-300 font-semibold px-3 py-2 rounded-xl text-sm transition-all active:scale-[0.98]"
+                >
+                  <LifeBuoy size={16} /> Backup
+                </button>
                 {surveys.length > 0 && (
                   <button
                     onClick={() => setSelectMode(true)}
@@ -229,9 +254,35 @@ export function HomePage() {
               <SheetAction icon={FilePenLine} label="Open & edit" sub="Continue the survey" onClick={() => { const s = menuFor; setMenuFor(null); openSurvey(s.id) }} />
               <SheetAction icon={Eye} label="View summary" sub="Read-only review & export" onClick={() => { const s = menuFor; setMenuFor(null); viewSurvey(s.id) }} />
               <SheetAction icon={Pencil} label="Rename" sub="Change the address" onClick={() => startRename(menuFor)} />
+              <SheetAction icon={Download} label="Download backup" sub="Save a recovery file of this project" onClick={() => { const s = menuFor; setMenuFor(null); downloadBackup([s], s.address) }} />
               <div className="my-1.5 h-px bg-neutral-100" />
               <SheetAction icon={Trash2} label="Delete project" sub="Permanently remove" danger
                 onClick={() => { const s = menuFor; setMenuFor(null); if (confirm('Delete this project? This cannot be undone.')) removeSurvey(s.id) }} />
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Backup & restore sheet */}
+      {backupOpen && (
+        <>
+          <div className="fixed inset-0 z-40 bg-black/30 animate-fade" onClick={() => setBackupOpen(false)} />
+          <div className="fixed bottom-0 left-0 right-0 z-50 animate-rise">
+            <div className="max-w-xl mx-auto bg-white rounded-t-3xl shadow-lift border-t border-neutral-200 p-4 pb-6">
+              <div className="flex items-center justify-between px-1 pb-3 mb-1 border-b border-neutral-100">
+                <div>
+                  <h3 className="text-base font-bold text-neutral-900">Backup &amp; recovery</h3>
+                  <p className="text-xs text-neutral-400 mt-0.5">Keep a recovery file somewhere safe (Files, Drive, email) in case this device loses its data.</p>
+                </div>
+                <button onClick={() => setBackupOpen(false)} className="text-neutral-400 hover:text-neutral-700 p-1"><X size={18} /></button>
+              </div>
+              <SheetAction icon={Download} label="Download backup of all projects"
+                sub={surveys.length ? `${surveys.length} project${surveys.length === 1 ? '' : 's'}, photos included` : 'No projects yet'}
+                onClick={() => { if (surveys.length) downloadBackup(surveys) }} />
+              <SheetAction icon={Upload} label="Restore from backup file" sub="Bring projects back from a .json backup"
+                onClick={() => restoreRef.current?.click()} />
+              <input ref={restoreRef} type="file" accept="application/json,.json" className="hidden" onChange={onRestoreFile} />
+              {backupMsg && <p className="mt-2 px-3 text-sm font-medium text-plot-700">{backupMsg}</p>}
             </div>
           </div>
         </>

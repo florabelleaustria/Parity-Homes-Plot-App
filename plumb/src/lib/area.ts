@@ -1,5 +1,5 @@
 import type { Survey, FloorKey, FloorData, Opening, FtIn } from '@/types/survey'
-import { floorData, floorKeysFor, FLOOR_LABEL, ftInToInches, ftInLabel, inchesToFtIn, photoList } from '@/types/survey'
+import { floorData, floorKeysFor, FLOOR_LABEL, ftInToInches, ftInLabel, inchesToFtIn, photoList, HEIGHT_MODE_LABEL } from '@/types/survey'
 import { getShapePoints } from '@/lib/geometry'
 
 // Pure measurement helpers shared by the PDF/print view and the Excel export.
@@ -52,6 +52,14 @@ export function transomSummary(survey: Survey): string {
   add('vestibuleDoor', 'vestibule door')
   add('rearDoor', 'rear door')
   return parts.length ? parts.join(', ') : 'none'
+}
+
+/** A floor's height with how it was measured, e.g. `9' 2" (floor to ceiling)`. */
+export function heightLabel(survey: Survey, key: FloorKey): string {
+  const h = survey.ceilingHeights?.[key]
+  if (!h || ftInToInches(h) <= 0) return '—'
+  const mode = survey.heightModes?.[key] ?? 'floor-to-floor'
+  return `${ftInLabel(h)} (${HEIGHT_MODE_LABEL[mode].toLowerCase()})`
 }
 
 /** Human name for a plan wall ('step-N' = the Nth connector wall of the bump-out). */

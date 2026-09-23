@@ -80,6 +80,7 @@ export function SurveyPage() {
   // (and headline measurements) each screen exists to record.
   const answered = (no: boolean | undefined, count: number) => no !== undefined || count > 0
   const ceilingSet = (key: FloorKey) => ftInToInches(survey.ceilingHeights?.[key] ?? emptyFtIn()) > 0
+  const heightModeSet = (key: FloorKey) => !!survey.heightModes?.[key]
 
   let stepIncomplete = false
   let incompleteMessage = ''
@@ -90,8 +91,10 @@ export function SurveyPage() {
   } else if (onBasement) {
     const win = survey.basementWindow
     const winSet = !!win && ftInToInches(win.width) > 0 && ftInToInches(win.height) > 0
-    stepIncomplete = !winSet || !ceilingSet('basement')
-    incompleteMessage = !winSet ? 'Enter the window size to continue' : 'Enter the ceiling height to continue'
+    stepIncomplete = !winSet || !heightModeSet('basement') || !ceilingSet('basement')
+    incompleteMessage = !winSet ? 'Enter the window size to continue'
+      : !heightModeSet('basement') ? 'Choose how the height is measured to continue'
+      : 'Enter the height to continue'
   } else if (isF1 && activeStep === 3) {
     stepIncomplete = ftInToInches(survey.outline.width) <= 0 || ftInToInches(survey.outline.length) <= 0
     incompleteMessage = 'Enter the width & length to continue'
@@ -120,8 +123,8 @@ export function SurveyPage() {
     stepIncomplete = !answered(fd.interiorFeatures.noPartitions, (fd.interiorFeatures.partitions ?? []).length)
     incompleteMessage = 'Answer the partitions question to continue'
   } else if (activeStep === HEIGHT_STEP) {
-    stepIncomplete = !ceilingSet(activeFloor)
-    incompleteMessage = 'Enter the floor-to-floor height to continue'
+    stepIncomplete = !heightModeSet(activeFloor) || !ceilingSet(activeFloor)
+    incompleteMessage = !heightModeSet(activeFloor) ? 'Choose how the height is measured to continue' : 'Enter the height to continue'
   }
 
   // Top section tabs: General · 1st · Basement · 2nd · 3rd · Final

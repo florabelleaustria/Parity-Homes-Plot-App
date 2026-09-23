@@ -4,7 +4,7 @@ import { FLOOR_LABEL, floorData, floorKeysFor, ftInToInches, ftInLabel, photoLis
 import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
 import { buildWalls, type WallSeg } from '@/lib/planUtils'
 import { DoorSVG, WindowSVG } from '@/components/FloorPlanSVG'
-import { floorAreas, totalSqft, floorAreaSqft, openingHeightLabel, doorDetailLabel, transomSummary, rearWallSummary, basementLabel, floorFeatureRows } from '@/lib/area'
+import { floorAreas, totalSqft, floorAreaSqft, openingHeightLabel, doorDetailLabel, transomSummary, rearWallSummary, heightLabel, basementLabel, floorFeatureRows } from '@/lib/area'
 
 const WALL_C  = '#2C3E50'
 const FILL_C  = '#F7F2E8'
@@ -350,6 +350,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
   // plus any step-note photos (gap crops, side-openings, partitions) — so the
   // export always shows what was actually photographed, not just the plan.
   const floorPhotos = [
+    ...(survey.floorPhotos?.[floorKey] ?? []).map(src => ({ src, label: `${FLOOR_LABEL[floorKey]} photo` })),
     ...featureRows.flatMap(r => r.photos.map(src => ({ src, label: r.feature }))),
     ...floorNotesEntries.flatMap(([k, v]) => photoList(v).map(src => ({ src, label: `Step ${k.split('-')[1] ?? ''}`.trim() }))),
   ]
@@ -364,7 +365,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
       </div>
       <h2 className="print-floor-title">
         {FLOOR_LABEL[floorKey]}
-        {height && <span className="print-floor-ceil"> · Floor-to-floor {ftInLabel(height)}</span>}
+        {height && <span className="print-floor-ceil"> · Height {heightLabel(survey, floorKey)}</span>}
       </h2>
       {floorKey === 'f3' && survey.thirdFloorFootprint === 'flat' && (
         <p className="print-line" style={{ marginTop: 0 }}>
@@ -377,7 +378,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
         <tbody>
           <tr><td className="print-feature-label">Footprint</td><td>{ftInLabel(fd.outline.width)} wide × {ftInLabel(depthLabel)} deep</td></tr>
           <tr><td className="print-feature-label">Floor area</td><td>{floorAreaSqft(survey, floorKey).toLocaleString()} sq ft</td></tr>
-          <tr><td className="print-feature-label">Floor-to-floor height</td><td>{height ? ftInLabel(height) : '—'}</td></tr>
+          <tr><td className="print-feature-label">Height</td><td>{heightLabel(survey, floorKey)}</td></tr>
           <tr><td className="print-feature-label">Openings</td><td>{fd.openings.length || '—'}</td></tr>
           <tr><td className="print-feature-label">Interior features</td><td>{featureRows.length || '—'}</td></tr>
         </tbody>
@@ -552,7 +553,7 @@ function AppendixPage({ survey }: { survey: Survey }) {
 function SummaryPage({ survey }: { survey: Survey }) {
   const areas = floorAreas(survey)
   const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
-  const ceil = (k: FloorKey) => { const c = survey.ceilingHeights?.[k]; return c ? ftInLabel(c) : '—' }
+  const ceil = (k: FloorKey) => heightLabel(survey, k)
 
   return (
     <section className="print-page">
@@ -580,7 +581,7 @@ function SummaryPage({ survey }: { survey: Survey }) {
 
       <h3 className="print-section-label">Square footage</h3>
       <table className="print-opening-table">
-        <thead><tr><th>Floor</th><th>Area (sq ft)</th><th>Floor-to-floor height</th></tr></thead>
+        <thead><tr><th>Floor</th><th>Area (sq ft)</th><th>Height</th></tr></thead>
         <tbody>
           {areas.map(a => (
             <tr key={a.key}><td>{a.label}</td><td>{a.sqft.toLocaleString()}</td><td>{ceil(a.key)}</td></tr>

@@ -1,9 +1,10 @@
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { Logo } from '@/components/Logo'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
-import { Home, FileDown, Pencil, Mail, FileSpreadsheet, Eye } from 'lucide-react'
+import { Home, FileDown, Pencil, Mail, FileSpreadsheet, Eye, Download } from 'lucide-react'
+import { downloadBackup } from '@/lib/backup'
 import { floorKeysFor, floorData, FLOOR_LABEL, ftInLabel } from '@/types/survey'
-import type { Survey } from '@/types/survey'
+import type { Survey, FloorKey } from '@/types/survey'
 import { exportExcel } from '@/lib/measure'
 
 // Plain-text survey summary for the email body (no backend — mailto only).
@@ -33,7 +34,7 @@ function buildEmailBody(survey: Survey): string {
 // ── Main completion page ────────────────────────────────────────────
 
 export function CompletionPage() {
-  const { goHome, openSurvey, activeSurvey } = useSurveyStore()
+  const { goHome, editSurveyAt, activeSurvey } = useSurveyStore()
   const survey = activeSurvey()
   const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
 
@@ -43,6 +44,19 @@ export function CompletionPage() {
     const body = encodeURIComponent(buildEmailBody(survey))
     window.location.href = `mailto:?subject=${subject}&body=${body}`
   }
+
+  // Jump straight back into one section. Step numbers match SurveyPage: F1
+  // opens on its first floor step (Orient, or Outline for flatback), other
+  // floors on their plan overview (6), Final Details is 11.
+  const sections: { label: string; floor: FloorKey; step: number }[] = survey ? [
+    { label: 'General', floor: 'f1', step: 1 },
+    ...floorKeysFor(survey).map(k => ({
+      label: FLOOR_LABEL[k],
+      floor: k,
+      step: k === 'f1' ? (survey.layout === 'flatback' ? 3 : 2) : 6,
+    })),
+    { label: 'Final Details', floor: 'f1', step: 11 },
+  ] : []
 
   return (
     <>
@@ -79,6 +93,23 @@ export function CompletionPage() {
           </div>
 
           {survey && (
+            <div className="mb-4 rounded-2xl border border-neutral-200 bg-white p-4">
+              <div className="flex items-center gap-2 mb-2.5">
+                <Pencil size={14} className="text-plot-500" />
+                <h3 className="text-sm font-semibold text-neutral-900">Need to change something? Go back to:</h3>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {sections.map(sec => (
+                  <button key={sec.label} onClick={() => editSurveyAt(survey.id, sec.floor, sec.step)}
+                    className="px-3 py-2 rounded-xl border border-plot-200 bg-plot-50 text-plot-700 hover:bg-plot-100 text-sm font-semibold transition-colors">
+                    Edit {sec.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {survey && (
             <div className="pdf-preview">
               <PrintAllFloors survey={survey} />
             </div>
@@ -93,9 +124,9 @@ export function CompletionPage() {
             {/* Export / share row */}
             <div className="flex gap-2">
               <button
-                onClick={() => survey && openSurvey(survey.id)}
-                className="flex-1 flex items-center justify-center gap-1.5 border border-plot-200 bg-plot-50 text-plot-700 hover:bg-plot-100 py-2.5 rounded-xl text-sm font-semibold transition-colors">
-                <Pencil size={14} /> Edit
+                onClick={() => survey && downloadBackup([survey], survey.address)}
+                className="flex-1 flex items-center justify-center gap-1.5 border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 py-2.5 rounded-xl text-sm font-semibold transition-colors">
+                <Download size={15} /> Backup
               </button>
               <button
                 onClick={() => window.print()}

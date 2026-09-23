@@ -1,7 +1,9 @@
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { FtInInput } from '@/components/FtInInput'
-import { defaultBasementWindow, emptyFtIn } from '@/types/survey'
+import { HeightFields } from '@/components/HeightFields'
+import { FloorPhotos } from '@/components/FloorPhotos'
+import { defaultBasementWindow } from '@/types/survey'
 import type { FtIn } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
@@ -16,7 +18,7 @@ const DEFAULT_DOOR: FtIn = { ft: 3, in: 0 }
 export function Step12BasementDoor() {
   const {
     activeFloorData, activeSurvey, activeFloor, activeStep,
-    setBasementRearWindows, setBasementFrontDoor, setBasementFrontDoorHeight, setBasementRearDoor, setBasementWindow, setCeilingHeight, setStepNote,
+    setBasementRearWindows, setBasementFrontDoor, setBasementFrontDoorHeight, setBasementRearDoor, setBasementWindow, setStepNote,
   } = useSurveyStore()
   const fd = activeFloorData()
   const survey = activeSurvey()
@@ -108,13 +110,9 @@ export function Step12BasementDoor() {
       {/* Static plan preview — fitted so it reads large without zooming */}
       <FloorPlanSVG fd={fd} fit />
 
-      {/* Basement floor-to-floor height (finish floor → 1st-floor finish floor) */}
-      <div className="rounded-2xl border border-neutral-200 bg-white p-4">
-        <h3 className="text-sm font-semibold text-neutral-900 mb-2">Floor-to-floor height</h3>
-        <p className="text-xs text-neutral-400 mb-2">Basement finish floor → 1st-floor finish floor.</p>
-        <FtInInput compact label="Floor-to-floor" value={survey.ceilingHeights?.basement ?? emptyFtIn()}
-          onChange={v => setCeilingHeight('basement', v)} />
-      </div>
+      {/* Basement height (asks floor-to-floor / floor-to-ceiling / no flooring first) + photos */}
+      <HeightFields floor="basement" aboveLabel="1st Floor finish floor" />
+      <FloorPhotos floor="basement" />
 
       {/* Additional notes */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4">

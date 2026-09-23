@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx'
 import type { Survey } from '@/types/survey'
 import { floorData, floorKeysFor, FLOOR_LABEL, ftInToInches, ftInLabel } from '@/types/survey'
-import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary, rearWallSummary, basementLabel, floorFeatureRows } from '@/lib/area'
+import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary, rearWallSummary, heightLabel, basementLabel, floorFeatureRows } from '@/lib/area'
 
 /** Build the .xlsx workbook: a Summary sheet + a Measurements sheet. */
 export function buildWorkbook(survey: Survey): XLSX.WorkBook {
@@ -24,10 +24,9 @@ export function buildWorkbook(survey: Survey): XLSX.WorkBook {
     summary.push(['3rd-floor footprint', survey.thirdFloorFootprint === 'flat' ? 'Flat (bump-out ends at 2nd)' : 'Same as 2nd floor'])
   }
   summary.push([])
-  summary.push(['Floor', 'Area (sq ft)', 'Floor-to-floor height'])
+  summary.push(['Floor', 'Area (sq ft)', 'Height'])
   for (const a of areas) {
-    const ch = survey.ceilingHeights?.[a.key]
-    summary.push([a.label, a.sqft, ch ? ftInLabel(ch) : '—'])
+    summary.push([a.label, a.sqft, heightLabel(survey, a.key)])
   }
   summary.push(['Total', totalSqft(survey)])
   const ws1 = XLSX.utils.aoa_to_sheet(summary)
