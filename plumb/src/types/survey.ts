@@ -270,6 +270,7 @@ export interface Survey {
   openingDims?: OpeningDims
   interiorFeatures: Record<FloorKey, FloorInteriorFeatures>
   notes?: string
+  completedAt?: string            // set when "Finish Survey" is pressed
   floorLocked?: Partial<Record<FloorKey, boolean>>   // a floor marked "finished" — read-only until Edit
   stepNotes?: Record<string, StepNote>
   ceilingHeights?: Partial<Record<FloorKey, FtIn>>   // each floor's measured height (see heightModes for what it spans)

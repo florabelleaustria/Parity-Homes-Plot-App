@@ -4,8 +4,10 @@ import { Logo } from '@/components/Logo'
 import { MiniPlanSVG } from '@/components/MiniPlanSVG'
 import {
   Plus, Trash2, MapPin, Calendar, MoreVertical, Pencil, Eye, FilePenLine, X, ChevronLeft,
-  CheckCircle2, Circle, ListChecks, LifeBuoy, Download, Upload,
+  CheckCircle2, Circle, ListChecks, LifeBuoy, Download, Upload, FileDown, FileSpreadsheet, Share2,
 } from 'lucide-react'
+import { surveySections, isFinished } from '@/lib/sections'
+import { exportExcel } from '@/lib/measure'
 import { downloadBackup, parseBackup } from '@/lib/backup'
 import type { Survey } from '@/types/survey'
 
@@ -13,10 +15,13 @@ function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
-function SurveyCard({ survey, onOpen, onMenu, selectable, selected, onToggle }: {
+function SurveyCard({ survey, onOpen, onMenu, selectable, selected, onToggle, onEdit, onSummary, onExport }: {
   survey: Survey; onOpen: () => void; onMenu: () => void
   selectable?: boolean; selected?: boolean; onToggle?: () => void
+  onEdit: () => void; onSummary: () => void; onExport: () => void
 }) {
+  const finished = isFinished(survey)
+  const act = 'flex-1 flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-semibold border transition-colors'
   return (
     <div className={`relative bg-white border rounded-2xl shadow-card transition-all duration-200 ${
       selectable && selected ? 'border-plot-400 ring-2 ring-plot-200' : 'border-neutral-200/80 hover:shadow-float hover:border-plot-200'}`}>
@@ -38,6 +43,11 @@ function SurveyCard({ survey, onOpen, onMenu, selectable, selected, onToggle }: 
             <span className="inline-flex items-center text-[11px] font-semibold text-neutral-600 bg-neutral-100 rounded-md px-2 py-0.5 capitalize">
               {survey.layout.replace('-', ' ')}{survey.mirrored ? ' · mirrored' : ''}
             </span>
+            {finished && (
+              <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-plot-700 bg-plot-50 rounded-md px-2 py-0.5">
+                <CheckCircle2 size={11} /> Finished
+              </span>
+            )}
           </div>
           <div className="flex items-center gap-1 text-xs text-neutral-400 mt-1.5">
             <Calendar size={11} />
@@ -54,6 +64,14 @@ function SurveyCard({ survey, onOpen, onMenu, selectable, selected, onToggle }: 
           </button>
         )}
       </div>
+      {/* Finished projects: jump straight to what you need — no stepping through every screen */}
+      {finished && !selectable && (
+        <div className="flex gap-2 px-3.5 pb-3.5 -mt-1">
+          <button onClick={onEdit} className={`${act} border-plot-200 bg-plot-50 text-plot-700 hover:bg-plot-100`}><Pencil size={13} /> Edit</button>
+          <button onClick={onSummary} className={`${act} border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50`}><Eye size={13} /> Summary</button>
+          <button onClick={onExport} className={`${act} border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50`}><Share2 size={13} /> Export</button>
+        </div>
+      )}
     </div>
   )
 }
@@ -77,7 +95,9 @@ function SheetAction({ icon: Icon, label, sub, onClick, danger }: {
 }
 
 export function HomePage() {
-  const { surveys, newSurvey, openSurvey, viewSurvey, renameSurvey, removeSurvey, removeSurveys, restoreSurveys, goLanding } = useSurveyStore()
+  const { surveys, newSurvey, openSurvey, viewSurvey, editSurveyAt, exportPdf, renameSurvey, removeSurvey, removeSurveys, restoreSurveys, goLanding } = useSurveyStore()
+  const [editFor, setEditFor] = useState<Survey | null>(null)
+  const [exportFor, setExportFor] = useState<Survey | null>(null)
   const [backupOpen, setBackupOpen] = useState(false)
   const [backupMsg, setBackupMsg] = useState<string | null>(null)
   const restoreRef = useRef<HTMLInputElement>(null)
@@ -210,6 +230,9 @@ export function HomePage() {
                   selectable={selectMode}
                   selected={selected.has(s.id)}
                   onToggle={() => toggleSelect(s.id)}
+                  onEdit={() => setEditFor(s)}
+                  onSummary={() => viewSurvey(s.id)}
+                  onExport={() => setExportFor(s)}
                 />
               </div>
             ))}
@@ -258,6 +281,56 @@ export function HomePage() {
               <div className="my-1.5 h-px bg-neutral-100" />
               <SheetAction icon={Trash2} label="Delete project" sub="Permanently remove" danger
                 onClick={() => { const s = menuFor; setMenuFor(null); if (confirm('Delete this project? This cannot be undone.')) removeSurvey(s.id) }} />
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Edit a finished project — pick the section to jump into */}
+      {editFor && (
+        <>
+          <div className="fixed inset-0 z-40 bg-black/30 animate-fade" onClick={() => setEditFor(null)} />
+          <div className="fixed bottom-0 left-0 right-0 z-50 animate-rise">
+            <div className="max-w-xl mx-auto bg-white rounded-t-3xl shadow-lift border-t border-neutral-200 p-4 pb-6">
+              <div className="flex items-center justify-between px-1 pb-3 mb-2 border-b border-neutral-100">
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-neutral-900">Edit project</h3>
+                  <p className="text-xs text-neutral-400 mt-0.5 truncate">{editFor.address || 'Untitled property'} · go straight to the part to change</p>
+                </div>
+                <button onClick={() => setEditFor(null)} className="text-neutral-400 hover:text-neutral-700 p-1"><X size={18} /></button>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                {surveySections(editFor).map(sec => (
+                  <button key={sec.label} onClick={() => { const s = editFor; setEditFor(null); editSurveyAt(s.id, sec.floor, sec.step) }}
+                    className="py-3 rounded-xl border border-plot-200 bg-plot-50 text-plot-700 hover:bg-plot-100 text-sm font-semibold transition-colors">
+                    {sec.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Export a finished project */}
+      {exportFor && (
+        <>
+          <div className="fixed inset-0 z-40 bg-black/30 animate-fade" onClick={() => setExportFor(null)} />
+          <div className="fixed bottom-0 left-0 right-0 z-50 animate-rise">
+            <div className="max-w-xl mx-auto bg-white rounded-t-3xl shadow-lift border-t border-neutral-200 p-4 pb-6">
+              <div className="flex items-center justify-between px-1 pb-3 mb-1 border-b border-neutral-100">
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-neutral-900">Export</h3>
+                  <p className="text-xs text-neutral-400 mt-0.5 truncate">{exportFor.address || 'Untitled property'}</p>
+                </div>
+                <button onClick={() => setExportFor(null)} className="text-neutral-400 hover:text-neutral-700 p-1"><X size={18} /></button>
+              </div>
+              <SheetAction icon={FileDown} label="PDF report" sub="Opens the print dialog — choose Save as PDF"
+                onClick={() => { const s = exportFor; setExportFor(null); exportPdf(s.id) }} />
+              <SheetAction icon={FileSpreadsheet} label="Excel spreadsheet" sub="All measurements, one sheet per section"
+                onClick={() => { const s = exportFor; setExportFor(null); exportExcel(s) }} />
+              <SheetAction icon={Download} label="Backup file" sub="Recovery copy of this project"
+                onClick={() => { const s = exportFor; setExportFor(null); downloadBackup([s], s.address) }} />
             </div>
           </div>
         </>

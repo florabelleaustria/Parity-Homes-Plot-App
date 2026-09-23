@@ -47,6 +47,10 @@ interface SurveyStore {
   activeFloor: FloorKey
   activeStep: number
   page: 'landing' | 'dashboard' | 'survey' | 'complete'
+  /** Open the summary and immediately show the print (PDF) dialog. */
+  pendingPrint: boolean
+  exportPdf: (id: string) => void
+  clearPendingPrint: () => void
 
   goLanding: () => void
   goDashboard: () => void
@@ -175,7 +179,13 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     goDashboard: () => set({ page: 'dashboard', activeSurveyId: null, activeFloor: 'f1', activeStep: 1 }),
     // "Save & Exit" returns to the project list (dashboard)
     goHome:      () => set({ page: 'dashboard', activeSurveyId: null, activeFloor: 'f1', activeStep: 1 }),
-    completeSurvey: () => set({ page: 'complete' }),
+    completeSurvey: () => {
+      mutate(s => ({ ...s, completedAt: s.completedAt ?? new Date().toISOString() }))
+      set({ page: 'complete' })
+    },
+    pendingPrint: false,
+    exportPdf: (id) => set({ activeSurveyId: id, page: 'complete', pendingPrint: true }),
+    clearPendingPrint: () => set({ pendingPrint: false }),
 
     newSurvey: () => {
       const survey = createSurvey()

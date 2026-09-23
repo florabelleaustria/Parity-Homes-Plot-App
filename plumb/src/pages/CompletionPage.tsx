@@ -1,10 +1,12 @@
+import { useEffect } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { Logo } from '@/components/Logo'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
 import { Home, FileDown, Pencil, Mail, FileSpreadsheet, Eye, Download } from 'lucide-react'
 import { downloadBackup } from '@/lib/backup'
 import { floorKeysFor, floorData, FLOOR_LABEL, ftInLabel } from '@/types/survey'
-import type { Survey, FloorKey } from '@/types/survey'
+import type { Survey } from '@/types/survey'
+import { surveySections } from '@/lib/sections'
 import { exportExcel } from '@/lib/measure'
 
 // Plain-text survey summary for the email body (no backend — mailto only).
@@ -34,7 +36,7 @@ function buildEmailBody(survey: Survey): string {
 // ── Main completion page ────────────────────────────────────────────
 
 export function CompletionPage() {
-  const { goHome, editSurveyAt, activeSurvey } = useSurveyStore()
+  const { goHome, editSurveyAt, activeSurvey, pendingPrint, clearPendingPrint } = useSurveyStore()
   const survey = activeSurvey()
   const today = new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })
 
@@ -45,18 +47,17 @@ export function CompletionPage() {
     window.location.href = `mailto:?subject=${subject}&body=${body}`
   }
 
-  // Jump straight back into one section. Step numbers match SurveyPage: F1
-  // opens on its first floor step (Orient, or Outline for flatback), other
-  // floors on their plan overview (6), Final Details is 11.
-  const sections: { label: string; floor: FloorKey; step: number }[] = survey ? [
-    { label: 'General', floor: 'f1', step: 1 },
-    ...floorKeysFor(survey).map(k => ({
-      label: FLOOR_LABEL[k],
-      floor: k,
-      step: k === 'f1' ? (survey.layout === 'flatback' ? 3 : 2) : 6,
-    })),
-    { label: 'Final Details', floor: 'f1', step: 11 },
-  ] : []
+  // Jump straight back into one section.
+  const sections = survey ? surveySections(survey) : []
+
+  // "Export PDF" from the projects list lands here with the print dialog queued.
+  useEffect(() => {
+    if (!pendingPrint || !survey) return
+    // Clear the flag inside the timer — clearing it first would re-run this
+    // effect and its cleanup would cancel the print.
+    const t = setTimeout(() => { clearPendingPrint(); window.print() }, 400)   // let the preview render first
+    return () => clearTimeout(t)
+  }, [pendingPrint, survey, clearPendingPrint])
 
   return (
     <>
