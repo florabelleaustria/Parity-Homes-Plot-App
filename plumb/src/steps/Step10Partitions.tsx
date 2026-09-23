@@ -86,8 +86,6 @@ function snapWall(p: PartitionData, rcx: number, rcy: number, W: number, H: numb
 // building's width there, 'v' at x=cross spans its depth.
 function fitFull(orientation: 'h' | 'v', cross: number, W: number, H: number, points: Pt[])
   : { cx: number; cy: number; length: FtIn } | null {
-  // Clamp only to the footprint — never nudge a typed distance (e.g. mid-typing
-  // "0' 2"") to a grid step, or the inches field would jump under the user.
   const c = Math.max(0, Math.min(orientation === 'h' ? H : W, cross))
   // No inset: the outline is measured interior face to interior face, so a
   // wall-to-wall partition is exactly that measurement (16' 8" wide = 16' 8").
@@ -97,10 +95,6 @@ function fitFull(orientation: 'h' | 'v', cross: number, W: number, H: number, po
   const length = inchesToFtIn(Math.round(span[1] - span[0]))
   return orientation === 'h' ? { cx: mid, cy: c, length } : { cx: c, cy: mid, length }
 }
-
-// Horizontal walls are located off the FRONT wall (y=H), vertical ones off the LEFT (x=0).
-const distOf = (p: PartitionData, W: number, H: number) =>
-  inchesToFtIn(Math.max(0, Math.round(p.orientation === 'h' ? H - p.yPct * H : p.xPct * W)))
 
 // Endpoints of a wall in plan (inch) coords.
 function ends(p: PartitionData, W: number, H: number) {
@@ -112,10 +106,9 @@ function ends(p: PartitionData, W: number, H: number) {
 }
 
 /**
- * Interior partitions step. Yes/No first; then pick the wall's orientation,
- * enter its length, and it drops onto the plan. Drag it (or tap the plan) to
- * position — it snaps to a grid and to the building walls, and fits
- * wall-to-wall when it reaches both faces.
+ * Interior partitions step. Yes/No first; then pick the wall's direction and
+ * tap the plan where it is — it drops in running wall to wall. Drag to
+ * fine-tune; editing its length makes it a partial wall.
  */
 export function Step10Partitions() {
   const {
@@ -176,22 +169,6 @@ export function Step10Partitions() {
     addPartition({ orientation: formOrient, length: full.length, xPct: full.cx / W, yPct: full.cy / H, fullSpan: true })
   }
 
-  // Typed distance → move the wall; wall-to-wall walls re-fit, partial ones keep their length.
-  const setDistance = (p: PartitionData, d: FtIn) => {
-    const g = geomRef.current; if (!g) return
-    const { W, H } = g
-    const cross = p.orientation === 'h' ? H - ftInToInches(d) : ftInToInches(d)
-    const full = p.fullSpan ? fitFull(p.orientation, cross, W, H, g.points) : null
-    const pos = full ?? (() => {
-      const cx = p.orientation === 'h' ? p.xPct * W : cross
-      const cy = p.orientation === 'h' ? cross : p.yPct * H
-      const s = snapWall(p, cx, cy, W, H, g.points, g.inset)
-      // snapWall grid-snaps the cross axis; keep the exact typed distance.
-      return p.orientation === 'h' ? { ...s, cy: Math.max(0, Math.min(H, cross)) } : { ...s, cx: Math.max(0, Math.min(W, cross)) }
-    })()
-    updatePartition(p.id, { xPct: pos.cx / W, yPct: pos.cy / H, length: pos.length })
-  }
-
   const makeFull = (p: PartitionData) => {
     const g = geomRef.current; if (!g) return
     const full = fitFull(p.orientation, p.orientation === 'h' ? p.yPct * g.H : p.xPct * g.W, g.W, g.H, g.points)
@@ -233,7 +210,7 @@ export function Step10Partitions() {
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Interior Partitions</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          Pick the direction, then tap the plan where the wall is. It runs wall to wall. Type its distance to place it exactly.
+          Pick the direction, then tap the plan where the wall is. It runs wall to wall. Drag it to fine-tune.
         </p>
         <button onClick={() => setPhase('question')}
           className="self-start text-xs text-neutral-400 underline mt-0.5">
@@ -313,7 +290,6 @@ export function Step10Partitions() {
       {partitions.length > 0 && (
         <div className="flex flex-col gap-2">
           {partitions.map((p, i) => {
-            const g = geomRef.current
             return (
               <div key={p.id} className="flex flex-col gap-2 bg-white border border-neutral-200 rounded-xl px-3 py-2.5">
                 <div className="flex items-center justify-between">
@@ -326,10 +302,6 @@ export function Step10Partitions() {
                   </button>
                 </div>
                 <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-                  {g && (
-                    <FtInInput compact label={p.orientation === 'h' ? 'Distance from front wall' : 'Distance from left wall'}
-                      value={distOf(p, g.W, g.H)} onChange={v => setDistance(p, v)} />
-                  )}
                   <FtInInput compact label="Length" value={p.length}
                     onChange={v => updatePartition(p.id, { length: v, fullSpan: false })} />
                 </div>
