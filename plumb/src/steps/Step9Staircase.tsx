@@ -33,7 +33,7 @@ const TYPE_DEFAULTS: Record<StaircaseType, { w: number; l: number; l2?: number }
 
 function buildStaircase(type: StaircaseType, w: number, l1: number, l2: number) {
   const treads: string[] = []
-  const tStep = Math.max(l1 * 0.075, 8)
+  const tStep = 10   // ~a real tread depth, so the run reads like actual steps
 
   if (type === 'straight') {
     const hw = w/2, hl = l1/2
@@ -120,18 +120,22 @@ function StairShape({ sc, wallW }: { sc: StaircaseData; wallW: number }) {
   const w = ftInToInches(sc.width), l1 = ftInToInches(sc.length)
   const l2 = sc.length2 ? ftInToInches(sc.length2) : l1
   const { outer, treads, arrow } = buildStaircase(sc.type, w, l1, l2)
-  const sz = Math.max(w, l1, l2)*0.11
+  // Light, drafting-style symbol: thin outline + hairline treads, small arrowhead
+  // sized off the tread width (not the overall run) so it never dominates.
+  const sz = Math.min(w * 0.22, 9)
   const tip = arrow[arrow.length-1], prev = arrow[arrow.length-2]
   const len2 = Math.hypot(tip.x-prev.x,tip.y-prev.y)||1
   const ux=(tip.x-prev.x)/len2, uy=(tip.y-prev.y)/len2, px=-uy, py=ux
   return (
     <g transform={`rotate(${sc.rotation})${sc.flipped?' scale(-1,1)':''}`}>
-      <path d={outer} fill={STAIR_C} fillRule="evenodd" opacity={0.13}
-        stroke={STAIR_C} strokeWidth={Math.max(wallW*0.55,1.2)} strokeLinejoin="miter" />
-      {treads.map((d,i) => <path key={i} d={d} fill="none" stroke={STAIR_C} strokeWidth={Math.max(wallW*0.28,0.8)} opacity={0.75} />)}
+      <path d={outer} fill={STAIR_C} fillRule="evenodd" opacity={0.07}
+        stroke="none" />
+      <path d={outer} fill="none"
+        stroke={STAIR_C} strokeWidth={Math.max(wallW*0.3,0.9)} strokeLinejoin="miter" />
+      {treads.map((d,i) => <path key={i} d={d} fill="none" stroke={STAIR_C} strokeWidth={Math.max(wallW*0.14,0.5)} opacity={0.55} />)}
       <polyline points={arrow.map(p=>`${p.x},${p.y}`).join(' ')}
-        fill="none" stroke={STAIR_C} strokeWidth={Math.max(wallW*0.28,1)}
-        strokeLinejoin="round" strokeLinecap="round" opacity={0.9} />
+        fill="none" stroke={STAIR_C} strokeWidth={Math.max(wallW*0.16,0.7)}
+        strokeLinejoin="round" strokeLinecap="round" opacity={0.85} />
       <path d={`M ${tip.x},${tip.y} L ${tip.x-ux*sz+px*sz*.5},${tip.y-uy*sz+py*sz*.5} L ${tip.x-ux*sz-px*sz*.5},${tip.y-uy*sz-py*sz*.5} Z`}
         fill={STAIR_C} opacity={0.9} />
     </g>
@@ -141,7 +145,8 @@ function StairShape({ sc, wallW }: { sc: StaircaseData; wallW: number }) {
 // Dimension chips for a staircase. For L-shape the chips are placed INSIDE
 // the legs (same rotation as StairShape) so each label is physically on the
 // dimension it describes.
-function DimChips({ sc, halfX, halfY, fs }: { sc: StaircaseData; halfX: number; halfY: number; fs: number }) {
+function DimChips({ sc, halfX, halfY, fs: planFs }: { sc: StaircaseData; halfX: number; halfY: number; fs: number }) {
+  const fs = planFs * 0.75   // smaller than the plan's wall labels — the stair is a detail
   const th = fs*1.4
   const tw = (l: string) => l.length*fs*0.55 + fs*0.9
   const chip = (label: string, cx: number, cy: number, key: string) => (
