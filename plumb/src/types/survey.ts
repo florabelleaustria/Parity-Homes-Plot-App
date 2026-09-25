@@ -108,6 +108,7 @@ export interface ChimneyData {
   rotation?: 0 | 90 | 180 | 270
   gapAbove?: FtIn  // annotation: gap above chimney (not to scale)
   gapBelow?: FtIn  // annotation: gap below chimney (not to scale)
+  action?: 'retain' | 'demolish'   // what happens to this existing chimney (feeds the demolition plan)
   photoUrl?: string     // legacy single photo — read via photoList()
   photoUrls?: string[]  // on-site photos of the chimney
 }

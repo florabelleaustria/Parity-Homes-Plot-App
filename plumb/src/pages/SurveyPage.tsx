@@ -116,8 +116,11 @@ export function SurveyPage() {
     stepIncomplete = survey.thirdFloorFootprint === undefined
     incompleteMessage = 'Choose a footprint to continue'
   } else if (activeStep === CHIMNEY_STEP && fd) {
-    stepIncomplete = !answered(fd.interiorFeatures.noChimneys, fd.interiorFeatures.chimneys.length)
-    incompleteMessage = 'Answer the chimney question to continue'
+    // Existing chimneys: place each one (or tap "No chimney"), then say whether it stays.
+    const chs = fd.interiorFeatures.chimneys
+    const placedOrNone = fd.interiorFeatures.noChimneys === true || chs.length > 0
+    stepIncomplete = !placedOrNone || chs.some(c => !c.action)
+    incompleteMessage = !placedOrNone ? 'Add the chimney, or tap No chimney' : 'Choose retain or demolish for each chimney'
   } else if (activeStep === STAIRCASE_STEP && fd) {
     stepIncomplete = !answered(fd.interiorFeatures.noStaircases, (fd.interiorFeatures.staircases ?? []).length)
     incompleteMessage = 'Answer the staircase question to continue'

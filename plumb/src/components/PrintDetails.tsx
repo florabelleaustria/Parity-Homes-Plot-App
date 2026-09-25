@@ -247,7 +247,9 @@ export function FeaturePlan({ fd, shape, kind }: { fd: FloorData; shape: Shape; 
       {kind === 'chimney' && feats.chimneys.filter(c => typeof c.xPct === 'number').map((ch, i, all) => {
         const cx = ch.xPct * W, cy = ch.yPct * H
         const hw = ftInToInches(ch.thickness) / 2, hl = ftInToInches(ch.length) / 2
-        const label = `${all.length > 1 ? `${i + 1}: ` : ''}${ftInLabel(ch.thickness)} × ${ftInLabel(ch.length)}`
+        const fate = ch.action === 'demolish' ? ' · Demolish' : ch.action === 'retain' ? ' · Retain' : ''
+        const label = `${all.length > 1 ? `${i + 1}: ` : ''}${ftInLabel(ch.thickness)} × ${ftInLabel(ch.length)}${fate}`
+        const demo = ch.action === 'demolish'
         const lw = chipW(label, fs)
         // Label on whichever side has more room.
         const lx = cx < W / 2 ? cx + hw + fs * 0.8 + lw / 2 : cx - hw - fs * 0.8 - lw / 2
@@ -255,8 +257,11 @@ export function FeaturePlan({ fd, shape, kind }: { fd: FloorData; shape: Shape; 
         const above = gap(ch.gapAbove), below = gap(ch.gapBelow)
         return (
           <g key={ch.id}>
-            <rect x={cx - hw} y={cy - hl} width={hw * 2} height={hl * 2} fill={CHIMNEY_C} opacity={0.9} rx={wallW * 0.15} />
-            <Chip x={lx} y={cy} label={label} fs={fs} color={CHIMNEY_C} />
+            {demo
+              ? <rect x={cx - hw} y={cy - hl} width={hw * 2} height={hl * 2} fill={REBUILD_C} fillOpacity={0.1}
+                  stroke={REBUILD_C} strokeWidth={wallW * 0.35} strokeDasharray={`${wallW} ${wallW * 0.6}`} />
+              : <rect x={cx - hw} y={cy - hl} width={hw * 2} height={hl * 2} fill={CHIMNEY_C} opacity={0.9} rx={wallW * 0.15} />}
+            <Chip x={lx} y={cy} label={label} fs={fs} color={demo ? REBUILD_C : CHIMNEY_C} />
             {above && <Chip x={cx} y={cy - hl - fs * 1.4} label={`↑ ${above}`} fs={fs * 0.85} color={DIM_C} />}
             {below && <Chip x={cx} y={cy + hl + fs * 1.4} label={`↓ ${below}`} fs={fs * 0.85} color={DIM_C} />}
           </g>

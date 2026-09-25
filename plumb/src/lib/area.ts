@@ -117,7 +117,7 @@ export function floorFeatureRows(fd: FloorData): FeatureRow[] {
   chimneys.forEach((c, i) => rows.push({
     feature: chimneys.length > 1 ? `Chimney ${i + 1}` : 'Chimney',
     measurement: `${ftInLabel(c.length)} × ${ftInLabel(c.thickness)}`,
-    detail: gapDetail(c.gapAbove, c.gapBelow),
+    detail: [c.action === 'demolish' ? 'Demolish' : c.action === 'retain' ? 'Retain' : '', gapDetail(c.gapAbove, c.gapBelow)].filter(Boolean).join(' · '),
     photos: photoList(c),
   }))
 

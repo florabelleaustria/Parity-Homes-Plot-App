@@ -236,7 +236,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
         <div className="print-feature-grid">
           {chimneys.length > 0 && (
             <div className="print-block">
-              <p className="print-sub-label">Chimney{chimneys.length > 1 ? 's' : ''}</p>
+              <p className="print-sub-label">Existing chimney{chimneys.length > 1 ? 's' : ''} <span style={{ fontWeight: 400, color: '#64748B' }}>· dashed red = demolish</span></p>
               <FeaturePlan fd={fd} shape={shape} kind="chimney" />
             </div>
           )}

@@ -11,6 +11,7 @@ import { X, Plus, RotateCcw, RotateCw, Trash2 } from 'lucide-react'
 const CHIMNEY_C = '#6B5E52'
 const DIM_C     = '#94A3B8'
 const ACCENT    = '#0E8C87'
+const DEMO_C    = '#DC2626'   // chimney to be demolished (dashed on the plan)
 
 function svgPt(svg: SVGSVGElement | null, cx: number, cy: number) {
   if (!svg) return null
@@ -23,9 +24,6 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
   const { activeFloorData, setNoChimneys, addChimney, updateChimney, removeChimney } = useSurveyStore()
   const fd = activeFloorData()
 
-  // Yes/No question phase — only shown when not yet answered and no chimneys placed
-  const answered = fd ? (fd.interiorFeatures.noChimneys !== undefined || fd.interiorFeatures.chimneys.length > 0) : true
-  const [questionDone, setQuestionDone] = useState(answered)
 
   const [addSheet, setAddSheet] = useState(false)
   const [newLength,    setNewLength]    = useState<FtIn>(inchesToFtIn(24))
@@ -76,32 +74,6 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
 
   if (!fd) return null
 
-  // ── Question phase ─────────────────────────────────────────────────
-  if (!questionDone) {
-    return (
-      <div className="flex flex-col gap-5">
-        <div>
-          <h2 className="text-lg font-semibold text-neutral-900">Chimney</h2>
-          <p className="text-sm text-neutral-500 mt-0.5">
-            Is there an existing chimney that should be kept on this floor?
-          </p>
-        </div>
-        <div className="flex gap-3">
-          {(['Yes', 'No'] as const).map(opt => (
-            <button key={opt}
-              onClick={() => {
-                if (opt === 'No') { setNoChimneys(true); onAnsweredNo?.() }   // nothing to place — go straight on
-                else { setNoChimneys(false); setQuestionDone(true) }
-              }}
-              className="flex-1 py-4 rounded-2xl text-base font-semibold border-2 border-neutral-200 bg-white text-neutral-700 hover:border-plot-400 hover:bg-plot-50 hover:text-plot-700 transition-all">
-              {opt}
-            </button>
-          ))}
-        </div>
-      </div>
-    )
-  }
-
   // ── Answered "No" — nothing more to place; just a confirmation + Next ─
   if (fd.interiorFeatures.noChimneys && chimneys.length === 0) {
     return (
@@ -109,9 +81,9 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
         <div>
           <h2 className="text-lg font-semibold text-neutral-900">Chimney</h2>
           <p className="text-sm text-neutral-500 mt-0.5">No chimney on this floor.</p>
-          <button onClick={() => setQuestionDone(false)}
+          <button onClick={() => setNoChimneys(false)}
             className="self-start text-xs text-neutral-400 underline mt-0.5">
-            Change answer
+            There is a chimney — place it
           </button>
         </div>
       </div>
@@ -135,6 +107,7 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
 
   const confirmAdd = () => {
     const count = chimneys.length
+    if (fd.interiorFeatures.noChimneys) setNoChimneys(false)
     addChimney({
       xPct: 0.5 + (count % 3 - 1) * 0.15,
       yPct: 0.25 + (count % 4) * 0.15,
@@ -148,14 +121,17 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
 
       {/* ── SECTION 1: Chimney Placement ─────────────────────────── */}
       <div>
-        <h2 className="text-lg font-semibold text-neutral-900">Chimney Placement</h2>
+        <h2 className="text-lg font-semibold text-neutral-900">Existing Chimneys</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          Add chimneys and drag them to position on the plan.
+          Place every existing chimney on the plan — its location goes on the demolition plan.
+          Then say whether each one is retained or demolished.
         </p>
-        <button onClick={() => setQuestionDone(false)}
-          className="text-xs text-neutral-400 underline mt-0.5">
-          Change answer
-        </button>
+        {chimneys.length === 0 && (
+          <button onClick={() => { setNoChimneys(true); onAnsweredNo?.() }}
+            className="mt-2 px-3 py-1.5 rounded-lg border border-neutral-200 bg-white text-xs font-semibold text-neutral-600 hover:border-neutral-300">
+            No chimney on this floor
+          </button>
+        )}
       </div>
 
       <FloorPlanSVG fd={fd}
@@ -195,7 +171,10 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
                   <g key={ch.id}>
                     {/* Chimney body — plain rectangle (no label) */}
                     <g transform={`translate(${cx} ${cy}) rotate(${rot})`}>
-                      <rect x={-hw} y={-hl} width={hw*2} height={hl*2} fill={CHIMNEY_C} opacity={0.9} />
+                      {ch.action === 'demolish'
+                        ? <rect x={-hw} y={-hl} width={hw*2} height={hl*2} fill={DEMO_C} fillOpacity={0.12}
+                            stroke={DEMO_C} strokeWidth={scale*0.006} strokeDasharray={`${scale*0.012} ${scale*0.008}`} />
+                        : <rect x={-hw} y={-hl} width={hw*2} height={hl*2} fill={CHIMNEY_C} opacity={0.9} />}
                     </g>
 
                     {/* Thickness chip — upper-left (wall side), just above chimney top */}
@@ -277,7 +256,7 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
         <div className="flex flex-col gap-3 mt-1">
           <div className="border-t border-neutral-200 pt-4">
             <h3 className="text-base font-semibold text-neutral-900">Chimney Dimensions</h3>
-            <p className="text-sm text-neutral-500 mt-0.5">Enter precise measurements and gaps for each chimney.</p>
+            <p className="text-sm text-neutral-500 mt-0.5">Retain or demolish, then the measurements and gaps for each chimney.</p>
           </div>
 
           {chimneys.map((ch, idx) => {
@@ -304,6 +283,21 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
                       className="p-1.5 text-red-400 hover:text-red-600 transition-colors ml-1">
                       <Trash2 size={13} />
                     </button>
+                  </div>
+                </div>
+
+                {/* Retain or demolish — required, feeds the demolition plan */}
+                <div className="flex flex-col gap-1.5">
+                  <p className="text-sm text-neutral-700">Are we going to retain or demolish this existing chimney?</p>
+                  <div className="grid grid-cols-2 gap-2">
+                    {([['retain', 'Retain'], ['demolish', 'Demolish']] as const).map(([val, lbl]) => (
+                      <button key={val} onClick={() => updateChimney(ch.id, { action: val })}
+                        className={'py-2 rounded-xl text-sm font-semibold border-2 transition-all ' + (ch.action === val
+                          ? val === 'demolish' ? 'border-red-500 bg-red-50 text-red-700' : 'border-plot-500 bg-plot-50 text-plot-700'
+                          : 'border-neutral-200 bg-white text-neutral-500 hover:border-plot-300')}>
+                        {lbl}
+                      </button>
+                    ))}
                   </div>
                 </div>
 
