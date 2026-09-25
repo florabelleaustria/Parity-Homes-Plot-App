@@ -1,5 +1,5 @@
 import type { Survey, FloorKey, FloorData, Opening, FtIn } from '@/types/survey'
-import { floorData, floorKeysFor, FLOOR_LABEL, ftInToInches, ftInLabel, inchesToFtIn, photoList, HEIGHT_MODE_LABEL } from '@/types/survey'
+import { floorData, floorKeysFor, FLOOR_LABEL, ftInToInches, ftInLabel, inchesToFtIn, photoList, HEIGHT_MODE_LABEL, chimneyGapNames } from '@/types/survey'
 import { getShapePoints } from '@/lib/geometry'
 
 // Pure measurement helpers shared by the PDF/print view and the Excel export.
@@ -93,10 +93,10 @@ export interface FeatureRow {
   photos: string[]
 }
 
-function gapDetail(gapAbove?: FtIn, gapBelow?: FtIn): string {
+function gapDetail(gapAbove?: FtIn, gapBelow?: FtIn, names: [string, string] = ['Gap above', 'Gap below']): string {
   const parts: string[] = []
-  if (gapAbove && ftInToInches(gapAbove) > 0) parts.push(`gap above ${ftInLabel(gapAbove)}`)
-  if (gapBelow && ftInToInches(gapBelow) > 0) parts.push(`gap below ${ftInLabel(gapBelow)}`)
+  if (gapAbove && ftInToInches(gapAbove) > 0) parts.push(`${names[0].toLowerCase()} ${ftInLabel(gapAbove)}`)
+  if (gapBelow && ftInToInches(gapBelow) > 0) parts.push(`${names[1].toLowerCase()} ${ftInLabel(gapBelow)}`)
   return parts.join(', ')
 }
 
@@ -116,8 +116,8 @@ export function floorFeatureRows(fd: FloorData): FeatureRow[] {
   const chimneys = feat.chimneys ?? []
   chimneys.forEach((c, i) => rows.push({
     feature: chimneys.length > 1 ? `Chimney ${i + 1}` : 'Chimney',
-    measurement: `${ftInLabel(c.length)} × ${ftInLabel(c.thickness)}`,
-    detail: [c.action === 'demolish' ? 'Demolish' : c.action === 'retain' ? 'Retain' : '', gapDetail(c.gapAbove, c.gapBelow)].filter(Boolean).join(' · '),
+    measurement: `length ${ftInLabel(c.length)} × thickness ${ftInLabel(c.thickness)}`,
+    detail: [c.action === 'demolish' ? 'Demolish' : c.action === 'retain' ? 'Retain' : '', gapDetail(c.gapAbove, c.gapBelow, chimneyGapNames(c.rotation))].filter(Boolean).join(' · '),
     photos: photoList(c),
   }))
 

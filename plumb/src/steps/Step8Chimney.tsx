@@ -4,7 +4,7 @@ import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import type { PlanCtx } from '@/components/FloorPlanSVG'
 import { FtInInput } from '@/components/FtInInput'
 import { PhotoStrip } from '@/components/PhotoStrip'
-import { ftInToInches, inchesToFtIn, ftInLabel, photoList } from '@/types/survey'
+import { ftInToInches, inchesToFtIn, ftInLabel, photoList, chimneyGapNames as gapNames } from '@/types/survey'
 import type { FtIn } from '@/types/survey'
 import { X, Plus, RotateCcw, RotateCw, Trash2 } from 'lucide-react'
 
@@ -177,21 +177,22 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
                         : <rect x={-hw} y={-hl} width={hw*2} height={hl*2} fill={CHIMNEY_C} opacity={0.9} />}
                     </g>
 
-                    {/* Thickness chip — upper-left (wall side), just above chimney top */}
-                    {Chip(ftInLabel(ch.thickness),
-                      cx - halfX * 0.4,
-                      cy - halfY - chipPad,
-                      true,
-                      () => setQuickEdit({ id: ch.id, field: 'thickness', val: ch.thickness })
-                    )}
-
-                    {/* Length chip — right side, vertically centred */}
-                    {Chip(ftInLabel(ch.length),
-                      cx + halfX + chipPad,
-                      cy,
-                      true,
-                      () => setQuickEdit({ id: ch.id, field: 'length', val: ch.length })
-                    )}
+                    {/* Length runs along the chimney's long side, thickness across it — so
+                        a quarter turn moves each chip to the side it now measures. */}
+                    {(() => {
+                      const vert = rot === 0 || rot === 180
+                      // Side chips keep their near edge clear of the chimney, whatever the label width.
+                      const sideX = (label: string) => cx + halfX + fs * 0.45 + (label.length * fs * 0.58 + fs * 0.8) / 2
+                      const thick = Chip(ftInLabel(ch.thickness),
+                        vert ? cx - halfX * 0.4 : sideX(ftInLabel(ch.thickness)),
+                        vert ? cy - halfY - chipPad : cy,
+                        true, () => setQuickEdit({ id: ch.id, field: 'thickness', val: ch.thickness }))
+                      const len = Chip(ftInLabel(ch.length),
+                        vert ? sideX(ftInLabel(ch.length)) : cx,
+                        vert ? cy : cy + halfY + chipPad,
+                        true, () => setQuickEdit({ id: ch.id, field: 'length', val: ch.length }))
+                      return <>{thick}{len}</>
+                    })()}
 
                     {/* ── Annotation gap boxes — fixed offset, not to scale, never moves chimney ── */}
                     {(() => {
@@ -219,10 +220,19 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
                         )
                       }
 
-                      return (
+                      // Gaps sit at the two ENDS of the chimney: top/bottom when it
+                      // stands along a side wall, left/right once turned sideways.
+                      const vert = rot === 0 || rot === 180
+                      const rowY = cy - halfY - chipPad * 1.2
+                      return vert ? (
                         <>
                           {GapBox(ch.gapAbove, boxX, cy - halfY - off, 'gapAbove')}
                           {GapBox(ch.gapBelow, boxX, cy + halfY + off, 'gapBelow')}
+                        </>
+                      ) : (
+                        <>
+                          {GapBox(ch.gapAbove, cx - halfX - off, rowY, 'gapAbove')}
+                          {GapBox(ch.gapBelow, cx + halfX + off, rowY, 'gapBelow')}
                         </>
                       )
                     })()}
@@ -312,10 +322,10 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
                 {/* Gap annotations */}
                 <p className="text-xs font-medium text-neutral-500 -mb-1">Gap measurements</p>
                 <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-                  <FtInInput compact label="Gap above"
+                  <FtInInput compact label={gapNames(ch.rotation)[0]}
                     value={ch.gapAbove ?? { ft: 0, in: 0 }}
                     onChange={v => updateChimney(ch.id, { gapAbove: v })} />
-                  <FtInInput compact label="Gap below"
+                  <FtInInput compact label={gapNames(ch.rotation)[1]}
                     value={ch.gapBelow ?? { ft: 0, in: 0 }}
                     onChange={v => updateChimney(ch.id, { gapBelow: v })} />
                 </div>
@@ -337,12 +347,12 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
             <div className="bg-white rounded-t-2xl shadow-2xl border-t border-neutral-200 p-4 max-w-2xl mx-auto">
               <div className="flex items-center justify-between mb-3">
                 <span className="text-sm font-semibold text-neutral-900">
-                  {gapEdit.field === 'gapAbove' ? 'Gap Above Chimney' : 'Gap Below Chimney'}
+                  {gapNames(chimneys.find(c => c.id === gapEdit.id)?.rotation)[gapEdit.field === 'gapAbove' ? 0 : 1]}
                 </span>
                 <button onClick={() => setGapEdit(null)}><X size={16} className="text-neutral-400" /></button>
               </div>
               <FtInInput
-                label={gapEdit.field === 'gapAbove' ? 'Gap above' : 'Gap below'}
+                label={gapNames(chimneys.find(c => c.id === gapEdit.id)?.rotation)[gapEdit.field === 'gapAbove' ? 0 : 1]}
                 value={gapEdit.val}
                 onChange={v => setGapEdit(g => g ? { ...g, val: v } : null)}
               />
@@ -398,6 +408,7 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
                 <span className="text-sm font-semibold text-neutral-900">Add Chimney</span>
                 <button onClick={() => setAddSheet(false)}><X size={16} className="text-neutral-400" /></button>
               </div>
+              <p className="text-xs text-neutral-500 mb-2">Length = along its long side (usually along the wall). Thickness = its short side, out from the wall. Rotate it on the plan afterwards if it runs sideways.</p>
               <div className="flex flex-wrap items-end gap-x-4 gap-y-2 mb-4">
                 <FtInInput compact label="Length" value={newLength} onChange={setNewLength} />
                 <FtInInput compact label="Thickness" value={newThickness} onChange={setNewThickness} />

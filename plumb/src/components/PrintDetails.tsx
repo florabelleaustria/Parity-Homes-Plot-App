@@ -246,24 +246,33 @@ export function FeaturePlan({ fd, shape, kind }: { fd: FloorData; shape: Shape; 
 
       {kind === 'chimney' && feats.chimneys.filter(c => typeof c.xPct === 'number').map((ch, i, all) => {
         const cx = ch.xPct * W, cy = ch.yPct * H
-        const hw = ftInToInches(ch.thickness) / 2, hl = ftInToInches(ch.length) / 2
+        // Length runs along the long side, thickness across — a quarter turn swaps them on the page.
+        const vert = !(ch.rotation === 90 || ch.rotation === 270)
+        const t2 = ftInToInches(ch.thickness) / 2, l2 = ftInToInches(ch.length) / 2
+        const hw = vert ? t2 : l2, hl = vert ? l2 : t2
         const fate = ch.action === 'demolish' ? ' · Demolish' : ch.action === 'retain' ? ' · Retain' : ''
-        const label = `${all.length > 1 ? `${i + 1}: ` : ''}${ftInLabel(ch.thickness)} × ${ftInLabel(ch.length)}${fate}`
+        const label = `${all.length > 1 ? `${i + 1}: ` : ''}L ${ftInLabel(ch.length)} × T ${ftInLabel(ch.thickness)}${fate}`
         const demo = ch.action === 'demolish'
         const lw = chipW(label, fs)
         // Label on whichever side has more room.
         const lx = cx < W / 2 ? cx + hw + fs * 0.8 + lw / 2 : cx - hw - fs * 0.8 - lw / 2
         const gap = (v: typeof ch.gapAbove) => v && ftInToInches(v) > 0 ? ftInLabel(v) : null
-        const above = gap(ch.gapAbove), below = gap(ch.gapBelow)
+        const first = gap(ch.gapAbove), second = gap(ch.gapBelow)
+        const gfs = fs * 0.85
         return (
           <g key={ch.id}>
             {demo
               ? <rect x={cx - hw} y={cy - hl} width={hw * 2} height={hl * 2} fill={REBUILD_C} fillOpacity={0.1}
                   stroke={REBUILD_C} strokeWidth={wallW * 0.35} strokeDasharray={`${wallW} ${wallW * 0.6}`} />
               : <rect x={cx - hw} y={cy - hl} width={hw * 2} height={hl * 2} fill={CHIMNEY_C} opacity={0.9} rx={wallW * 0.15} />}
-            <Chip x={lx} y={cy} label={label} fs={fs} color={demo ? REBUILD_C : CHIMNEY_C} />
-            {above && <Chip x={cx} y={cy - hl - fs * 1.4} label={`↑ ${above}`} fs={fs * 0.85} color={DIM_C} />}
-            {below && <Chip x={cx} y={cy + hl + fs * 1.4} label={`↓ ${below}`} fs={fs * 0.85} color={DIM_C} />}
+            <Chip x={vert ? lx : cx} y={vert ? cy : cy + hl + fs * 1.4} label={label} fs={fs} color={demo ? REBUILD_C : CHIMNEY_C} />
+            {/* End gaps: above/below a front-to-back chimney, left/right of a sideways one */}
+            {first && (vert
+              ? <Chip x={cx} y={cy - hl - fs * 1.4} label={`↑ ${first}`} fs={gfs} color={DIM_C} />
+              : <Chip x={cx - hw - chipW(`← ${first}`, gfs) / 2 - fs * 0.4} y={cy} label={`← ${first}`} fs={gfs} color={DIM_C} />)}
+            {second && (vert
+              ? <Chip x={cx} y={cy + hl + fs * 1.4} label={`↓ ${second}`} fs={gfs} color={DIM_C} />
+              : <Chip x={cx + hw + chipW(`→ ${second}`, gfs) / 2 + fs * 0.4} y={cy} label={`→ ${second}`} fs={gfs} color={DIM_C} />)}
           </g>
         )
       })}

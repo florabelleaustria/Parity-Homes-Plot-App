@@ -113,6 +113,11 @@ export interface ChimneyData {
   photoUrls?: string[]  // on-site photos of the chimney
 }
 
+/** A chimney's two end gaps: above/below while it runs front-to-back, left/right once turned sideways. */
+export function chimneyGapNames(rotation?: number): [string, string] {
+  return rotation === 90 || rotation === 270 ? ['Gap left', 'Gap right'] : ['Gap above', 'Gap below']
+}
+
 export interface VestibuleData {
   side?: 'left' | 'right'  // which front corner (default 'left')
   width: FtIn    // along the front wall
