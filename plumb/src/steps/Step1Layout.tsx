@@ -1,8 +1,9 @@
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { cn } from '@/lib/utils'
 import type { Layout, BasementType } from '@/types/survey'
-import { MapPin, User } from 'lucide-react'
+import { User } from 'lucide-react'
 import { AddressMap } from '@/components/AddressMap'
+import { AddressInput } from '@/components/AddressInput'
 
 const BASE_FILL = '#D6EAD9'
 const BASE_STROKE = '#4A7C59'
@@ -108,22 +109,7 @@ export function Step1Layout() {
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Property Address <span className="text-red-500">*</span></h2>
         <p className="text-sm text-neutral-500 mt-0.5">Enter the property address</p>
-        <div className="relative mt-2">
-          <MapPin size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
-          <input
-            type="text"
-            list="plot-past-addresses"
-            autoComplete="street-address"
-            value={survey.address}
-            onChange={e => setAddress(e.target.value)}
-            placeholder="e.g. 1234 N Charles St, Baltimore, MD"
-            className="w-full border border-neutral-300 rounded-xl pl-9 pr-3 py-2.5 text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-plot-300 focus:border-plot-400 transition-all bg-white"
-          />
-          {/* Offline suggestions: addresses already used in other projects on this device */}
-          <datalist id="plot-past-addresses">
-            {pastAddresses.map(a => <option key={a} value={a} />)}
-          </datalist>
-        </div>
+        <AddressInput value={survey.address} onChange={setAddress} pastAddresses={pastAddresses} />
         <AddressMap address={survey.address} />
       </div>
 
