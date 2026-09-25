@@ -116,7 +116,7 @@ function OpeningCard({
       </div>
 
       {/* Measurement inputs */}
-      <div className="grid grid-cols-2 gap-2">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
         <FtInInput compact label="From edge" value={op.offsetFromEdge} onChange={v => onUpdate({ offsetFromEdge: v })} />
         <FtInInput compact label="Width" value={op.width} onChange={v => onUpdate({ width: v })} />
       </div>

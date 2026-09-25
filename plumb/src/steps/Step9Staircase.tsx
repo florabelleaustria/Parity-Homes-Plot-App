@@ -439,13 +439,13 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-neutral-700">Size</h3>
           {active.type === 'l-shaped' ? (
-            <div className="grid grid-cols-3 gap-2">
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
               <FtInInput compact label="Tread width" value={active.width} onChange={v => patch({ width: v })} />
               <FtInInput compact label="Length 1" value={active.length} onChange={v => patch({ length: v })} />
               <FtInInput compact label="Length 2" value={active.length2 ?? inchesToFtIn(84)} onChange={v => patch({ length2: v })} />
             </div>
           ) : (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
               <FtInInput compact label="Width" value={active.width} onChange={v => patch({ width: v })} />
               <FtInInput compact label="Length" value={active.length} onChange={v => patch({ length: v })} />
             </div>
@@ -455,7 +455,7 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
         {/* Gaps from the wall — same as the chimney */}
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-neutral-700">Gap measurements</h3>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
             <FtInInput compact label="Gap above" value={active.gapAbove ?? { ft: 0, in: 0 }} onChange={v => patch({ gapAbove: v })} />
             <FtInInput compact label="Gap below" value={active.gapBelow ?? { ft: 0, in: 0 }} onChange={v => patch({ gapBelow: v })} />
           </div>

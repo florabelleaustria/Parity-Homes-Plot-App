@@ -308,7 +308,7 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
                 </div>
 
                 {/* Size */}
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
                   <FtInInput compact label="Length" value={ch.length}
                     onChange={v => updateChimney(ch.id, { length: v })} />
                   <FtInInput compact label="Thickness" value={ch.thickness}
@@ -317,7 +317,7 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
 
                 {/* Gap annotations */}
                 <p className="text-xs font-medium text-neutral-500 -mb-1">Gap measurements</p>
-                <div className="grid grid-cols-2 gap-2">
+                <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
                   <FtInInput compact label="Gap above"
                     value={ch.gapAbove ?? { ft: 0, in: 0 }}
                     onChange={v => updateChimney(ch.id, { gapAbove: v })} />
@@ -404,7 +404,7 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
                 <span className="text-sm font-semibold text-neutral-900">Add Chimney</span>
                 <button onClick={() => setAddSheet(false)}><X size={16} className="text-neutral-400" /></button>
               </div>
-              <div className="grid grid-cols-2 gap-3 mb-4">
+              <div className="flex flex-wrap items-end gap-x-4 gap-y-2 mb-4">
                 <FtInInput compact label="Length" value={newLength} onChange={setNewLength} />
                 <FtInInput compact label="Thickness" value={newThickness} onChange={setNewThickness} />
               </div>

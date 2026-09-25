@@ -180,7 +180,7 @@ export function Step5RearDoor() {
           const dim = survey.transomDims?.rearDoor ?? defaultTransomDim()
           const set = (field: 'width' | 'height', v: FtIn) => setTransomDim('rearDoor', { ...dim, [field]: v })
           return (
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
               <FtInInput compact label="Transom width" value={dim.width} onChange={v => set('width', v)} />
               <FtInInput compact label="Transom height" value={dim.height} onChange={v => set('height', v)} />
             </div>

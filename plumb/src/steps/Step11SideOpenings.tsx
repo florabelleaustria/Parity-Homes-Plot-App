@@ -118,7 +118,7 @@ export function Step11SideOpenings() {
         return (
           <div className="rounded-2xl border border-neutral-200 bg-white p-4 flex flex-col gap-3">
             <h3 className="text-sm font-semibold text-neutral-900">Side window size</h3>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
               <FtInInput compact label="Width" value={sw.width} onChange={v => setSideWindow({ width: v })} />
               <FtInInput compact label="Height" value={sw.height} onChange={v => setSideWindow({ height: v })} />
             </div>

@@ -59,7 +59,7 @@ export function Step12BasementDoor() {
         <h3 className="text-sm font-semibold text-plot-700">Front wall</h3>
         <p className="text-xs text-plot-700/80">{frontInfo}</p>
         {survey.basementType === 'english' && (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
             <FtInInput compact label="Front door width" value={survey.basementFrontDoor ?? DEFAULT_DOOR}
               onChange={v => setBasementFrontDoor(v)} />
             <FtInInput compact label="Front door height" value={survey.basementFrontDoorHeight ?? { ft: 6, in: 8 }}
@@ -77,7 +77,7 @@ export function Step12BasementDoor() {
           <Choice active={rearDoor?.side === 'right'} onClick={() => setBasementRearDoor({ side: 'right', width: rearDoor?.width ?? DEFAULT_DOOR, height: rearDoor?.height })}>Back right</Choice>
         </div>
         {rearDoor && (
-          <div className="grid grid-cols-2 gap-2">
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
             <FtInInput compact label="Back door width" value={rearDoor.width}
               onChange={v => setBasementRearDoor({ ...rearDoor, width: v })} />
             <FtInInput compact label="Back door height" value={rearDoor.height ?? { ft: 6, in: 8 }}
@@ -101,7 +101,7 @@ export function Step12BasementDoor() {
       {/* 4 — Window size */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4">
         <h3 className="text-sm font-semibold text-neutral-900 mb-2">Window size</h3>
-        <div className="grid grid-cols-2 gap-2">
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
           <FtInInput compact label="Width" value={win.width} onChange={v => setBasementWindow({ width: v })} />
           <FtInInput compact label="Height" value={win.height} onChange={v => setBasementWindow({ height: v })} />
         </div>
