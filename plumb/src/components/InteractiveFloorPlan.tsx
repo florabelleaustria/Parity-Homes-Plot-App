@@ -19,6 +19,7 @@ const FIELD_NAME: Record<string, string> = {
   width: 'Width', length: 'Length',
   width2: 'Width 2', length2: 'Length 2',
   width3: 'Width 3', length3: 'Length 3',
+  rearWidth: 'Rear width', sideLength: 'Side length',
 }
 
 function wallLabel(side: WallSide): string {
@@ -132,7 +133,7 @@ export function InteractiveFloorPlan({
   const shape = useMemo(() => getShapePoints(floor.layout, floor.mirrored, floor.outline), [floor.layout, floor.mirrored, floor.outline])
   const path = pointsToPath(shape.points)
   const anns = useMemo(
-    () => mode === 'outline' ? getDimAnnotations(floor.layout, floor.mirrored, floor.outline, shape) : [],
+    () => mode === 'outline' ? getDimAnnotations(floor.layout, floor.mirrored, floor.outline, shape, { alternates: true }) : [],
     [mode, floor.layout, floor.mirrored, floor.outline, shape]
   )
 

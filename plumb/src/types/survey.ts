@@ -43,6 +43,10 @@ export interface OutlineDimensions {
   width: FtIn; length: FtIn
   width2: FtIn; length2: FtIn
   width3: FtIn; length3: FtIn
+  // L-wall: the other two edges a surveyor may measure instead. Kept in step
+  // with the main fields: width = width2 + rearWidth, length = length2 + sideLength.
+  rearWidth?: FtIn    // rear wall beside the notch
+  sideLength?: FtIn   // side wall from the notch down to the front
 }
 
 // ── Opening dimensions (measured door/window sizes) ────────────────

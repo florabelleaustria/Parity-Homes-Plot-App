@@ -18,6 +18,7 @@ export function Step3Outline() {
         <h2 className="text-lg font-semibold text-neutral-900">Building Outline</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
           Tap the dimension labels to enter measurements.
+          {floor.layout === 'l-wall' && ' Enter the walls you could measure — any two along the rear or side fill in the third.'}
         </p>
       </div>
 

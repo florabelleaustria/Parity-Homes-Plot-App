@@ -1,5 +1,5 @@
 import type { Layout, OutlineDimensions, FtIn } from '@/types/survey'
-import { ftInToInches, ftInLabel } from '@/types/survey'
+import { ftInToInches, ftInLabel, inchesToFtIn } from '@/types/survey'
 
 export interface Point { x: number; y: number }
 
@@ -46,6 +46,34 @@ export function pWallMetrics(outline: OutlineDimensions) {
 export function pWallFrontBlockDepth(outline: OutlineDimensions): number {
   const { L, dFull } = pWallMetrics(outline)
   return L - dFull
+}
+
+/**
+ * L-wall edges come in two sums: width = width2 (notch) + rearWidth, and
+ * length = length2 (notch depth) + sideLength. The surveyor can measure any
+ * two of each three — whichever they reached on site — and the third is
+ * filled in. `edited` is the field just typed, so it is never overwritten.
+ */
+export function resolveLWallOutline(o: OutlineDimensions, edited?: string): OutlineDimensions {
+  const out: OutlineDimensions = { ...o }
+  const get = (k: keyof OutlineDimensions) => { const v = out[k]; return v ? ftInToInches(v) : 0 }
+  const set = (k: keyof OutlineDimensions, v: number) => { if (v > 0) (out as unknown as Record<string, unknown>)[k] = inchesToFtIn(Math.round(v)) }
+  const tri = (total: keyof OutlineDimensions, part: keyof OutlineDimensions, rest: keyof OutlineDimensions) => {
+    const T = get(total), A = get(part), R = get(rest)
+    if (edited === rest) {
+      if (T > 0 && R > 0 && R < T) set(part, T - R)
+      else if (!T && A > 0 && R > 0) set(total, A + R)
+    } else if (edited === part) {
+      if (T > 0 && A > 0 && A < T) set(rest, T - A)
+      else if (!T && A > 0 && R > 0) set(total, A + R)
+    } else if (edited === total && T > 0) {
+      if (A > 0 && A < T) set(rest, T - A)
+      else if (R > 0 && R < T) set(part, T - R)
+    }
+  }
+  tri('width', 'width2', 'rearWidth')
+  tri('length', 'length2', 'sideLength')
+  return out
 }
 
 // COORDINATE SYSTEM
@@ -218,6 +246,8 @@ export function getDimAnnotations(
   mirrored: boolean,
   outline: OutlineDimensions,
   shape: ShapeResult,
+  /** Also label the L-wall's alternate edges (rear width, side length) — the outline step only. */
+  opts: { alternates?: boolean } = {},
 ): DimAnnotation[] {
   const W   = shape.width
   const L   = shape.height
@@ -239,7 +269,9 @@ export function getDimAnnotations(
 
   // Length — full-depth spine wall. Right side for flatback/l-wall and for
   // mirrored p-wall; left side for standard p-wall (spine is the left wall).
-  const lengthOnLeft = layout === 'p-wall' && !mirrored
+  // L-wall: the full-depth wall is the side WITHOUT the notch (left when the
+  // notch is upper-right), so the overall Length labels that wall.
+  const lengthOnLeft = (layout === 'p-wall' || layout === 'l-wall') && !mirrored
   anns.push({
     key: 'length', label: ftInLabel(outline.length),
     svgX: lengthOnLeft ? -P * 0.9 : W + P * 0.9, svgY: L / 2,
@@ -299,6 +331,20 @@ export function getDimAnnotations(
         lx1: W + P * 0.45, ly1: 0, lx2: W + P * 0.45, ly2: nL,
         axis: 'v',
       })
+      if (opts.alternates) {
+        anns.push({
+          key: 'rearWidth', label: ftInLabel(outline.rearWidth ?? { ft: 0, in: 0 }),
+          svgX: (W - nW) / 2, svgY: -P * 0.9,
+          lx1: 0, ly1: -P * 0.45, lx2: W - nW, ly2: -P * 0.45,
+          axis: 'h',
+        })
+        anns.push({
+          key: 'sideLength', label: ftInLabel(outline.sideLength ?? { ft: 0, in: 0 }),
+          svgX: W + P * 0.9, svgY: (nL + L) / 2,
+          lx1: W + P * 0.45, ly1: nL, lx2: W + P * 0.45, ly2: L,
+          axis: 'v',
+        })
+      }
     } else {
       // Notch at upper-left
       anns.push({
@@ -313,6 +359,20 @@ export function getDimAnnotations(
         lx1: -P * 0.45, ly1: 0, lx2: -P * 0.45, ly2: nL,
         axis: 'v',
       })
+      if (opts.alternates) {
+        anns.push({
+          key: 'rearWidth', label: ftInLabel(outline.rearWidth ?? { ft: 0, in: 0 }),
+          svgX: (nW + W) / 2, svgY: -P * 0.9,
+          lx1: nW, ly1: -P * 0.45, lx2: W, ly2: -P * 0.45,
+          axis: 'h',
+        })
+        anns.push({
+          key: 'sideLength', label: ftInLabel(outline.sideLength ?? { ft: 0, in: 0 }),
+          svgX: -P * 0.9, svgY: (nL + L) / 2,
+          lx1: -P * 0.45, ly1: nL, lx2: -P * 0.45, ly2: L,
+          axis: 'v',
+        })
+      }
     }
   }
 

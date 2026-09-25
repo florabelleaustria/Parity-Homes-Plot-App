@@ -8,6 +8,7 @@ import type {
 } from '@/types/survey'
 import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultSideWindow, defaultBasementWindow, defaultTransomDim } from '@/types/survey'
 import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
+import { resolveLWallOutline } from '@/lib/geometry'
 import { buildAllFloorOpenings, frontVestibule, openingDimsOf, upperWindowDimsFor } from '@/lib/openingPresets'
 
 // ── Opening regeneration (shared by the door-side and dimension actions) ──
@@ -262,7 +263,11 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     setThirdFloorRoofDeck: (has) => mutate(s => ({ ...s, thirdFloorRoofDeck: has })),
     setLayout: (layout) => mutate(s => ({ ...s, layout, mirrored: layout === 'flatback' ? false : s.mirrored })),
     setMirrored: (mirrored) => mutate(s => ({ ...s, mirrored })),
-    setOutline: (patch) => mutate(s => ({ ...s, outline: { ...s.outline, ...patch } })),
+    setOutline: (patch) => mutate(s => {
+      const outline = { ...s.outline, ...patch }
+      // L-wall: fill in whichever edge follows from the two just measured.
+      return { ...s, outline: s.layout === 'l-wall' ? resolveLWallOutline(outline, Object.keys(patch)[0]) : outline }
+    }),
     setFrontOpeningSide: (side) => mutate(s => ({ ...s, frontOpeningSide: side })),
 
     setFrontDoorSide: (side) => mutate(s => regenFront(s, side, openingDimsOf(s))),
