@@ -1,5 +1,5 @@
 import { uid } from '@/lib/utils'
-import { pWallMetrics, pointsToPath } from '@/lib/geometry'
+import { pointsToPath, pWallFrontBlockDepth, rearBumpoutRegion } from '@/lib/geometry'
 
 export type Layout = 'flatback' | 'l-wall' | 'p-wall'
 export type WallSide = string   // 'front'|'rear'|'left'|'right' + 'step-N' for connectors
@@ -338,39 +338,44 @@ export function floorKeysFor(survey: Survey): FloorKey[] {
 }
 
 /**
- * 3rd-floor "flat" footprint: a plain full-width rectangle at the building's
- * FULL depth — Length 1, copied verbatim (NEVER subtract the bump-out). The
- * rear bump-out that stopped at the 2nd floor is drawn as a separate roof box
- * behind this floor (see flatRoofGhost), it does not shorten the depth. So the
- * depth dimension sits on the solid floor and reads Length 1 exactly.
+ * How deep the rear bump-out reaches from the rear wall — i.e. where the
+ * full-width front block begins. L-wall: the notch depth (Length 2). P-wall:
+ * the wing + neck down to where the full width resumes.
  */
-export function thirdFloorFlatOutline(survey: Survey): OutlineDimensions {
-  return { ...emptyOutline(), width: survey.outline.width, length: survey.outline.length }
+function bumpoutDepthIn(survey: Survey): number {
+  const L = ftInToInches(survey.outline.length) || 440
+  if (survey.layout === 'p-wall') return L - pWallFrontBlockDepth(survey.outline)
+  if (survey.layout === 'l-wall') return ftInToInches(survey.outline.length2) || L * 0.3
+  return 0
 }
 
 /**
- * The roof box drawn ABOVE a flat 3rd floor's rear wall — the bump-out that
- * stopped at the 2nd floor. Returned in the flat floor's own coords (y=0 is the
- * rear wall; the box sits at negative y). null when there's nothing to roof.
+ * 3rd-floor "flat" footprint (bump-out ends at the 2nd floor): a full-width
+ * rectangle only as deep as the FRONT BLOCK — the building length up to the
+ * edge where the ell/bump-out begins (Length − bump-out depth, e.g. 42' −
+ * 17' 10" = 24' 2"). The bump-out behind it is roof at this level (see
+ * flatRoofGhost).
+ */
+export function thirdFloorFlatOutline(survey: Survey): OutlineDimensions {
+  const L = ftInToInches(survey.outline.length)
+  const depth = L > 0 ? Math.max(L - bumpoutDepthIn(survey), 1) : 0
+  return { ...emptyOutline(), width: survey.outline.width, length: depth > 0 ? inchesToFtIn(Math.round(depth)) : survey.outline.length }
+}
+
+/**
+ * The roof drawn ABOVE a flat 3rd floor's rear wall — the exact bump-out
+ * shape that stopped at the 2nd floor, attached behind the front block. In the
+ * flat floor's own coords (y=0 is its rear wall; the roof sits at negative y).
  */
 export function flatRoofGhost(survey: Survey): FloorData['ghost'] {
-  const W = ftInToInches(survey.outline.width) || 200
-  const L = ftInToInches(survey.outline.length) || 440
-  let x0: number, w: number, d: number
-  if (survey.layout === 'p-wall') {
-    const m = pWallMetrics(survey.outline)
-    w = m.wWing; d = m.dWing
-    x0 = survey.mirrored ? m.W - m.wWing : 0
-  } else if (survey.layout === 'l-wall') {
-    const nW = ftInToInches(survey.outline.width2) || W * 0.4
-    const nL = ftInToInches(survey.outline.length2) || L * 0.3
-    w = W - nW; d = nL
-    x0 = survey.mirrored ? nW : 0
-  } else {
-    return undefined
-  }
-  const pts = [{ x: x0, y: -d }, { x: x0 + w, y: -d }, { x: x0 + w, y: 0 }, { x: x0, y: 0 }]
-  return { path: pointsToPath(pts), labelX: x0 + w / 2, labelY: -d / 2, minY: -d }
+  const region = rearBumpoutRegion(survey.layout, survey.mirrored, survey.outline)
+  if (!region) return undefined
+  const cut = bumpoutDepthIn(survey)
+  const pts = region.map(p => ({ x: p.x, y: p.y - cut }))
+  const minY = Math.min(...pts.map(p => p.y))
+  // Label in the rearmost part (the P-wall wing), centred under the rear edge.
+  const rearXs = pts.filter(p => Math.abs(p.y - minY) < 0.5).map(p => p.x)
+  return { path: pointsToPath(pts), labelX: (Math.min(...rearXs) + Math.max(...rearXs)) / 2, labelY: minY * 0.72, minY }
 }
 
 /** True when the 3rd floor is configured as a flat (rectangular) footprint. */
