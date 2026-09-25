@@ -13,7 +13,8 @@ import { downloadBackup, parseBackup } from '@/lib/backup'
 import type { Survey } from '@/types/survey'
 
 function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })
+  // e.g. "Sep 26, 2026, 3:42 PM"
+  return new Date(iso).toLocaleString('en-US', { month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
 
 function SurveyCard({ survey, onOpen, onMenu, selectable, selected, onToggle, onEdit, onSummary, onExport }: {

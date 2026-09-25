@@ -158,15 +158,21 @@ function basementOpenings(
   const upperCenters = evenSpaced(toWindows(bFront), frontLen).map(centerOf).sort((a, b) => a - b)
   const midIdx = Math.floor(upperCenters.length / 2)
   const midCenter = upperCenters[midIdx] ?? W / 2
+  // Basement windows line up directly under the 1st floor's two front windows
+  // (same centres), not under the evenly re-spaced upper-floor columns.
+  const f1WinCenters = bFront.filter(o => o.type === 'window').map(centerOf).sort((a, b) => a - b)
+  const f1DoorC = bFront.find(o => o.type === 'door')
   if (isEnglish) {
     out.push(bDoorOpening('front', Math.max(0, midCenter - frontDoorW / 2), frontDoorW, false, frontDoorH))
-    // one window beside the door — the outermost column
-    const outer = upperCenters.filter((_, i) => i !== midIdx)
-    const winC = outer[outer.length - 1]
+    // one window beside the door — under the 1st-floor window farthest from the entry
+    const doorC = f1DoorC ? centerOf(f1DoorC) : midCenter
+    const winC = [...f1WinCenters].sort((a, b) => Math.abs(b - doorC) - Math.abs(a - doorC))[0]
+      ?? upperCenters.filter((_, i) => i !== midIdx).pop()
     if (winC !== undefined) out.push(mkWin('front', winC, winW))
   } else {
-    // two windows on the outer columns
-    const cols = upperCenters.length >= 3 ? upperCenters.filter((_, i) => i !== midIdx) : upperCenters
+    // two windows, one under each 1st-floor front window
+    const cols = f1WinCenters.length ? f1WinCenters
+      : upperCenters.length >= 3 ? upperCenters.filter((_, i) => i !== midIdx) : upperCenters
     for (const c of cols) out.push(mkWin('front', c, winW))
   }
 

@@ -82,8 +82,8 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
           <h2 className="text-lg font-semibold text-neutral-900">Chimney</h2>
           <p className="text-sm text-neutral-500 mt-0.5">No chimney on this floor.</p>
           <button onClick={() => setNoChimneys(false)}
-            className="self-start text-xs text-neutral-400 underline mt-0.5">
-            There is a chimney — place it
+            className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 border-plot-300 bg-plot-50 text-sm font-semibold text-plot-700 hover:bg-plot-100">
+            <Plus size={15} /> There is a chimney — place it
           </button>
         </div>
       </div>

@@ -490,9 +490,10 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
         <div>
           <h2 className="text-lg font-semibold text-neutral-900">Staircase</h2>
           <p className="text-sm text-neutral-500 mt-0.5">No staircase on this floor.</p>
-          <button onClick={() => setPhase('question')}
-            className="self-start text-xs text-neutral-400 underline mt-0.5">
-            Change answer
+          {/* Tapped "No" by mistake? Undo straight into adding one. */}
+          <button onClick={() => { setNoStaircases(false); addAndEdit() }}
+            className="mt-3 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 border-plot-300 bg-plot-50 text-sm font-semibold text-plot-700 hover:bg-plot-100">
+            <Plus size={15} /> There is a staircase — add it
           </button>
         </div>
       </div>
