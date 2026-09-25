@@ -145,8 +145,96 @@ export function InteractiveFloorPlan({
   const fs = scale * 0.05
   const dimFs = scale * 0.026
 
-  // Zoomed viewBox
-  const [vbX, vbY, vbW, vbH] = shape.viewBox.split(' ').map(Number)
+  // ── Outline chip layout: never overlap, never clip ─────────────────────
+  // Each chip sits just OUTSIDE its dimension line, on the side away from the
+  // building. A chip that would hit an earlier one steps further out (with a
+  // leader back to its line), and the viewBox grows to fit every chip.
+  const chipLayout = useMemo(() => {
+    type Box = { x1: number; y1: number; x2: number; y2: number }
+    const hit = (a: Box, b: Box) => a.x1 < b.x2 && b.x1 < a.x2 && a.y1 < b.y2 && b.y1 < a.y2
+    const ch = fs * 1.7, gap = fs * 0.35
+    const building: Box = { x1: 0, y1: 0, x2: W, y2: H }
+    // Real walls as thin boxes — a chip may sit in a notch, just not on a wall.
+    const pts = shape.points
+    const walls: Box[] = pts.map((p, i) => {
+      const q = pts[(i + 1) % pts.length], t = wallW
+      return { x1: Math.min(p.x, q.x) - t, y1: Math.min(p.y, q.y) - t, x2: Math.max(p.x, q.x) + t, y2: Math.max(p.y, q.y) + t }
+    })
+    const inPoly = (x: number, y: number) => {
+      let c = false
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const a = pts[i], b = pts[j]
+        if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c
+      }
+      return c
+    }
+    const placed: Box[] = []
+    const chips = anns.map(a => {
+      const v = (floor.outline as unknown as Record<string, FtIn>)[a.key] ?? emptyFtIn()
+      const isEmpty = ftInToInches(v) <= 0
+      const txt = isEmpty ? `${FIELD_NAME[a.key] ?? a.key}  +` : a.label
+      const cw = txt.length * fs * 0.58 + fs * 1.1
+      const midX = (a.lx1 + a.lx2) / 2, midY = (a.ly1 + a.ly2) / 2
+      // A line INSIDE the floor (p-wall neck width) keeps its chip on the line
+      // when it fits; every other chip sits just outside its line, away from
+      // the building's centre.
+      const inside = inPoly(midX, midY)
+      let cx = a.svgX, cy = a.svgY, dx = 0, dy = 0
+      if (!inside) {
+        if (a.axis === 'h') { dy = midY < H / 2 ? -1 : 1; cx = midX; cy = midY + dy * (ch / 2 + gap) }
+        else                { dx = midX < W / 2 ? -1 : 1; cy = midY; cx = midX + dx * (cw / 2 + gap) }
+      }
+      const boxAt = (x: number, y: number): Box => ({ x1: x - cw / 2 - gap / 2, y1: y - ch / 2 - gap / 2, x2: x + cw / 2 + gap / 2, y2: y + ch / 2 + gap / 2 })
+      const clashes = (b: Box) => placed.some(p => hit(p, b)) || walls.some(w => hit(w, b))
+      let moved = false
+      // An inside chip that doesn't fit on its line moves just outside the
+      // nearest side wall at the same height (short leader back to the line).
+      if (inside && clashes(boxAt(cx, cy))) {
+        dx = midX < W / 2 ? -1 : 1
+        cx = (dx < 0 ? 0 : W) + dx * (wallW + gap + cw / 2)
+        moved = true
+      }
+      // Still clashing: step outward — sideways for vertical lines and moved
+      // inside chips, up/down for horizontal lines.
+      const sideways = a.axis === 'v' || inside
+      const stepX = sideways ? dx * (cw * 0.55 + gap) : 0
+      const stepY = sideways ? 0 : dy * (ch + gap)
+      let box = boxAt(cx, cy)
+      for (let i = 0; i < 14 && clashes(box); i++) {
+        cx += stepX; cy += stepY
+        box = boxAt(cx, cy); moved = true
+      }
+      placed.push(box)
+      return { key: a.key, label: a.label, txt, cx, cy, cw, ch, isEmpty, ax: midX, ay: midY, moved }
+    })
+    // Room label: middle of the full-width front block, stepped toward the
+    // front if a chip landed there.
+    const steps = pts.map(p => p.y).filter(y => y > 0.5 && y < H - 0.5)
+    const blockTop = steps.length ? Math.max(...steps) : 0
+    const rw = (floorLabel?.length ?? 0) * fs * 0.85 * 0.78 + fs, rh = fs * 1.2
+    let roomY = (blockTop + H) / 2
+    const roomBox = () => ({ x1: W / 2 - rw / 2, y1: roomY - rh / 2, x2: W / 2 + rw / 2, y2: roomY + rh / 2 })
+    for (let i = 0; i < 8 && placed.some(p => hit(p, roomBox())) && roomY + rh < H - wallW; i++) roomY += rh
+    const all = [...placed, building]
+    return {
+      roomY,
+      chips,
+      minX: Math.min(...all.map(b => b.x1)), maxX: Math.max(...all.map(b => b.x2)),
+      minY: Math.min(...all.map(b => b.y1)), maxY: Math.max(...all.map(b => b.y2)),
+    }
+  }, [anns, floor.outline, fs, W, H, shape.points, wallW, floorLabel])
+
+  // Zoomed viewBox — outline mode grows the base box to fit every chip + the
+  // cardinal labels that sit beyond them.
+  let [vbX, vbY, vbW, vbH] = shape.viewBox.split(' ').map(Number)
+  const rearLabelY  = mode === 'outline' ? Math.min(-shape.pad * 0.88, chipLayout.minY - fs * 0.9) : -shape.pad * 0.88
+  const frontLabelY = mode === 'outline' ? Math.max(H + shape.pad * 0.88, chipLayout.maxY + fs * 1.4) : H + shape.pad * 0.88
+  if (mode === 'outline') {
+    const m = fs * 0.8
+    const x1 = Math.min(vbX, chipLayout.minX - m), x2 = Math.max(vbX + vbW, chipLayout.maxX + m)
+    const y1 = Math.min(vbY, rearLabelY - fs * 1.2), y2 = Math.max(vbY + vbH, frontLabelY + fs * 0.8)
+    vbX = x1; vbY = y1; vbW = x2 - x1; vbH = y2 - y1
+  }
   const zvbW = vbW / zoom
   const zvbH = vbH / zoom
   const zvbX = vbX + pan.x + (vbW - zvbW) / 2
@@ -224,12 +312,8 @@ export function InteractiveFloorPlan({
   }, [floor.openings, wallList, wallW])
 
   // Centroid of the polygon (for room label) — fall back to bounding box centre if outside.
-  const centroid = useMemo(() => {
-    const pts = shape.points
-    const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length
-    const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length
-    return { x: cx, y: cy }
-  }, [shape.points])
+  // Room label position — worked out with the chip layout (front block, clear of chips).
+  const centroid = { x: W / 2, y: chipLayout.roomY }
 
   // â”€â”€ SVG coordinate from mouse/touch event â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const svgPoint = useCallback((clientX: number, clientY: number): { x: number; y: number } | null => {
@@ -685,10 +769,12 @@ export function InteractiveFloorPlan({
           {mode === 'openings' && wallList.map(w => renderZone(w))}
 
           {/* outline dim chips */}
-          {mode === 'outline' && anns.map(a => {
-            const v = (floor.outline as unknown as Record<string, FtIn>)[a.key] ?? emptyFtIn()
-            return renderDimChip(a.key, a.label, a.svgX, a.svgY, ftInToInches(v) <= 0)
-          })}
+          {mode === 'outline' && chipLayout.chips.map(c => (
+            <g key={`chip-${c.key}`}>
+              {c.moved && <line x1={c.ax} y1={c.ay} x2={c.cx} y2={c.cy} stroke={DIM_C} strokeWidth={scale * 0.004} strokeDasharray={`${scale * 0.01} ${scale * 0.008}`} />}
+              {renderDimChip(c.key, c.label, c.cx, c.cy, c.isEmpty)}
+            </g>
+          ))}
 
           {/* Invisible tap zones over each opening — tap to edit/remove */}
           {mode === 'openings' && openingHits.map(c => (
@@ -711,10 +797,10 @@ export function InteractiveFloorPlan({
           )}
 
           {/* Cardinal labels — pushed well outside the dim chain (uses the larger PAD) */}
-          <text x={W / 2} y={-shape.pad * 0.88} textAnchor="middle" fontSize={fs * 0.7}
+          <text x={W / 2} y={rearLabelY} textAnchor="middle" fontSize={fs * 0.7}
             fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.16em"
             style={{ pointerEvents: 'none' }}>REAR WALL</text>
-          <text x={W / 2} y={H + shape.pad * 0.88} textAnchor="middle" fontSize={fs * 0.7}
+          <text x={W / 2} y={frontLabelY} textAnchor="middle" fontSize={fs * 0.7}
             fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.16em"
             style={{ pointerEvents: 'none' }}>FRONT · STREET</text>
         </svg>
@@ -752,11 +838,6 @@ export function InteractiveFloorPlan({
         {mode === 'openings' && floor.openings.length === 0 && (
           <div className="absolute inset-x-0 bottom-3 flex justify-center pointer-events-none">
             <span className="bg-slate-900/80 backdrop-blur text-white text-xs font-medium px-3.5 py-1.5 rounded-full shadow-float">Tap any wall to add a door or window</span>
-          </div>
-        )}
-        {mode === 'outline' && (
-          <div className="absolute inset-x-0 bottom-3 flex justify-center pointer-events-none">
-            <span className="bg-slate-900/80 backdrop-blur text-white text-xs font-medium px-3.5 py-1.5 rounded-full shadow-float">Tap a label to enter its measurement</span>
           </div>
         )}
       </div>
