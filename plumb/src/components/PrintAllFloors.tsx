@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import type { Survey, FloorKey, FloorData, FtIn, Opening, OpeningDim } from '@/types/survey'
 import { FLOOR_LABEL, floorData, floorKeysFor, ftInLabel, photoList, defaultOpeningDims, defaultTransomDim, inchesToFtIn, windowSillIn, wallPhotoList } from '@/types/survey'
 import { upperWindowDimsFor } from '@/lib/openingPresets'
+import { mapsUrl } from '@/lib/maps'
 import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
 import { buildWalls } from '@/lib/planUtils'
 import { floorAreas, totalSqft, floorAreaSqft, openingHeightLabel, transomSummary, rearWallSummary, heightLabel, basementLabel, floorFeatureRows, wallName } from '@/lib/area'
@@ -367,7 +368,9 @@ function SummaryPage({ survey }: { survey: Survey }) {
       <table className="print-opening-table">
         <tbody>
           <tr><td className="print-feature-label">Surveyor</td><td>{survey.surveyorName || '—'}</td></tr>
-          <tr><td className="print-feature-label">Address</td><td>{survey.address || '—'}</td></tr>
+          <tr><td className="print-feature-label">Address</td><td>{survey.address
+            ? <a href={mapsUrl(survey.address)} target="_blank" rel="noopener noreferrer" className="print-link">{survey.address}</a>
+            : '—'}</td></tr>
           <tr><td className="print-feature-label">Date</td><td>{today}</td></tr>
           <tr><td className="print-feature-label">Layout</td><td style={{ textTransform: 'capitalize' }}>{survey.layout.replace('-', ' ')}{survey.mirrored ? ' (mirrored)' : ''}</td></tr>
           <tr><td className="print-feature-label">Basement</td><td>{basementLabel(survey)}</td></tr>

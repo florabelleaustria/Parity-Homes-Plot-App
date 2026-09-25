@@ -2,6 +2,7 @@ import { useSurveyStore } from '@/store/useSurveyStore'
 import { cn } from '@/lib/utils'
 import type { Layout, BasementType } from '@/types/survey'
 import { MapPin, User } from 'lucide-react'
+import { AddressMap } from '@/components/AddressMap'
 
 const BASE_FILL = '#D6EAD9'
 const BASE_STROKE = '#4A7C59'
@@ -72,10 +73,16 @@ function LayoutIcon({ layout }: { layout: Layout }) {
 }
 
 export function Step1Layout() {
-  const { activeSurvey, setLayout, setAddress, setSurveyorName, setFloorCount, setBasementType } = useSurveyStore()
+  const { activeSurvey, surveys, setLayout, setAddress, setSurveyorName, setFloorCount, setBasementType } = useSurveyStore()
   const survey = activeSurvey()
 
   if (!survey) return null
+
+  // Suggestions that work with no internet — every other project's address.
+  const pastAddresses = [...new Set(surveys
+    .filter(s => s.id !== survey.id)
+    .map(s => s.address.replace(/\s+\(restored\)$/, '').trim())
+    .filter(a => a.length > 0))]
 
   // Picking a layout just records the choice — the surveyor presses Next
   // (in the footer) to actually move to the next interface.
@@ -105,12 +112,19 @@ export function Step1Layout() {
           <MapPin size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400" />
           <input
             type="text"
+            list="plot-past-addresses"
+            autoComplete="street-address"
             value={survey.address}
             onChange={e => setAddress(e.target.value)}
             placeholder="e.g. 1234 N Charles St, Baltimore, MD"
             className="w-full border border-neutral-300 rounded-xl pl-9 pr-3 py-2.5 text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-plot-300 focus:border-plot-400 transition-all bg-white"
           />
+          {/* Offline suggestions: addresses already used in other projects on this device */}
+          <datalist id="plot-past-addresses">
+            {pastAddresses.map(a => <option key={a} value={a} />)}
+          </datalist>
         </div>
+        <AddressMap address={survey.address} />
       </div>
 
       <div>

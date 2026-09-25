@@ -8,6 +8,7 @@ import { floorKeysFor, floorData, FLOOR_LABEL, ftInLabel } from '@/types/survey'
 import type { Survey } from '@/types/survey'
 import { surveySections } from '@/lib/sections'
 import { exportExcel } from '@/lib/measure'
+import { mapsUrl } from '@/lib/maps'
 
 // Plain-text survey summary for the email body (no backend — mailto only).
 function buildEmailBody(survey: Survey): string {
@@ -77,9 +78,15 @@ export function CompletionPage() {
                     <polyline points="20 6 9 17 4 12" />
                   </svg>
                 </div>
-                <span className="text-sm font-semibold text-neutral-900 truncate">
-                  {survey?.address || 'Survey Complete'}
-                </span>
+                {survey?.address ? (
+                  <a href={mapsUrl(survey.address)} target="_blank" rel="noopener noreferrer"
+                    className="text-sm font-semibold text-neutral-900 truncate underline decoration-neutral-300 underline-offset-2 hover:text-plot-700"
+                    title="Open in Google Maps">
+                    {survey.address}
+                  </a>
+                ) : (
+                  <span className="text-sm font-semibold text-neutral-900 truncate">Survey Complete</span>
+                )}
               </div>
               <p className="text-xs text-neutral-400 mt-0.5 ml-7">{today}</p>
             </div>

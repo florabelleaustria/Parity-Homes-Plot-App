@@ -8,6 +8,7 @@ import {
 } from 'lucide-react'
 import { surveySections, isFinished } from '@/lib/sections'
 import { exportExcel } from '@/lib/measure'
+import { mapsUrl } from '@/lib/maps'
 import { downloadBackup, parseBackup } from '@/lib/backup'
 import type { Survey } from '@/types/survey'
 
@@ -36,7 +37,14 @@ function SurveyCard({ survey, onOpen, onMenu, selectable, selected, onToggle, on
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-1.5 text-neutral-900">
-            <MapPin size={13} className="text-plot-500 flex-shrink-0" />
+            {survey.address ? (
+              // Pin opens the property in Google Maps (the card itself opens the survey).
+              <a href={mapsUrl(survey.address)} target="_blank" rel="noopener noreferrer"
+                onClick={e => e.stopPropagation()} title="Open in Google Maps"
+                className="-m-1 p-1 rounded-md text-plot-500 hover:bg-plot-50 flex-shrink-0">
+                <MapPin size={13} />
+              </a>
+            ) : <MapPin size={13} className="text-plot-500 flex-shrink-0" />}
             <span className="text-[15px] font-bold truncate">{survey.address || 'Untitled property'}</span>
           </div>
           <div className="mt-1.5 flex items-center gap-2">
