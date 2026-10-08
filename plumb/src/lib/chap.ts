@@ -1,9 +1,13 @@
 // CHAP Site Verification — a fixed checklist of existing-condition / proposed-
 // work questions per exterior element. Answers live in `survey.chapAnswers`,
 // keyed `${elementId}.material` (walls only) / `.existing` / `.proposed`
-// (the chosen option), `${elementId}.${kind}Other` (the typed text when
-// OTHER is chosen), plus an optional `${elementId}.extra` for the elements
-// that ask for a number.
+// (the chosen option — several joined by MULTI_SEP on multi-select questions),
+// `${elementId}.${kind}Other` (the typed text when OTHER is chosen),
+// `${elementId}.present` ('Yes' / 'No') for walls not every property has,
+// plus an optional `${elementId}.extra` for the elements that ask for a number.
+
+/** Separator for multi-select answers stored in one string. */
+export const MULTI_SEP = '|'
 
 /** Appended to every question; picking it asks the surveyor to type the answer. */
 export const OTHER = 'Others'
@@ -13,6 +17,9 @@ export type ChapKind = 'material' | 'existing' | 'proposed'
 export interface ChapElement {
   id: string
   label?: string                 // sub-heading (omitted when the item has one element)
+  presenceQ?: string             // asked first ("Is there a side wall?"); "No" skips the rest
+  multi?: boolean                // existing condition + proposed work allow several picks
+  exclusive?: string[]           // multi only: picking one of these clears the others (and vice versa)
   materialQ?: string             // walls: material is asked first, then condition
   material?: string[]
   existingQ: string
@@ -26,22 +33,24 @@ export interface ChapItem { title: string; elements: ChapElement[] }
 
 export const CHAP_ITEMS: ChapItem[] = [
   { title: 'Walls / Facades', elements: [
-    { id: 'frontFacade', label: 'Front facade',
-      materialQ: 'What is the front facade material?', material: ['Brick', 'Formstone', 'Painted brick'],
-      existingQ: 'What is the existing condition?', existing: ['Sound', 'Deteriorated mortar', 'Damaged / missing units'],
-      proposedQ: 'What is the proposed work?', proposed: ['Clean only', 'Repoint', 'Repair and match new units', 'Paint removal and clean'] },
-    { id: 'sideWall', label: 'Side wall',
-      materialQ: 'What is the side wall material?', material: ['Painted brick', 'Unpainted brick'],
-      existingQ: 'What is the existing condition?', existing: ['Sound', 'Deteriorated mortar', 'Partially collapsed'],
-      proposedQ: 'What is the proposed work?', proposed: ['Clean only', 'Repoint', 'Rebuild missing section'] },
-    { id: 'rearWall', label: 'Rear wall',
+    { id: 'frontFacade', label: 'Front facade', multi: true, exclusive: ['Sound', 'Clean only'],
+      materialQ: 'What is the front facade material?', material: ['Brick', 'Formstone'],
+      existingQ: 'What is the existing condition?', existing: ['Sound', 'Painted', 'Deteriorated mortar', 'Damaged / missing units (some areas)'],
+      proposedQ: 'What is the proposed work?', proposed: ['Clean only', 'Repoint', 'Repair and match new units', 'Paint removal and clean', 'Repaint'] },
+    { id: 'sideWall', label: 'Side wall', multi: true, exclusive: ['Sound', 'Clean only'],
+      presenceQ: 'Is there a side wall?',
+      materialQ: 'What is the side wall material?', material: ['Brick', 'Formstone', 'Stucco'],
+      existingQ: 'What is the existing condition?', existing: ['Sound', 'Painted', 'Deteriorated mortar', 'Damaged / missing units (some areas)', 'Partially collapsed'],
+      proposedQ: 'What is the proposed work?', proposed: ['Clean only', 'Repoint', 'Repaint', 'Paint removal and clean', 'Rebuild missing section'] },
+    { id: 'rearWall', label: 'Rear wall', multi: true, exclusive: ['Sound'],
       materialQ: 'What is the rear wall material?', material: ['Brick', 'Stucco'],
-      existingQ: 'What is the existing condition?', existing: ['Sound', 'Needs repair', 'Collapsed / structurally unsound'],
-      proposedQ: 'What is the proposed work?', proposed: ['Repoint', 'Refinish stucco', 'Rebuild with Hardie Plank siding'] },
-    { id: 'rearEllWall', label: 'Rear ell wall',
-      materialQ: 'What is the rear ell wall material?', material: ['Brick', 'Stucco', 'None (no rear ell)'],
-      existingQ: 'What is the existing condition?', existing: ['Present, sound', 'Present, unsound', 'None'],
-      proposedQ: 'What is the proposed work?', proposed: ['Demolish', 'Retain', 'N/A'] },
+      existingQ: 'What is the existing condition?', existing: ['Sound', 'Deteriorated mortar', 'Damaged / cracked', 'Collapsed / structurally unsound'],
+      proposedQ: 'What is the proposed work?', proposed: ['Repoint', 'Refinish stucco', 'Rebuild as new wall with Hardie Plank siding'] },
+    { id: 'rearEllWall', label: 'Rear ell wall', multi: true, exclusive: ['Sound'],
+      presenceQ: 'Is there a rear ell wall?',
+      materialQ: 'What is the rear ell wall material?', material: ['Brick', 'Stucco'],
+      existingQ: 'What is the existing condition?', existing: ['Sound', 'Deteriorated mortar', 'Damaged / cracked', 'Collapsed / structurally unsound'],
+      proposedQ: 'What is the proposed work?', proposed: ['Retain', 'Repoint', 'Refinish stucco', 'Rebuild as new wall with Hardie Plank siding', 'Demolish'] },
   ] },
   { title: 'Doors', elements: [
     { id: 'frontDoor', label: 'Front door',
@@ -101,16 +110,34 @@ export const CHAP_ITEMS: ChapItem[] = [
 
 export interface ChapRow { item: string; element: string; material: string; existing: string; proposed: string }
 
-/** The answer for one question as it should read: the option, or "Other: <typed>". */
-export function chapAnswer(answers: Record<string, string>, id: string, kind: ChapKind): string {
-  const v = answers[`${id}.${kind}`] ?? ''
-  if (v !== OTHER) return v
-  const typed = answers[`${id}.${kind}Other`]?.trim()
-  return typed ? `Other: ${typed}` : 'Other'
+/** The picked option(s) for one question (multi-select answers are split). */
+export function chapPicks(answers: Record<string, string>, id: string, kind: ChapKind): string[] {
+  const v = answers[`${id}.${kind}`]
+  return v ? v.split(MULTI_SEP) : []
 }
 
-/** Every question for an element has an answer. */
+/** Toggle one option of a multi-select question, honouring exclusive options. */
+export function togglePick(picks: string[], opt: string, exclusive: string[] = []): string[] {
+  if (picks.includes(opt)) return picks.filter(p => p !== opt)
+  if (exclusive.includes(opt)) return [opt]
+  return [...picks.filter(p => !exclusive.includes(p)), opt]
+}
+
+/** The answer for one question as it should read: the option(s), with "Other: <typed>". */
+export function chapAnswer(answers: Record<string, string>, id: string, kind: ChapKind): string {
+  const typed = answers[`${id}.${kind}Other`]?.trim()
+  return chapPicks(answers, id, kind).map(p => p !== OTHER ? p : typed ? `Other: ${typed}` : 'Other').join(', ')
+}
+
+/** The wall doesn't exist on this property ("Is there a side wall?" → No). */
+export function chapAbsent(answers: Record<string, string>, el: ChapElement): boolean {
+  return !!el.presenceQ && answers[`${el.id}.present`] === 'No'
+}
+
+/** Every question for an element has an answer (or it was marked as not present). */
 export function chapElementDone(answers: Record<string, string>, el: ChapElement): boolean {
+  if (el.presenceQ && !answers[`${el.id}.present`]) return false
+  if (chapAbsent(answers, el)) return true
   return (!el.material || !!answers[`${el.id}.material`]) && !!answers[`${el.id}.existing`] && !!answers[`${el.id}.proposed`]
 }
 
@@ -119,6 +146,10 @@ export function chapRows(answers: Record<string, string> | undefined): ChapRow[]
   if (!answers) return []
   const rows: ChapRow[] = []
   CHAP_ITEMS.forEach((item, i) => item.elements.forEach(el => {
+    if (chapAbsent(answers, el)) {
+      rows.push({ item: `${i + 1}. ${item.title}`, element: el.label ?? item.title, material: '—', existing: `None (no ${(el.label ?? item.title).toLowerCase()})`, proposed: '—' })
+      return
+    }
     const mat = chapAnswer(answers, el.id, 'material')
     const ex = chapAnswer(answers, el.id, 'existing')
     let pr = chapAnswer(answers, el.id, 'proposed')

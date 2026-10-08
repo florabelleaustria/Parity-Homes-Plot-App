@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
-import { CHAP_ITEMS, OTHER, chapElementDone as done } from '@/lib/chap'
+import { CHAP_ITEMS, OTHER, MULTI_SEP, chapElementDone as done, chapAbsent, chapPicks, togglePick } from '@/lib/chap'
 import type { ChapElement, ChapKind } from '@/lib/chap'
 import { cn } from '@/lib/utils'
 
@@ -8,12 +8,13 @@ const TOTAL = CHAP_ITEMS.reduce((n, it) => n + it.elements.length, 0)
 const KIND_LABEL: Record<ChapKind, string> = { material: 'Material', existing: 'Existing condition', proposed: 'Proposed work' }
 
 /**
- * One question as an even grid of radio rows (plus "Others", which asks for
- * the answer to be typed) — tap to pick, tap again to clear.
+ * One question as an even grid of options (plus "Others", which asks for the
+ * answer to be typed). Single-pick questions use radios — tap again to clear;
+ * multi-pick ones use checkboxes.
  */
-function Choice({ kind, question, options, value, other, onPick, onOther }: {
-  kind: ChapKind; question: string; options: string[]; value?: string; other?: string
-  onPick: (v: string | undefined) => void; onOther: (text: string) => void
+function Choice({ kind, question, options, picks, multi, other, onToggle, onOther }: {
+  kind: ChapKind; question: string; options: string[]; picks: string[]; multi: boolean; other?: string
+  onToggle: (opt: string) => void; onOther: (text: string) => void
 }) {
   const proposed = kind === 'proposed'
   // "What is the existing front window type?" → "front window type"; generic
@@ -27,32 +28,55 @@ function Choice({ kind, question, options, value, other, onPick, onOther }: {
           proposed ? 'text-plot-600' : 'text-neutral-500')}>
           {KIND_LABEL[kind]}
         </span>
-        {showHint && <span className="text-xs text-neutral-400 truncate">{hint}</span>}
+        {multi && <span className="text-xs text-neutral-400">select all that apply</span>}
+        {!multi && showHint && <span className="text-xs text-neutral-400 truncate">{hint}</span>}
       </div>
       <div className="grid grid-cols-2 gap-1.5">
         {[...options, OTHER].map(opt => {
-          const on = value === opt
+          const on = picks.includes(opt)
           return (
-            <button key={opt} onClick={() => onPick(on ? undefined : opt)}
+            <button key={opt} onClick={() => onToggle(opt)}
               className={cn('flex items-center gap-2 text-left px-2.5 py-2 rounded-lg border text-[13px] leading-tight transition-all active:scale-[0.98]',
                 on
                   ? proposed ? 'border-plot-500 bg-plot-50 text-plot-800 font-semibold' : 'border-neutral-700 bg-neutral-800 text-white font-semibold'
                   : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300',
                 opt === OTHER && !on && 'border-dashed text-neutral-500')}>
-              <span className={cn('h-3.5 w-3.5 shrink-0 rounded-full border-2 flex items-center justify-center',
-                on ? (proposed ? 'border-plot-500' : 'border-white') : 'border-neutral-300')}>
-                {on && <span className={cn('h-1.5 w-1.5 rounded-full', proposed ? 'bg-plot-500' : 'bg-white')} />}
+              <span className={cn('h-3.5 w-3.5 shrink-0 border-2 flex items-center justify-center',
+                multi ? 'rounded-[4px]' : 'rounded-full',
+                on ? (proposed ? 'border-plot-500 bg-plot-500' : 'border-white bg-white') : 'border-neutral-300',
+                on && !multi && 'bg-transparent')}>
+                {on && (multi
+                  ? <Check size={9} strokeWidth={4} className={proposed ? 'text-white' : 'text-neutral-800'} />
+                  : <span className={cn('h-1.5 w-1.5 rounded-full', proposed ? 'bg-plot-500' : 'bg-white')} />)}
               </span>
               {opt === OTHER ? 'Others (please indicate)' : opt}
             </button>
           )
         })}
       </div>
-      {value === OTHER && (
+      {picks.includes(OTHER) && (
         <input type="text" autoFocus value={other ?? ''} onChange={e => onOther(e.target.value)}
           placeholder="Please indicate…"
           className="mt-1.5 w-full border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-plot-300 focus:border-plot-400 bg-white" />
       )}
+    </div>
+  )
+}
+
+/** "Is there a side wall?" — Yes / No, asked before anything else. */
+function Presence({ question, value, onPick }: { question: string; value?: string; onPick: (v: string | undefined) => void }) {
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <span className="text-sm text-neutral-700">{question}</span>
+      <div className="flex bg-neutral-100 rounded-lg p-0.5 shrink-0">
+        {['Yes', 'No'].map(v => (
+          <button key={v} onClick={() => onPick(value === v ? undefined : v)}
+            className={cn('px-4 py-1.5 rounded-md text-sm font-semibold transition-all',
+              value === v ? 'bg-white text-plot-700 shadow-card' : 'text-neutral-500 hover:text-neutral-700')}>
+            {v}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }
@@ -64,27 +88,40 @@ function ElementBlock({ el }: { el: ChapElement }) {
   const proposed = answers[key('proposed')]
   const showExtra = el.extra && (!el.extra.showWhen || proposed === el.extra.showWhen)
   const complete = done(answers, el)
-  const q = (kind: ChapKind, question: string, options: string[]) => (
-    <Choice kind={kind} question={question} options={options}
-      value={answers[key(kind)]} other={answers[key(`${kind}Other`)]}
-      onPick={v => setChapAnswer(key(kind), v)}
-      onOther={t => setChapAnswer(key(`${kind}Other`), t)} />
-  )
+  const absent = chapAbsent(answers, el)
+  const asked = !el.presenceQ || answers[key('present')] === 'Yes'
+  const q = (kind: ChapKind, question: string, options: string[]) => {
+    const multi = !!el.multi && kind !== 'material'
+    const picks = chapPicks(answers, el.id, kind)
+    const onToggle = (opt: string) => {
+      const next = multi ? togglePick(picks, opt, el.exclusive) : picks.includes(opt) ? [] : [opt]
+      setChapAnswer(key(kind), next.length ? next.join(MULTI_SEP) : undefined)
+    }
+    return (
+      <Choice kind={kind} question={question} options={options} picks={picks} multi={multi}
+        other={answers[key(`${kind}Other`)]} onToggle={onToggle}
+        onOther={t => setChapAnswer(key(`${kind}Other`), t)} />
+    )
+  }
 
   return (
     <div className="flex flex-col gap-3">
       {/* Single-element items (Roof, Cornice) are already titled by their header. */}
       {el.label && (
         <div className="flex items-center gap-2">
-          <h4 className="text-sm font-semibold text-neutral-900">{el.label}</h4>
+          <h4 className={cn('text-sm font-semibold', absent ? 'text-neutral-400' : 'text-neutral-900')}>{el.label}</h4>
           {complete && <Check size={14} strokeWidth={3} className="text-emerald-500" />}
         </div>
       )}
+      {el.presenceQ && (
+        <Presence question={el.presenceQ} value={answers[key('present')]}
+          onPick={v => setChapAnswer(key('present'), v)} />
+      )}
       {/* Walls ask material first, then condition, then proposed work. */}
-      {el.material && q('material', el.materialQ ?? '', el.material)}
-      {q('existing', el.existingQ, el.existing)}
-      {q('proposed', el.proposedQ, el.proposed)}
-      {showExtra && (
+      {asked && el.material && q('material', el.materialQ ?? '', el.material)}
+      {asked && q('existing', el.existingQ, el.existing)}
+      {asked && q('proposed', el.proposedQ, el.proposed)}
+      {asked && showExtra && (
         <label className="flex items-center justify-between gap-3 rounded-lg bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-700">
           {el.extra!.label}
           <input type="text" inputMode="numeric" placeholder="0" value={answers[key('extra')] ?? ''}
