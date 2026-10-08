@@ -78,10 +78,10 @@ export function buildWorkbook(survey: Survey): XLSX.WorkBook {
   const chap = chapRows(survey.chapAnswers)
   if (chap.length) {
     const wsC = XLSX.utils.aoa_to_sheet([
-      ['Item', 'Element', 'Existing', 'Proposed work'],
-      ...chap.map(r => [r.item, r.element, r.existing, r.proposed]),
+      ['Item', 'Element', 'Material', 'Existing', 'Proposed work'],
+      ...chap.map(r => [r.item, r.element, r.material, r.existing, r.proposed]),
     ])
-    wsC['!cols'] = [{ wch: 18 }, { wch: 20 }, { wch: 30 }, { wch: 40 }]
+    wsC['!cols'] = [{ wch: 18 }, { wch: 20 }, { wch: 18 }, { wch: 30 }, { wch: 40 }]
     XLSX.utils.book_append_sheet(wb, wsC, 'CHAP Verification')
   }
 

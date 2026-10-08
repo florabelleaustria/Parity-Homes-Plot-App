@@ -1,11 +1,20 @@
 // CHAP Site Verification — a fixed checklist of existing-condition / proposed-
 // work questions per exterior element. Answers live in `survey.chapAnswers`,
-// keyed `${elementId}.existing` / `.proposed` (the chosen option), plus an
-// optional `${elementId}.extra` for the elements that ask for a number.
+// keyed `${elementId}.material` (walls only) / `.existing` / `.proposed`
+// (the chosen option), `${elementId}.${kind}Other` (the typed text when
+// OTHER is chosen), plus an optional `${elementId}.extra` for the elements
+// that ask for a number.
+
+/** Appended to every question; picking it asks the surveyor to type the answer. */
+export const OTHER = 'Others'
+
+export type ChapKind = 'material' | 'existing' | 'proposed'
 
 export interface ChapElement {
   id: string
   label?: string                 // sub-heading (omitted when the item has one element)
+  materialQ?: string             // walls: material is asked first, then condition
+  material?: string[]
   existingQ: string
   existing: string[]
   proposedQ: string
@@ -18,16 +27,20 @@ export interface ChapItem { title: string; elements: ChapElement[] }
 export const CHAP_ITEMS: ChapItem[] = [
   { title: 'Walls / Facades', elements: [
     { id: 'frontFacade', label: 'Front facade',
-      existingQ: 'What is the existing front facade material?', existing: ['Brick', 'Formstone', 'Painted brick'],
+      materialQ: 'What is the front facade material?', material: ['Brick', 'Formstone', 'Painted brick'],
+      existingQ: 'What is the existing condition?', existing: ['Sound', 'Deteriorated mortar', 'Damaged / missing units'],
       proposedQ: 'What is the proposed work?', proposed: ['Clean only', 'Repoint', 'Repair and match new units', 'Paint removal and clean'] },
     { id: 'sideWall', label: 'Side wall',
-      existingQ: 'What is the existing side wall condition?', existing: ['Painted brick', 'Unpainted brick', 'Partially collapsed'],
+      materialQ: 'What is the side wall material?', material: ['Painted brick', 'Unpainted brick'],
+      existingQ: 'What is the existing condition?', existing: ['Sound', 'Deteriorated mortar', 'Partially collapsed'],
       proposedQ: 'What is the proposed work?', proposed: ['Clean only', 'Repoint', 'Rebuild missing section'] },
     { id: 'rearWall', label: 'Rear wall',
-      existingQ: 'What is the existing rear wall material/condition?', existing: ['Brick', 'Stucco', 'Collapsed / structurally unsound'],
+      materialQ: 'What is the rear wall material?', material: ['Brick', 'Stucco'],
+      existingQ: 'What is the existing condition?', existing: ['Sound', 'Needs repair', 'Collapsed / structurally unsound'],
       proposedQ: 'What is the proposed work?', proposed: ['Repoint', 'Refinish stucco', 'Rebuild with Hardie Plank siding'] },
     { id: 'rearEllWall', label: 'Rear ell wall',
-      existingQ: 'What is the existing rear ell wall condition?', existing: ['Present, unsound', 'Present, sound', 'None'],
+      materialQ: 'What is the rear ell wall material?', material: ['Brick', 'Stucco', 'None (no rear ell)'],
+      existingQ: 'What is the existing condition?', existing: ['Present, sound', 'Present, unsound', 'None'],
       proposedQ: 'What is the proposed work?', proposed: ['Demolish', 'Retain', 'N/A'] },
   ] },
   { title: 'Doors', elements: [
@@ -86,21 +99,35 @@ export const CHAP_ITEMS: ChapItem[] = [
   ] },
 ]
 
-export interface ChapRow { item: string; element: string; existing: string; proposed: string }
+export interface ChapRow { item: string; element: string; material: string; existing: string; proposed: string }
+
+/** The answer for one question as it should read: the option, or "Other: <typed>". */
+export function chapAnswer(answers: Record<string, string>, id: string, kind: ChapKind): string {
+  const v = answers[`${id}.${kind}`] ?? ''
+  if (v !== OTHER) return v
+  const typed = answers[`${id}.${kind}Other`]?.trim()
+  return typed ? `Other: ${typed}` : 'Other'
+}
+
+/** Every question for an element has an answer. */
+export function chapElementDone(answers: Record<string, string>, el: ChapElement): boolean {
+  return (!el.material || !!answers[`${el.id}.material`]) && !!answers[`${el.id}.existing`] && !!answers[`${el.id}.proposed`]
+}
 
 /** One row per element that has any answer, for the PDF / Excel export. */
 export function chapRows(answers: Record<string, string> | undefined): ChapRow[] {
   if (!answers) return []
   const rows: ChapRow[] = []
   CHAP_ITEMS.forEach((item, i) => item.elements.forEach(el => {
-    const ex = answers[`${el.id}.existing`] ?? ''
-    let pr = answers[`${el.id}.proposed`] ?? ''
+    const mat = chapAnswer(answers, el.id, 'material')
+    const ex = chapAnswer(answers, el.id, 'existing')
+    let pr = chapAnswer(answers, el.id, 'proposed')
     const extra = answers[`${el.id}.extra`]?.trim()
-    if (el.extra && extra && (!el.extra.showWhen || pr === el.extra.showWhen)) {
+    if (el.extra && extra && (!el.extra.showWhen || answers[`${el.id}.proposed`] === el.extra.showWhen)) {
       pr = `${pr || '—'} (${el.extra.label.toLowerCase()}: ${extra})`
     }
-    if (!ex && !pr) return
-    rows.push({ item: `${i + 1}. ${item.title}`, element: el.label ?? item.title, existing: ex || '—', proposed: pr || '—' })
+    if (!mat && !ex && !pr) return
+    rows.push({ item: `${i + 1}. ${item.title}`, element: el.label ?? item.title, material: mat || '—', existing: ex || '—', proposed: pr || '—' })
   }))
   return rows
 }
