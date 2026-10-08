@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useRef, type RefObject } from 'react'
+import { useState, useMemo, useCallback, useRef, useEffect, type RefObject } from 'react'
 import type { FloorData, Opening } from '@/types/survey'
 import { ftInToInches, ftInLabel, inchesToFtIn } from '@/types/survey'
 import { getDimAnnotations } from '@/lib/geometry'
@@ -187,6 +187,19 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
     return `${-pad} ${topY - pad} ${W + pad * 2} ${focus + pad * 2}`
   })()
   const [, , miniW, miniH] = miniViewBox.split(' ').map(Number)
+
+  // Thumbnails scale with the card (phone vs. desktop), so their dimension
+  // labels are sized in SCREEN pixels: track SVG units per CSS pixel.
+  const [miniUnitsPerPx, setMiniUnitsPerPx] = useState<number | null>(null)
+  useEffect(() => {
+    const el = svgRef.current
+    if (!mini || !el) return
+    const measure = () => { if (el.clientWidth > 0) setMiniUnitsPerPx(Math.max(miniW / el.clientWidth, miniH / (el.clientHeight || 1))) }
+    measure()
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [mini, miniW, miniH])
 
   // Zoomed-in static crop on the front/rear wall: show just that wall and a
   // shallow strip of the room behind it. The opening side keeps the full pad
@@ -472,10 +485,28 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
                     <line x1={a.lx2 - scale*0.018} y1={a.ly2} x2={a.lx2 + scale*0.018} y2={a.ly2} stroke={dimColor} strokeWidth={sw} />
                   </>
                 )}
-                <text x={a.svgX} y={a.svgY} textAnchor="middle" dominantBaseline="central"
-                  fontSize={fs * (mini ? 1.15 : 0.72)} fontWeight="700" fill={txtColor} fontFamily="system-ui,sans-serif">
-                  {a.label}
-                </text>
+                {mini ? (() => {
+                  // Thumbnails: ~11px text pinned just beside its own line
+                  // (outside it), so a label never sits on top of the line.
+                  const upx = miniUnitsPerPx ?? scale * 0.004
+                  const gap = scale * 0.018 + upx * 2.5   // clear of the end ticks
+                  const onLine = a.axis === 'h' ? a.svgY === a.ly1 : a.svgX === a.lx1
+                  const x = a.axis === 'v' && !onLine ? a.lx1 + Math.sign(a.svgX - a.lx1) * gap : a.svgX
+                  const y = a.axis === 'h' && !onLine ? a.ly1 + Math.sign(a.svgY - a.ly1) * gap : a.svgY
+                  const anchor = a.axis === 'v' && !onLine ? (a.svgX > a.lx1 ? 'start' : 'end') : 'middle'
+                  const baseline = a.axis === 'h' && !onLine ? (a.svgY > a.ly1 ? 'hanging' : 'auto') : 'central'
+                  return (
+                    <text x={x} y={y} textAnchor={anchor} dominantBaseline={baseline}
+                      fontSize={upx * 11} fontWeight="700" fill={txtColor} fontFamily="system-ui,sans-serif">
+                      {a.label}
+                    </text>
+                  )
+                })() : (
+                  <text x={a.svgX} y={a.svgY} textAnchor="middle" dominantBaseline="central"
+                    fontSize={fs * 0.72} fontWeight="700" fill={txtColor} fontFamily="system-ui,sans-serif">
+                    {a.label}
+                  </text>
+                )}
               </g>
             )
           })}
