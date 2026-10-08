@@ -1,10 +1,9 @@
 import { Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
-import { CHAP_ITEMS, OTHER, MULTI_SEP, chapElementDone as done, chapAbsent, chapPicks, togglePick, proposedOptions } from '@/lib/chap'
+import { CHAP_ITEMS, OTHER, MULTI_SEP, chapElementDone as done, chapAbsent, chapPicks, togglePick, proposedOptions, chapVisible } from '@/lib/chap'
 import type { ChapElement, ChapKind } from '@/lib/chap'
 import { cn } from '@/lib/utils'
 
-const TOTAL = CHAP_ITEMS.reduce((n, it) => n + it.elements.length, 0)
 const KIND_LABEL: Record<ChapKind, string> = { material: 'Material', existing: 'Existing condition', proposed: 'Proposed work' }
 
 /**
@@ -149,22 +148,25 @@ function ElementBlock({ el }: { el: ChapElement }) {
 
 export function StepChap() {
   const answers = useSurveyStore(s => s.activeSurvey()?.chapAnswers) ?? {}
-  const answered = CHAP_ITEMS.reduce((n, it) => n + it.elements.filter(el => done(answers, el)).length, 0)
+  // Elements asked on this property (rear/side windows only with a side wall).
+  const items = CHAP_ITEMS.map(it => ({ ...it, elements: it.elements.filter(el => chapVisible(answers, el)) }))
+  const total = items.reduce((n, it) => n + it.elements.length, 0)
+  const answered = items.reduce((n, it) => n + it.elements.filter(el => done(answers, el)).length, 0)
 
   return (
     <div className="flex flex-col gap-4">
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">CHAP Site Verification</h2>
-        <p className="text-sm text-neutral-500 mt-0.5">Existing condition and proposed work for each exterior element. Walls also ask the material first.</p>
+        <p className="text-sm text-neutral-500 mt-0.5">For each exterior element: the material, its existing condition, then the proposed work.</p>
         <div className="mt-3 flex items-center gap-3">
           <div className="flex-1 h-1.5 rounded-full bg-neutral-200 overflow-hidden">
-            <div className="h-full bg-plot-500 rounded-full transition-all" style={{ width: `${(answered / TOTAL) * 100}%` }} />
+            <div className="h-full bg-plot-500 rounded-full transition-all" style={{ width: `${(answered / total) * 100}%` }} />
           </div>
-          <span className="text-xs font-semibold text-neutral-500 tabular-nums">{answered} / {TOTAL}</span>
+          <span className="text-xs font-semibold text-neutral-500 tabular-nums">{answered} / {total}</span>
         </div>
       </div>
 
-      {CHAP_ITEMS.map((item, i) => {
+      {items.map((item, i) => {
         const n = item.elements.filter(el => done(answers, el)).length
         const all = n === item.elements.length
         return (
