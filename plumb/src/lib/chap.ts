@@ -62,12 +62,37 @@ export const CHAP_ITEMS: ChapItem[] = [
         Stucco: ['Retain', 'Rework and refinish stucco', 'Rebuild with Hardie Plank siding', 'Demolish'],
       } },
   ] },
-  // Doors and windows aren't verified here — only the front door surround.
-  { title: 'Door Surround', elements: [
-    { id: 'doorSurround',
+  { title: 'Doors', elements: [
+    { id: 'doorSurround', label: 'Door surround',
       materialQ: 'What is the door surround material?', material: ['Brick', 'Formstone', 'Wood'],
       existingQ: 'What is the existing condition?', existing: ['Good condition', 'Damaged', 'No trace of original arch'],
       proposedQ: 'What is the proposed work?', proposed: ['Clean', 'Repoint mortar joints', 'Paint', "Replicate neighbor's profile"] },
+    { id: 'frontDoor', label: 'Front door',
+      materialQ: 'What is the front door material?', material: ['Wood', 'Metal', 'Fiberglass'],
+      existingQ: 'What is the existing condition?', existing: ['Original door, good condition', 'Door damaged', 'Door missing'],
+      proposedQ: 'What is the proposed work?', proposed: ['Install new 6-panel wood door', 'Repair existing door', 'Retain existing door'] },
+    { id: 'transomBar', label: 'Transom bar',
+      materialQ: 'What is the transom bar material?', material: ['Wood', 'Metal'],
+      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Damaged', 'Missing'],
+      proposedQ: 'What is the proposed work?', proposed: ['Retain existing transom bar', 'Repair', 'Install new transom bar'] },
+    { id: 'transomWindow', label: 'Transom window',
+      materialQ: 'What is the transom window material?', material: ['Wood', 'Vinyl', 'Metal'],
+      existingQ: 'What is the existing condition?', existing: ['Window in place', 'Opening only (no glass)', 'No transom window'],
+      proposedQ: 'What is the proposed work?', proposed: ['Install new transom window', 'Repair existing transom window', 'Retain existing transom window'] },
+  ] },
+  { title: 'Windows', elements: [
+    { id: 'frontWindows', label: 'Front windows',
+      materialQ: 'What is the front window material?', material: ['Vinyl', 'Wood'],
+      existingQ: 'What is the existing condition?', existing: ['Window in place', 'Opening only (no window)'],
+      proposedQ: 'What is the proposed work?', proposed: ['Install new double-hung window with bullnose'] },
+    { id: 'basementWindows', label: 'Basement windows',
+      materialQ: 'What is the basement window material?', material: ['Wood', 'Vinyl', 'Glass block'],
+      existingQ: 'What is the existing condition?', existing: ['Window in place', 'Infilled', 'No window'],
+      proposedQ: 'What is the proposed work?', proposed: ['Install new fixed-pane wood window', 'Reopen infilled opening', 'No work needed'] },
+    { id: 'sillsLintels', label: 'Sills / Lintels',
+      materialQ: 'What is the sill and lintel material?', material: ['Marble', 'Concrete', 'Brick', 'Formstone'],
+      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Painted', 'Cracked or damaged'],
+      proposedQ: 'What is the proposed work?', proposed: ['Clean', 'Repaint', 'Repair'] },
   ] },
   { title: 'Steps / Yard', elements: [
     { id: 'frontSteps', label: 'Front steps',
@@ -164,7 +189,7 @@ export function chapAbsent(answers: Record<string, string>, el: ChapElement): bo
  * on — picking one of these skips the material question.
  */
 const NO_MATERIAL = new Set(['Door missing', 'Opening only (no door)', 'No opening', 'Opening only (no window)',
-  'Opening only (no glass or bar)', 'No transom', 'Infilled', 'No window', 'No handrail', 'No steps', 'No fence', 'Missing'])
+  'Opening only (no glass or bar)', 'No transom', 'Infilled', 'No window', 'No handrail', 'No steps', 'No fence', 'Missing', 'Opening only (no glass)', 'No transom window'])
 
 /** The material question applies: the element has one and its condition isn't "nothing there". */
 export function materialAsked(answers: Record<string, string>, el: ChapElement): boolean {
