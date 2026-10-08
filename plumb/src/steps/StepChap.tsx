@@ -47,14 +47,14 @@ function Choice({ kind, question, options, picks, multi, other, onToggle, onOthe
                   ? <Check size={9} strokeWidth={4} className="text-white" />
                   : <span className="h-1.5 w-1.5 rounded-full bg-plot-500" />)}
               </span>
-              {opt === OTHER ? 'Others (please indicate)' : opt}
+              {opt === OTHER ? 'Other (please specify)' : opt}
             </button>
           )
         })}
       </div>
       {picks.includes(OTHER) && (
         <input type="text" autoFocus value={other ?? ''} onChange={e => onOther(e.target.value)}
-          placeholder="Please indicate…"
+          placeholder="Please specify…"
           className="mt-1.5 w-full border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-plot-300 focus:border-plot-400 bg-white" />
       )}
     </div>
@@ -123,8 +123,9 @@ function ElementBlock({ el }: { el: ChapElement }) {
       )}
       {/* Condition first (once it's there, the material can be identified),
           then material — skipped when nothing's there — then proposed work. */}
+      {asked && el.materialFirst && q('material', el.materialQ ?? '', el.material!)}
       {asked && q('existing', el.existingQ, el.existing)}
-      {asked && materialAsked(answers, el) && q('material', el.materialQ ?? '', el.material!)}
+      {asked && !el.materialFirst && materialAsked(answers, el) && q('material', el.materialQ ?? '', el.material!)}
       {asked && (() => {
         const opts = proposedOptions(el, chapPicks(answers, el.id, 'material')[0])
         return opts ? q('proposed', el.proposedQ, opts) : (

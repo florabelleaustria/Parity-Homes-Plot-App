@@ -10,7 +10,7 @@
 export const MULTI_SEP = '|'
 
 /** Appended to every question; picking it asks the surveyor to type the answer. */
-export const OTHER = 'Others'
+export const OTHER = 'Other'
 
 export type ChapKind = 'material' | 'existing' | 'proposed'
 
@@ -21,7 +21,8 @@ export interface ChapElement {
   showIf?: { id: string; present: 'Yes' }   // only asked when another element is present (e.g. side wall)
   multi?: boolean                // existing condition + proposed work allow several picks
   exclusive?: string[]           // multi only: picking one of these clears the others (and vice versa)
-  materialQ?: string             // material is asked first, then condition, then proposed work
+  materialQ?: string             // material question — asked after the condition (it's identified once present)
+  materialFirst?: boolean        // ask material before the condition (front facade: always there)
   material?: string[]
   existingQ: string
   existing: string[]
@@ -35,106 +36,106 @@ export interface ChapItem { title: string; elements: ChapElement[] }
 
 export const CHAP_ITEMS: ChapItem[] = [
   { title: 'Walls / Facades', elements: [
-    { id: 'frontFacade', label: 'Front facade', multi: true,
+    { id: 'frontFacade', label: 'Front facade', multi: true, materialFirst: true,
       materialQ: 'What is the front facade material?', material: ['Brick', 'Formstone'],
-      existingQ: 'What is the existing condition?', existing: ['Sound', 'Painted', 'Deteriorated mortar', 'Damaged / missing units (some areas)'],
+      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Painted', 'Deteriorated mortar joints', 'Damaged or missing units in places'],
       proposedQ: 'What is the proposed work?', proposed: [],
       proposedBy: {
-        Brick: ['Clean only', 'Repoint', 'Repair and match new units', 'Paint removal and clean', 'Repaint'],
+        Brick: ['Clean only', 'Repoint mortar joints', 'Repair with matching units', 'Remove paint and clean', 'Repaint'],
         Formstone: ['Clean only', 'Repair formstone', 'Remove formstone and restore brick', 'Repaint'],
       } },
     { id: 'sideWall', label: 'Side wall', multi: true,
       presenceQ: 'Is there a side wall?',
       materialQ: 'What is the side wall material?', material: ['Brick', 'Formstone', 'Stucco'],
-      existingQ: 'What is the existing condition?', existing: ['Sound', 'Painted', 'Deteriorated mortar', 'Damaged / missing units (some areas)', 'Partially collapsed'],
+      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Painted', 'Deteriorated mortar joints', 'Damaged or missing units in places', 'Partially collapsed'],
       proposedQ: 'What is the proposed work?', proposed: [],
       proposedBy: {
-        Brick: ['Clean only', 'Repoint', 'Repaint', 'Paint removal and clean', 'Rebuild missing section'],
+        Brick: ['Clean only', 'Repoint mortar joints', 'Repaint', 'Remove paint and clean', 'Rebuild missing section'],
         Formstone: ['Clean only', 'Repair formstone', 'Remove formstone and restore brick', 'Repaint'],
         Stucco: ['Rework and refinish stucco', 'Repaint'],
       } },
     { id: 'rearWall', label: 'Rear wall', multi: true,
       materialQ: 'What is the rear wall material?', material: ['Brick', 'Stucco'],
-      existingQ: 'What is the existing condition?', existing: ['Sound', 'Deteriorated mortar', 'Damaged / cracked', 'Collapsed / structurally unsound'],
+      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Deteriorated mortar joints', 'Cracked or damaged', 'Collapsed or structurally unsound'],
       proposedQ: 'What is the proposed work?', proposed: [],
       proposedBy: {
-        Brick: ['Repoint', 'Repaint', 'Rebuild as new wall with Hardie Plank siding'],
-        Stucco: ['Rework and refinish stucco', 'Rebuild as new wall with Hardie Plank siding'],
+        Brick: ['Repoint mortar joints', 'Repaint', 'Rebuild with Hardie Plank siding'],
+        Stucco: ['Rework and refinish stucco', 'Rebuild with Hardie Plank siding'],
       } },
     { id: 'rearEllWall', label: 'Rear ell wall', multi: true,
       presenceQ: 'Is there a rear ell wall?',
       materialQ: 'What is the rear ell wall material?', material: ['Brick', 'Stucco'],
-      existingQ: 'What is the existing condition?', existing: ['Sound', 'Deteriorated mortar', 'Damaged / cracked', 'Collapsed / structurally unsound'],
+      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Deteriorated mortar joints', 'Cracked or damaged', 'Collapsed or structurally unsound'],
       proposedQ: 'What is the proposed work?', proposed: [],
       proposedBy: {
-        Brick: ['Retain', 'Repoint', 'Rebuild as new wall with Hardie Plank siding', 'Demolish'],
-        Stucco: ['Retain', 'Rework and refinish stucco', 'Rebuild as new wall with Hardie Plank siding', 'Demolish'],
+        Brick: ['Retain', 'Repoint mortar joints', 'Rebuild with Hardie Plank siding', 'Demolish'],
+        Stucco: ['Retain', 'Rework and refinish stucco', 'Rebuild with Hardie Plank siding', 'Demolish'],
       } },
   ] },
   { title: 'Doors', elements: [
     { id: 'frontDoor', label: 'Front door',
       materialQ: 'What is the front door material?', material: ['Wood', 'Metal', 'Fiberglass'],
-      existingQ: 'What is the existing condition?', existing: ['Original, sound', 'Damaged', 'Missing'],
-      proposedQ: 'What is the proposed work?', proposed: ['Install new 6-panel wood door', 'Repair existing door', 'Retain'] },
+      existingQ: 'What is the existing condition?', existing: ['Original door, good condition', 'Door damaged', 'Door missing'],
+      proposedQ: 'What is the proposed work?', proposed: ['Install new 6-panel wood door', 'Repair existing door', 'Retain existing door'] },
     { id: 'transom', label: 'Transom',
       materialQ: 'What is the transom material?', material: ['Wood', 'Metal'],
-      existingQ: 'What is the existing condition?', existing: ['Glass/bar present', 'Opening only, no glass/bar', 'No transom opening'],
-      proposedQ: 'What is the proposed work?', proposed: ['Install new transom', 'Retain existing', 'None'] },
+      existingQ: 'What is the existing condition?', existing: ['Glass and bar in place', 'Opening only (no glass or bar)', 'No transom'],
+      proposedQ: 'What is the proposed work?', proposed: ['Install new transom', 'Retain existing transom', 'No work needed'] },
     { id: 'doorSurround', label: 'Door surround',
       materialQ: 'What is the door surround material?', material: ['Brick', 'Formstone', 'Wood'],
-      existingQ: 'What is the existing condition?', existing: ['Sound', 'Damaged', 'No arch evidence'],
-      proposedQ: 'What is the proposed work?', proposed: ['Clean', 'Repoint', 'Paint', 'Replicate neighboring profile'] },
+      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Damaged', 'No trace of original arch'],
+      proposedQ: 'What is the proposed work?', proposed: ['Clean', 'Repoint mortar joints', 'Paint', "Replicate neighbor's profile"] },
     { id: 'rearDoor', label: 'Rear door',
       materialQ: 'What is the rear door material?', material: ['Wood', 'Metal'],
-      existingQ: 'What is the existing condition?', existing: ['Existing door', 'Opening only', 'No opening'],
-      proposedQ: 'What is the proposed work?', proposed: ['Install new 6-panel metal door', 'Retain'] },
+      existingQ: 'What is the existing condition?', existing: ['Door in place', 'Opening only (no door)', 'No opening'],
+      proposedQ: 'What is the proposed work?', proposed: ['Install new 6-panel metal door', 'Retain existing door'] },
   ] },
   { title: 'Windows', elements: [
     { id: 'frontWindows', label: 'Front windows',
       materialQ: 'What is the front window material?', material: ['Vinyl', 'Wood'],
-      existingQ: 'What is the existing condition?', existing: ['Window present', 'Opening only'],
-      proposedQ: 'What is the proposed work?', proposed: ['Install new double hung window with bullnose'] },
+      existingQ: 'What is the existing condition?', existing: ['Window in place', 'Opening only (no window)'],
+      proposedQ: 'What is the proposed work?', proposed: ['Install new double-hung window with bullnose'] },
     { id: 'basementWindows', label: 'Basement windows',
       materialQ: 'What is the basement window material?', material: ['Wood', 'Vinyl', 'Glass block'],
-      existingQ: 'What is the existing condition?', existing: ['Present', 'Infilled', 'None'],
-      proposedQ: 'What is the proposed work?', proposed: ['New fixed pane wood', 'Reopen', 'N/A'] },
+      existingQ: 'What is the existing condition?', existing: ['Window in place', 'Infilled', 'No window'],
+      proposedQ: 'What is the proposed work?', proposed: ['Install new fixed-pane wood window', 'Reopen infilled opening', 'No work needed'] },
     { id: 'sillsLintels', label: 'Sills / Lintels',
-      materialQ: 'What is the sill/lintel material?', material: ['Marble', 'Concrete', 'Brick', 'Formstone'],
-      existingQ: 'What is the existing condition?', existing: ['Sound', 'Painted', 'Damaged / cracked'],
+      materialQ: 'What is the sill and lintel material?', material: ['Marble', 'Concrete', 'Brick', 'Formstone'],
+      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Painted', 'Cracked or damaged'],
       proposedQ: 'What is the proposed work?', proposed: ['Clean', 'Repaint', 'Repair'] },
     { id: 'rearSideWindows', label: 'Rear / side windows', showIf: { id: 'sideWall', present: 'Yes' }, extra: { label: 'Count per floor' },
-      materialQ: 'What is the rear/side window material?', material: ['Vinyl', 'Wood'],
-      existingQ: 'What is the existing condition?', existing: ['Window present', 'Opening only / missing'],
-      proposedQ: 'What is the proposed work?', proposed: ['New vinyl double hung', 'Retain openings'] },
+      materialQ: 'What is the rear and side window material?', material: ['Vinyl', 'Wood'],
+      existingQ: 'What is the existing condition?', existing: ['Window in place', 'Opening only (no window)'],
+      proposedQ: 'What is the proposed work?', proposed: ['Install new vinyl double-hung window', 'Retain existing openings'] },
   ] },
   { title: 'Steps / Yard', elements: [
     { id: 'frontSteps', label: 'Front steps',
       materialQ: 'What is the front step material?', material: ['Marble', 'Concrete', 'Brick'],
-      existingQ: 'What is the existing condition?', existing: ['Sound', 'Damaged'],
+      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Damaged'],
       proposedQ: 'What is the proposed work?', proposed: ['Clean', 'Repair'] },
     { id: 'frontHandrail', label: 'Front handrail',
       materialQ: 'What is the handrail material?', material: ['Metal', 'Wood'],
-      existingQ: 'What is the existing condition?', existing: ['Sound', 'Needs paint', 'Damaged', 'None'],
-      proposedQ: 'What is the proposed work?', proposed: ['Retain', 'Paint', 'Install new'] },
-    { id: 'rearSteps', label: 'Rear steps', extra: { label: 'Quantity', showWhen: 'New concrete steps' },
+      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Needs paint', 'Damaged', 'No handrail'],
+      proposedQ: 'What is the proposed work?', proposed: ['Retain', 'Paint', 'Install new handrail'] },
+    { id: 'rearSteps', label: 'Rear steps', extra: { label: 'Quantity', showWhen: 'Build new concrete steps' },
       materialQ: 'What is the rear step material?', material: ['Concrete', 'Wood', 'Brick'],
-      existingQ: 'What is the existing condition?', existing: ['Existing', 'None'],
-      proposedQ: 'What is the proposed work?', proposed: ['New concrete steps', 'Retain'] },
+      existingQ: 'What is the existing condition?', existing: ['Steps in place', 'No steps'],
+      proposedQ: 'What is the proposed work?', proposed: ['Build new concrete steps', 'Retain existing steps'] },
     { id: 'fence', label: 'Fence',
       materialQ: 'What is the fence material?', material: ['Chain link', 'Wood'],
-      existingQ: 'What is the existing condition?', existing: ['Sound', 'Damaged', 'None'],
-      proposedQ: 'What is the proposed work?', proposed: ["Replace with 4' wood privacy fence", 'Retain'] },
+      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Damaged', 'No fence'],
+      proposedQ: 'What is the proposed work?', proposed: ["Replace with 4' wood privacy fence", 'Retain existing fence'] },
   ] },
   { title: 'Roof', elements: [
     { id: 'roof',
-      materialQ: 'What is the roofing material?', material: ['Rubber (EPDM)', 'Built-up / tar', 'Metal'],
-      existingQ: 'What is the existing condition?', existing: ['Sound', 'Failed, framing intact', 'Collapsed'],
-      proposedQ: 'What is the proposed work?', proposed: ['Rebuild framing and rubber roof', 'Replace roofing only', 'Retain'] },
+      materialQ: 'What is the roofing material?', material: ['Rubber (EPDM)', 'Built-up (tar)', 'Metal'],
+      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Failed (framing intact)', 'Collapsed'],
+      proposedQ: 'What is the proposed work?', proposed: ['Rebuild framing with new rubber roof', 'Replace roofing only', 'Retain'] },
   ] },
   { title: 'Cornice', elements: [
     { id: 'cornice',
-      materialQ: 'What is the cornice material?', material: ['Wood', 'Vinyl / metal'],
-      existingQ: 'What is the existing condition?', existing: ['Sound', 'Damaged', 'Missing'],
+      materialQ: 'What is the cornice material?', material: ['Wood', 'Vinyl or metal'],
+      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Damaged', 'Missing'],
       proposedQ: 'What is the proposed work?', proposed: ['Retain', 'Replace damaged pieces', 'Install new wood cornice'] },
   ] },
 ]
@@ -203,8 +204,8 @@ export function chapAbsent(answers: Record<string, string>, el: ChapElement): bo
  * Existing conditions meaning there's nothing there to identify a material
  * on — picking one of these skips the material question.
  */
-const NO_MATERIAL = new Set(['None', 'Missing', 'No opening', 'Opening only', 'Opening only, no glass/bar',
-  'No transom opening', 'Infilled', 'Opening only / missing'])
+const NO_MATERIAL = new Set(['Door missing', 'Opening only (no door)', 'No opening', 'Opening only (no window)',
+  'Opening only (no glass or bar)', 'No transom', 'Infilled', 'No window', 'No handrail', 'No steps', 'No fence', 'Missing'])
 
 /** The material question applies: the element has one and its condition isn't "nothing there". */
 export function materialAsked(answers: Record<string, string>, el: ChapElement): boolean {
