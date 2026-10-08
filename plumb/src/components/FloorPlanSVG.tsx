@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useRef, type RefObject } from 'react'
 import type { FloorData, Opening } from '@/types/survey'
-import { ftInToInches } from '@/types/survey'
+import { ftInToInches, ftInLabel, inchesToFtIn } from '@/types/survey'
 import { getDimAnnotations } from '@/lib/geometry'
 import { getShapePoints, pointsToPath } from '@/lib/geometry'
 import { buildWalls } from '@/lib/planUtils'
@@ -20,6 +20,14 @@ export interface PlanCtx {
   shape: ReturnType<typeof getShapePoints>
   wallW: number
   scale: number
+  /**
+   * Base text size for labels/chips drawn on top. Normally scale-based; in a
+   * wall crop it follows the crop's width, so text doesn't balloon when a
+   * long building is zoomed in on one short wall.
+   */
+  textUnit: number
+  /** Wall crop only: how far out from the wall callouts may reach before the wall dimension. */
+  cropCalloutRoom?: number
   W: number
   H: number
   svgRef: RefObject<SVGSVGElement | null>
@@ -186,9 +194,15 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
   // side gets a tight margin so the view doesn't show the whole building.
   const cropVDepth = fd.interiorFeatures.vestibule ? ftInToInches(fd.interiorFeatures.vestibule.depth) : 48
   const cropFocus  = Math.min(H, Math.max(cropVDepth + 60, 108))   // wall + ~5–9ft of room
-  const cropLead   = shape.pad           // opening-side margin (leaders/labels)
   const cropBack   = wallW * 5           // interior-side margin (tight)
   const cropSide   = shape.pad * 0.45    // left/right margin
+  // Text is sized off the crop's own width (~11px chips on a phone), and the
+  // opening-side margin is just enough for leader + chip, then the wall's
+  // overall dimension OUTSIDE them so nothing crosses it.
+  const cropU      = (W + cropSide * 2) * 0.032
+  const cropCalloutRoom = cropU * 4.6    // wall → outer edge of the gap chips
+  const cropDimAt  = cropCalloutRoom + cropU * 1.3   // wall → dimension line
+  const cropLead   = cropDimAt + cropU * 1.6         // opening-side margin
   const cropBox = (() => {
     const w = W + cropSide * 2
     if (cropWall === 'front') {
@@ -322,7 +336,12 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
     )
   }
 
-  const ctx: PlanCtx = { wallList, shape, wallW, scale, W, H, svgRef }
+  const ctx: PlanCtx = {
+    wallList, shape, wallW, scale, W, H, svgRef,
+    textUnit: cropWall ? cropU : scale * 0.03,
+    cropCalloutRoom: cropWall ? cropCalloutRoom : undefined,
+  }
+  const cropDimWall = cropWall ? wallList.find(w => w.side === cropWall) : undefined
 
   const interactiveHandlers = staticView ? {} : {
     onWheel: handleWheel,
@@ -413,7 +432,28 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
           {!mini && !cropWall && <text x={W / 2} y={H + shape.pad * 0.92} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">FRONT · STREET</text>}
 
           {/* Outline dimension annotations — always shown for spatial reference */}
-          {(!mini || showDims) && getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape).map(a => {
+          {/* Wall crop: just this wall's overall length, outside the gap chips. */}
+          {cropDimWall && (() => {
+            const w = cropDimWall
+            const ox = -w.nx * cropDimAt, oy = -w.ny * cropDimAt
+            const x1 = w.x1 + ox, y1 = w.y1 + oy, x2 = w.x2 + ox, y2 = w.y2 + oy
+            const sw = cropU * 0.09, tick = cropU * 0.45
+            const nx = w.nx * tick, ny = w.ny * tick   // end ticks run across the wall
+            return (
+              <g pointerEvents="none">
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#94A3B8" strokeWidth={sw} strokeDasharray={`${cropU * 0.5} ${cropU * 0.3}`} />
+                <line x1={x1 - nx} y1={y1 - ny} x2={x1 + nx} y2={y1 + ny} stroke="#94A3B8" strokeWidth={sw} />
+                <line x1={x2 - nx} y1={y2 - ny} x2={x2 + nx} y2={y2 + ny} stroke="#94A3B8" strokeWidth={sw} />
+                <text x={(x1 + x2) / 2} y={(y1 + y2) / 2} textAnchor="middle" dominantBaseline="central"
+                  fontSize={cropU * 0.95} fontWeight="700" fill="#64748B" fontFamily="system-ui,sans-serif"
+                  stroke="#F8FAFC" strokeWidth={cropU * 0.5} paintOrder="stroke" strokeLinejoin="round">
+                  {ftInLabel(inchesToFtIn(Math.round(w.len)))}
+                </text>
+              </g>
+            )
+          })()}
+
+          {(!mini || showDims) && !cropWall && getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape).map(a => {
             const dimColor = '#94A3B8'
             const txtColor = '#64748B'
             const sw = scale * 0.005

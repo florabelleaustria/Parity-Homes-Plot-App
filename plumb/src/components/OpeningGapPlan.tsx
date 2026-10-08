@@ -100,15 +100,15 @@ export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false
     <>
       <FloorPlanSVG fd={fd} hint={hint} cropWall={cropWall} fit={!cropWall} underlay={underlay}>
         {(ctx) => {
-          const { wallList, scale, shape, wallW } = ctx
+          const { wallList, shape, wallW, textUnit, cropCalloutRoom } = ctx
           let segments = wallSegments(openings, wallList, includeDoorGaps)
           if (maxSegments != null) segments = segments.slice(0, maxSegments)
           if (!segments.length && !labelOpenings) return null
-          const fs = scale * 0.030
+          const fs = textUnit
           const pad = shape.pad
-          const sw = scale * 0.005
+          const sw = textUnit * 0.16
 
-          // Opening tags drawn just inside the wall (the gap chips sit outside).
+          // Opening tags drawn beside the wall (the gap chips sit further out).
           const winNo = labelOpenings ? windowNumbers(openings, wallList) : new Map<string, number>()
           const tags = labelOpenings ? openings.map(o => {
             const wall = wallList.find(w => w.side === o.wall)
@@ -121,7 +121,9 @@ export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false
             const tfs = fs * 0.9
             const tw = label.length * tfs * 0.62 + tfs * 1.0
             const th = tfs * 1.5
-            const d = wallW / 2 + th / 2 + sw * 4
+            // Window tags sit just inside the wall; the door's sits just OUTSIDE it,
+            // clear of the door swing / vestibule lines (no gap chip starts there).
+            const d = (wallW / 2 + th / 2 + sw * 4) * (isDoor ? -1 : 1)
             const cx = wall.x1 + wall.ux * mid + wall.nx * d
             const cy = wall.y1 + wall.uy * mid + wall.ny * d
             return (
@@ -158,8 +160,9 @@ export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false
                 const label = val && ftInToInches(val) > 0 ? ftInLabel(val) : 'Gap?'
                 const tw = label.length * fs * 0.62 + fs * 1.1
                 const th = fs * 1.6
-                const availPad = cropWall ? pad : pad * 0.62
-                const dist = availPad - th / 2 - sw * 3
+                const dist = cropCalloutRoom != null
+                  ? cropCalloutRoom - th / 2
+                  : pad * 0.62 - th / 2 - sw * 3
                 const cx = ax + ox * dist
                 const cy = ay + oy * dist
 
