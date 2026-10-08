@@ -139,6 +139,24 @@ export const CHAP_ITEMS: ChapItem[] = [
   ] },
 ]
 
+// ── Front / rear elevation split ─────────────────────────────────────
+// The checklist is answered in two halves. Side wall sits with the rear (it's
+// seen from the rear yard, and rear/side windows depend on it); roof too.
+export type Elevation = 'front' | 'rear'
+export const ELEVATIONS: { key: Elevation; label: string }[] = [
+  { key: 'front', label: 'Front Elevation' },
+  { key: 'rear', label: 'Rear Elevation' },
+]
+const REAR_IDS = new Set(['sideWall', 'rearWall', 'rearEllWall', 'rearDoor', 'rearSideWindows', 'rearSteps', 'fence', 'roof'])
+export const elevationOf = (el: ChapElement): Elevation => REAR_IDS.has(el.id) ? 'rear' : 'front'
+
+/** One elevation's categories, holding only the elements asked on this property. */
+export function elevationItems(answers: Record<string, string>, elev: Elevation): ChapItem[] {
+  return CHAP_ITEMS
+    .map(it => ({ ...it, elements: it.elements.filter(el => elevationOf(el) === elev && chapVisible(answers, el)) }))
+    .filter(it => it.elements.length > 0)
+}
+
 export interface ChapRow { item: string; element: string; material: string; existing: string; proposed: string }
 
 /**
@@ -206,10 +224,10 @@ export function chapElementDone(answers: Record<string, string>, el: ChapElement
 export function chapRows(answers: Record<string, string> | undefined): ChapRow[] {
   if (!answers) return []
   const rows: ChapRow[] = []
-  CHAP_ITEMS.forEach((item, i) => item.elements.forEach(el => {
-    if (!chapVisible(answers, el)) return
+  for (const { key, label } of ELEVATIONS) elevationItems(answers, key).forEach((item, i) => item.elements.forEach(el => {
+    const itemLabel = `${label.replace(' Elevation', '')} · ${i + 1}. ${item.title}`
     if (chapAbsent(answers, el)) {
-      rows.push({ item: `${i + 1}. ${item.title}`, element: el.label ?? item.title, material: '—', existing: `None (no ${(el.label ?? item.title).toLowerCase()})`, proposed: '—' })
+      rows.push({ item: itemLabel, element: el.label ?? item.title, material: '—', existing: `None (no ${(el.label ?? item.title).toLowerCase()})`, proposed: '—' })
       return
     }
     const mat = materialAsked(answers, el) ? chapAnswer(answers, el.id, 'material') : ''
@@ -220,7 +238,7 @@ export function chapRows(answers: Record<string, string> | undefined): ChapRow[]
       pr = `${pr || '—'} (${el.extra.label.toLowerCase()}: ${extra})`
     }
     if (!mat && !ex && !pr) return
-    rows.push({ item: `${i + 1}. ${item.title}`, element: el.label ?? item.title, material: mat || '—', existing: ex || '—', proposed: pr || '—' })
+    rows.push({ item: itemLabel, element: el.label ?? item.title, material: mat || '—', existing: ex || '—', proposed: pr || '—' })
   }))
   return rows
 }

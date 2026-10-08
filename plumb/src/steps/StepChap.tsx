@@ -1,7 +1,8 @@
+import { useState } from 'react'
 import { Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
-import { CHAP_ITEMS, OTHER, MULTI_SEP, chapElementDone as done, chapAbsent, chapPicks, togglePick, proposedOptions, chapVisible, materialAsked } from '@/lib/chap'
-import type { ChapElement, ChapKind } from '@/lib/chap'
+import { OTHER, MULTI_SEP, chapElementDone as done, chapAbsent, chapPicks, togglePick, proposedOptions, materialAsked, ELEVATIONS, elevationItems } from '@/lib/chap'
+import type { ChapElement, ChapKind, ChapItem, Elevation } from '@/lib/chap'
 import { cn } from '@/lib/utils'
 
 const KIND_LABEL: Record<ChapKind, string> = { material: 'Material', existing: 'Existing condition', proposed: 'Proposed work' }
@@ -149,10 +150,18 @@ function ElementBlock({ el }: { el: ChapElement }) {
 
 export function StepChap() {
   const answers = useSurveyStore(s => s.activeSurvey()?.chapAnswers) ?? {}
-  // Elements asked on this property (rear/side windows only with a side wall).
-  const items = CHAP_ITEMS.map(it => ({ ...it, elements: it.elements.filter(el => chapVisible(answers, el)) }))
-  const total = items.reduce((n, it) => n + it.elements.length, 0)
-  const answered = items.reduce((n, it) => n + it.elements.filter(el => done(answers, el)).length, 0)
+  const [elev, setElev] = useState<Elevation>('front')
+  // Each elevation's elements asked on this property (rear/side windows only with a side wall).
+  const byElev = Object.fromEntries(ELEVATIONS.map(e => [e.key, elevationItems(answers, e.key)])) as Record<Elevation, ChapItem[]>
+  const count = (items: ChapItem[]) => ({
+    total: items.reduce((n, it) => n + it.elements.length, 0),
+    answered: items.reduce((n, it) => n + it.elements.filter(el => done(answers, el)).length, 0),
+  })
+  const counts = { front: count(byElev.front), rear: count(byElev.rear) }
+  const total = counts.front.total + counts.rear.total
+  const answered = counts.front.answered + counts.rear.answered
+  const items = byElev[elev]
+  const switchTo = (e: Elevation) => { setElev(e); window.scrollTo({ top: 0, behavior: 'smooth' }) }
 
   return (
     <div className="flex flex-col gap-4">
@@ -165,6 +174,24 @@ export function StepChap() {
           </div>
           <span className="text-xs font-semibold text-neutral-500 tabular-nums">{answered} / {total}</span>
         </div>
+      </div>
+
+      {/* Front / Rear elevation — answered in two halves. */}
+      <div className="flex bg-neutral-100 rounded-xl p-1 gap-1 sticky top-[60px] z-10">
+        {ELEVATIONS.map(e => {
+          const c = counts[e.key]
+          const complete = c.total > 0 && c.answered === c.total
+          return (
+            <button key={e.key} onClick={() => switchTo(e.key)}
+              className={cn('flex-1 py-2 px-2 rounded-lg text-sm font-semibold transition-all flex items-center justify-center gap-1.5',
+                elev === e.key ? 'bg-white text-plot-600 shadow-card' : 'text-neutral-500 hover:text-neutral-700')}>
+              {e.label}
+              {complete
+                ? <Check size={13} strokeWidth={3} className="text-emerald-500" />
+                : <span className="text-xs font-semibold text-neutral-400 tabular-nums">{c.answered}/{c.total}</span>}
+            </button>
+          )
+        })}
       </div>
 
       {items.map((item, i) => {
@@ -190,6 +217,13 @@ export function StepChap() {
           </section>
         )
       })}
+
+      {elev === 'front' && (
+        <button onClick={() => switchTo('rear')}
+          className="self-end text-sm font-semibold text-plot-600 hover:text-plot-700 px-3 py-2">
+          Continue to Rear Elevation →
+        </button>
+      )}
     </div>
   )
 }
