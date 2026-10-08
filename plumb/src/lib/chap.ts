@@ -116,7 +116,7 @@ export const CHAP_ITEMS: ChapItem[] = [
   { title: 'Cornice', elements: [
     { id: 'cornice',
       existingQ: 'What is the existing condition?', existing: ['Good condition', 'Damaged', 'Missing'],
-      proposedQ: 'What is the proposed work?', proposed: ['Retain', 'Replace damaged pieces', 'Install new wood cornice'] },
+      proposedQ: 'What is the proposed work?', proposed: ['Repaint', 'Clean only', 'Replace damaged pieces', 'Install new cornice'] },
   ] },
 ]
 
