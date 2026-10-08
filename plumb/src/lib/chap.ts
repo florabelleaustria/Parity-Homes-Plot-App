@@ -24,8 +24,8 @@ export interface ChapElement {
   materialQ?: string             // material question — asked after the condition (it's identified once present)
   materialFirst?: boolean        // ask material before the condition (front facade: always there)
   material?: string[]
-  existingQ: string
-  existing: string[]
+  existingQ?: string             // omitted where only the work is asked (kept short)
+  existing?: string[]
   proposedQ: string
   proposed: string[]             // every proposed option (shown for an "Others" material)
   proposedBy?: Record<string, string[]>  // walls: the proposed work that fits each material
@@ -38,7 +38,6 @@ export const CHAP_ITEMS: ChapItem[] = [
   { title: 'Walls / Facades', elements: [
     { id: 'frontFacade', label: 'Front facade', multi: true, materialFirst: true,
       materialQ: 'What is the front facade material?', material: ['Brick', 'Formstone'],
-      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Painted', 'Deteriorated mortar joints', 'Damaged or missing units in places'],
       proposedQ: 'What is the proposed work?', proposed: [],
       proposedBy: {
         Brick: ['To remain and be cleaned', 'To remain, be cleaned and painted',
@@ -69,26 +68,21 @@ export const CHAP_ITEMS: ChapItem[] = [
       materialQ: 'What is the door surround material?', material: ['Brick', 'Formstone', 'Wood'],
       existingQ: 'What is the existing condition?', existing: ['Good condition', 'Damaged', 'No trace of original arch'],
       proposedQ: 'What is the proposed work?', proposed: ['To remain and be cleaned', 'To remain and be repointed', 'To remain and be painted', "To be rebuilt to match the neighbor's profile"] },
+    // Front door and transom: proposed work only.
     { id: 'frontDoor', label: 'Front door',
-      materialQ: 'What is the front door material?', material: ['Wood', 'Metal', 'Fiberglass'],
-      existingQ: 'What is the existing condition?', existing: ['Original door, good condition', 'Door damaged', 'Door missing'],
-      proposedQ: 'What is the proposed work?', proposed: ['To be replaced with a new 6-panel wood door', 'To remain and be repaired', 'To remain as is'] },
+      proposedQ: 'What is the proposed work?', proposed: ['To install a new 6-panel solid wood door', 'To repair the existing door'] },
     { id: 'transomBar', label: 'Transom bar',
-      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Damaged', 'Missing'],
-      proposedQ: 'What is the proposed work?', proposed: ['To remain and be repaired', 'To be replaced with a new transom bar'] },
+      proposedQ: 'What is the proposed work?', proposed: ['To install a new transom bar', 'To repair the existing transom bar'] },
     { id: 'transomWindow', label: 'Transom window',
-      existingQ: 'What is the existing condition?', existing: ['Window in place, good condition', 'Window in place, damaged', 'Opening only (no glass)', 'No transom window'],
-      proposedQ: 'What is the proposed work?', proposed: ['To be replaced with a new transom window', 'To remain and be repaired', 'To remain as is'] },
+      proposedQ: 'What is the proposed work?', proposed: ['To install a new transom window', 'To repair the existing transom window'] },
   ] },
   // Windows themselves aren't verified — only their sills and lintels, separately.
   { title: 'Window Sills & Lintels', elements: [
     { id: 'windowSills', label: 'Window sills', materialFirst: true,
       materialQ: 'What is the window sill material?', material: ['Marble', 'Concrete', 'Brick', 'Formstone'],
-      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Painted', 'Cracked or damaged'],
       proposedQ: 'What is the proposed work?', proposed: ['To remain and be cleaned', 'To remain and be repainted', 'To be repaired'] },
     { id: 'windowLintels', label: 'Window lintels', materialFirst: true,
       materialQ: 'What is the window lintel material?', material: ['Marble', 'Concrete', 'Brick', 'Formstone'],
-      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Painted', 'Cracked or damaged'],
       proposedQ: 'What is the proposed work?', proposed: ['To remain and be cleaned', 'To remain and be repainted', 'To be repaired'] },
   ] },
   { title: 'Steps / Yard', elements: [
@@ -199,7 +193,7 @@ export function materialAsked(answers: Record<string, string>, el: ChapElement):
 export function chapElementDone(answers: Record<string, string>, el: ChapElement): boolean {
   if (el.presenceQ && !answers[`${el.id}.present`]) return false
   if (chapAbsent(answers, el)) return true
-  return (!materialAsked(answers, el) || !!answers[`${el.id}.material`]) && !!answers[`${el.id}.existing`] && !!answers[`${el.id}.proposed`]
+  return (!materialAsked(answers, el) || !!answers[`${el.id}.material`]) && (!el.existing || !!answers[`${el.id}.existing`]) && !!answers[`${el.id}.proposed`]
 }
 
 /** One row per element that has any answer, for the PDF / Excel export. */

@@ -125,7 +125,7 @@ function ElementBlock({ el }: { el: ChapElement }) {
       {/* Condition first (once it's there, the material can be identified),
           then material — skipped when nothing's there — then proposed work. */}
       {asked && el.materialFirst && q('material', el.materialQ ?? '', el.material!)}
-      {asked && q('existing', el.existingQ, el.existing)}
+      {asked && el.existing && q('existing', el.existingQ ?? '', el.existing)}
       {asked && !el.materialFirst && materialAsked(answers, el) && q('material', el.materialQ ?? '', el.material!)}
       {asked && (() => {
         const opts = proposedOptions(el, chapPicks(answers, el.id, 'material')[0])
@@ -169,7 +169,7 @@ export function StepChap() {
     <div className="flex flex-col gap-4">
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">CHAP Site Verification</h2>
-        <p className="text-sm text-neutral-500 mt-0.5">For each exterior element: its existing condition, the material, then the proposed work.</p>
+        <p className="text-sm text-neutral-500 mt-0.5">Verify each exterior element and note the proposed work.</p>
         <div className="mt-3 flex items-center gap-3">
           <div className="flex-1 h-1.5 rounded-full bg-neutral-200 overflow-hidden">
             <div className="h-full bg-plot-500 rounded-full transition-all" style={{ width: `${(answered / total) * 100}%` }} />
