@@ -96,9 +96,9 @@ export const CHAP_ITEMS: ChapItem[] = [
   ] },
   { title: 'Steps / Yard', elements: [
     { id: 'frontSteps', label: 'Front steps',
-      materialQ: 'What is the front step material?', material: ['Marble', 'Concrete', 'Brick'],
-      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Damaged'],
-      proposedQ: 'What is the proposed work?', proposed: ['Clean', 'Repair'] },
+      materialQ: 'What is the front step material?', material: ['Concrete', 'Marble'],
+      existingQ: 'What is the existing condition?', existing: ['Present, good condition', 'Damaged', 'Missing'],
+      proposedQ: 'What is the proposed work?', proposed: ['Clean', 'Repair', 'Install new steps'] },
     { id: 'frontHandrail', label: 'Front handrail',
       materialQ: 'What is the handrail material?', material: ['Metal', 'Wood'],
       existingQ: 'What is the existing condition?', existing: ['Good condition', 'Needs paint', 'Damaged', 'No handrail'],
