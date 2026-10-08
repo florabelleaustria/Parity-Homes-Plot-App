@@ -1,220 +1,239 @@
-// CHAP Site Verification — a fixed checklist of existing-condition / proposed-
-// work questions per exterior element. Answers live in `survey.chapAnswers`,
-// keyed `${elementId}.material` (walls only) / `.existing` / `.proposed`
-// (the chosen option — several joined by MULTI_SEP on multi-select questions),
-// `${elementId}.${kind}Other` (the typed text when OTHER is chosen),
-// `${elementId}.present` ('Yes' / 'No') for walls not every property has,
-// plus an optional `${elementId}.extra` for the elements that ask for a number.
-
-/** Separator for multi-select answers stored in one string. */
-export const MULTI_SEP = '|'
+// CHAP Site Verification — answers that write the spec callouts for the front
+// and rear elevation drawings (e.g. "EXISTING BRICK FACADE TO REMAIN AND BE
+// CLEANED"). Each element asks, in order: is it there (some only), its
+// material (some only), then the work — and every picked work option becomes
+// one spec note.
+//
+// Answers live in `survey.chapAnswers`, keyed by element id:
+//   `${id}.present`  'Yes' | 'No'          (elements with presenceQ)
+//   `${id}.material` option | OTHER        (+ `${id}.materialOther` typed)
+//   `${id}.work`     option(s) | OTHER     (several joined by MULTI_SEP on multi elements; + `${id}.workOther`)
+//   `${id}.extra`    a number               (elements with `extra`, e.g. step count)
 
 /** Appended to every question; picking it asks the surveyor to type the answer. */
 export const OTHER = 'Other'
+/** Separator for multi-select answers stored in one string. */
+export const MULTI_SEP = '|'
 
-export type ChapKind = 'material' | 'existing' | 'proposed'
-
-export interface ChapElement {
-  id: string
-  label?: string                 // sub-heading (omitted when the item has one element)
-  presenceQ?: string             // asked first ("Is there a side wall?"); "No" skips the rest
-  showIf?: { id: string; present: 'Yes' }   // only asked when another element is present (e.g. side wall)
-  multi?: boolean                // existing condition + proposed work allow several picks
-  exclusive?: string[]           // multi only: picking one of these clears the others (and vice versa)
-  materialQ?: string             // material question — asked after the condition (it's identified once present)
-  materialFirst?: boolean        // ask material before the condition (front facade: always there)
-  material?: string[]
-  existingQ?: string             // omitted where only the work is asked (kept short)
-  existing?: string[]
-  proposedQ: string
-  proposed: string[]             // every proposed option (shown for an "Others" material)
-  proposedBy?: Record<string, string[]>  // walls: the proposed work that fits each material
-  extra?: { label: string; showWhen?: string }   // numeric follow-up; showWhen = a proposed option
-}
-
-export interface ChapItem { title: string; elements: ChapElement[] }
-
-export const CHAP_ITEMS: ChapItem[] = [
-  { title: 'Walls / Facades', elements: [
-    { id: 'frontFacade', label: 'Front facade', multi: true, materialFirst: true,
-      materialQ: 'What is the front facade material?', material: ['Brick', 'Formstone'],
-      proposedQ: 'What is the proposed work?', proposed: [],
-      proposedBy: {
-        Brick: ['To remain and be cleaned', 'To remain, be cleaned and painted',
-          'To be repointed', 'To be repaired with matching units', 'To have paint removed and be cleaned'],
-        Formstone: ['To remain and be cleaned', 'To remain, be cleaned and painted',
-          'To be repaired', 'To have formstone removed and brick restored'],
-      } },
-    { id: 'rearWall', label: 'Rear wall', multi: true, materialFirst: true,
-      materialQ: 'What is the rear wall material?', material: ['Brick', 'Stucco'],
-      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Deteriorated mortar joints', 'Cracked or damaged', 'Collapsed or structurally unsound'],
-      proposedQ: 'What is the proposed work?', proposed: [],
-      proposedBy: {
-        Brick: ['To remain and be repointed', 'To remain and be repainted', 'To be rebuilt with Hardie Plank siding'],
-        Stucco: ['To remain, be reworked and refinished', 'To be rebuilt with Hardie Plank siding'],
-      } },
-    { id: 'rearEllWall', label: 'Rear ell wall', multi: true,
-      presenceQ: 'Is there a rear ell wall?',
-      materialQ: 'What is the rear ell wall material?', material: ['Brick', 'Stucco'],
-      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Deteriorated mortar joints', 'Cracked or damaged', 'Collapsed or structurally unsound'],
-      proposedQ: 'What is the proposed work?', proposed: [],
-      proposedBy: {
-        Brick: ['To remain as is', 'To remain and be repointed', 'To be rebuilt with Hardie Plank siding', 'To be demolished'],
-        Stucco: ['To remain as is', 'To remain, be reworked and refinished', 'To be rebuilt with Hardie Plank siding', 'To be demolished'],
-      } },
-  ] },
-  { title: 'Doors', elements: [
-    { id: 'doorSurround', label: 'Door surround',
-      materialQ: 'What is the door surround material?', material: ['Brick', 'Formstone', 'Wood'],
-      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Damaged', 'No trace of original arch'],
-      proposedQ: 'What is the proposed work?', proposed: ['To remain and be cleaned', 'To remain and be repointed', 'To remain and be painted', "To be rebuilt to match the neighbor's profile"] },
-    // Front door and transom: proposed work only.
-    { id: 'frontDoor', label: 'Front door',
-      proposedQ: 'What is the proposed work?', proposed: ['To install a new 6-panel solid wood door', 'To repair the existing door'] },
-    { id: 'transomBar', label: 'Transom bar',
-      proposedQ: 'What is the proposed work?', proposed: ['To install a new transom bar', 'To repair the existing transom bar'] },
-    { id: 'transomWindow', label: 'Transom window',
-      proposedQ: 'What is the proposed work?', proposed: ['To install a new transom window', 'To repair the existing transom window'] },
-  ] },
-  // Windows themselves aren't verified — only their sills and lintels, separately.
-  { title: 'Window Sills & Lintels', elements: [
-    { id: 'windowSills', label: 'Window sills', materialFirst: true,
-      materialQ: 'What is the window sill material?', material: ['Marble', 'Concrete', 'Brick', 'Formstone'],
-      proposedQ: 'What is the proposed work?', proposed: ['To remain and be cleaned', 'To remain and be repainted', 'To be repaired'] },
-    { id: 'windowLintels', label: 'Window lintels', materialFirst: true,
-      materialQ: 'What is the window lintel material?', material: ['Marble', 'Concrete', 'Brick', 'Formstone'],
-      proposedQ: 'What is the proposed work?', proposed: ['To remain and be cleaned', 'To remain and be repainted', 'To be repaired'] },
-  ] },
-  { title: 'Steps / Yard', elements: [
-    { id: 'frontSteps', label: 'Front steps',
-      materialQ: 'What is the front step material?', material: ['Concrete', 'Marble'],
-      existingQ: 'What is the existing condition?', existing: ['Present, good condition', 'Damaged', 'Missing'],
-      proposedQ: 'What is the proposed work?', proposed: ['To remain and be cleaned', 'To be repaired', 'To be replaced with new steps'] },
-    { id: 'frontHandrail', label: 'Front handrail', materialFirst: true,
-      materialQ: 'What is the handrail material?', material: ['Wood', 'Metal'],
-      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Needs paint', 'Damaged', 'No handrail'],
-      proposedQ: 'What is the proposed work?', proposed: ['To remain as is', 'To remain and be painted', 'To be replaced with a new handrail'] },
-    { id: 'rearSteps', label: 'Rear steps', extra: { label: 'Quantity', showWhen: 'To have new concrete steps built' },
-      materialQ: 'What is the rear step material?', material: ['Concrete', 'Wood', 'Brick'],
-      existingQ: 'What is the existing condition?', existing: ['Steps in place', 'No steps'],
-      proposedQ: 'What is the proposed work?', proposed: ['To have new concrete steps built', 'To remain as is'] },
-    { id: 'fence', label: 'Fence',
-      materialQ: 'What is the fence material?', material: ['Chain link', 'Wood'],
-      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Damaged', 'No fence'],
-      proposedQ: 'What is the proposed work?', proposed: ["To be replaced with a 4' wood privacy fence", 'To remain as is'] },
-  ] },
-  { title: 'Roof', elements: [
-    { id: 'roof',
-      materialQ: 'What is the roofing material?', material: ['Rubber (EPDM)', 'Built-up (tar)', 'Metal'],
-      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Failed (framing intact)', 'Collapsed'],
-      proposedQ: 'What is the proposed work?', proposed: ['To have framing rebuilt with a new rubber roof', 'To have roofing replaced only', 'To remain as is'] },
-  ] },
-  { title: 'Cornice', elements: [
-    { id: 'cornice',
-      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Damaged', 'Missing'],
-      proposedQ: 'What is the proposed work?', proposed: ['To remain and be repainted', 'To remain and be cleaned', 'To have damaged pieces replaced', 'To be replaced with a new cornice'] },
-  ] },
-]
-
-// ── Front / rear elevation split ─────────────────────────────────────
-// The checklist is answered in two halves; the roof sits with the rear.
 export type Elevation = 'front' | 'rear'
 export const ELEVATIONS: { key: Elevation; label: string }[] = [
   { key: 'front', label: 'Front Elevation' },
   { key: 'rear', label: 'Rear Elevation' },
 ]
-const REAR_IDS = new Set(['rearWall', 'rearEllWall', 'rearSteps', 'fence', 'roof'])
-export const elevationOf = (el: ChapElement): Elevation => REAR_IDS.has(el.id) ? 'rear' : 'front'
-
-/** One elevation's categories, holding only the elements asked on this property. */
-export function elevationItems(answers: Record<string, string>, elev: Elevation): ChapItem[] {
-  return CHAP_ITEMS
-    .map(it => ({ ...it, elements: it.elements.filter(el => elevationOf(el) === elev && chapVisible(answers, el)) }))
-    .filter(it => it.elements.length > 0)
-}
-
-export interface ChapRow { item: string; element: string; material: string; existing: string; proposed: string }
 
 /**
- * Proposed-work options for an element. Walls depend on the material:
- * null = material not chosen yet (ask for it first); an "Others" material
- * gets every option from all materials.
+ * A work option: what the surveyor taps, and the spec note it writes. `{m}`
+ * in the spec is replaced by the chosen material (upper-cased).
  */
-export function proposedOptions(el: ChapElement, material: string | undefined): string[] | null {
-  if (!el.proposedBy) return el.proposed
-  if (!material) return null
-  return el.proposedBy[material] ?? [...new Set(Object.values(el.proposedBy).flat())]
+export interface ChapWork { label: string; spec: string }
+
+export interface ChapElement {
+  id: string
+  label: string
+  elevation: Elevation
+  presenceQ?: string             // asked first ("Is there a rear bump-out?"); "No" skips the rest
+  material?: string[]            // asked before the work; feeds {m} in the spec
+  work: ChapWork[]
+  multi?: boolean                // several work options can apply (each becomes a note)
+  /** Typed "Other" work becomes `${otherPrefix} ${text}` in the spec. */
+  otherPrefix: string
+  extra?: { label: string; showWhen: string }   // numeric follow-up when a work option is picked
 }
 
-/** The picked option(s) for one question (multi-select answers are split). */
-export function chapPicks(answers: Record<string, string>, id: string, kind: ChapKind): string[] {
-  const v = answers[`${id}.${kind}`]
+const w = (label: string, spec: string): ChapWork => ({ label, spec })
+
+// Ordered as the callouts read on the drawings: top of the building down.
+export const CHAP_ELEMENTS: ChapElement[] = [
+  // ── Front elevation ──────────────────────────────────────────────
+  { id: 'cornice', label: 'Cornice', elevation: 'front', otherPrefix: 'CORNICE:',
+    work: [
+      w('To remain', 'EXISTING CORNICE TO REMAIN'),
+      w('To remain, damaged pieces to be replaced', 'EXISTING CORNICE TO REMAIN. DAMAGED PIECES TO BE REPLACED'),
+      w('To remain and be repainted', 'EXISTING CORNICE TO REMAIN AND BE REPAINTED'),
+      w('New wood cornice', 'NEW WOOD CORNICE'),
+    ] },
+  { id: 'upperWindows', label: 'Upper floor windows', elevation: 'front', otherPrefix: 'UPPER FLOOR WINDOWS:',
+    work: [
+      w('New double-hung wood windows with bullnose', 'NEW DOUBLE HUNG WOOD WINDOWS WITH BULLNOSE'),
+      w('Existing windows to remain', 'EXISTING WINDOWS TO REMAIN'),
+    ] },
+  { id: 'lintels', label: 'Window lintels', elevation: 'front', otherPrefix: 'LINTELS:',
+    material: ['Brick', 'White marble', 'Formstone', 'Concrete'],
+    work: [
+      w('To remain and be cleaned', 'EXISTING {m} LINTEL TO REMAIN AND BE CLEANED'),
+      w('To remain and be repainted', 'EXISTING {m} LINTEL TO REMAIN AND BE REPAINTED'),
+      w('To be repaired', 'EXISTING {m} LINTEL TO BE REPAIRED'),
+    ] },
+  { id: 'sills', label: 'Window sills', elevation: 'front', otherPrefix: 'WINDOW SILLS:',
+    material: ['White marble', 'Concrete', 'Brick', 'Formstone'],
+    work: [
+      w('To remain and be cleaned', 'EXISTING {m} WINDOW SILLS TO REMAIN AND BE CLEANED'),
+      w('To remain and be repainted', 'EXISTING {m} WINDOW SILLS TO REMAIN AND BE REPAINTED'),
+      w('To be repaired', 'EXISTING {m} WINDOW SILLS TO BE REPAIRED'),
+    ] },
+  { id: 'facade', label: 'Facade', elevation: 'front', multi: true, otherPrefix: 'FACADE:',
+    material: ['Brick', 'Formstone'],
+    work: [
+      w('To remain and be cleaned', 'EXISTING {m} FACADE TO REMAIN AND BE CLEANED'),
+      w('To remain, be cleaned and painted', 'EXISTING {m} FACADE TO REMAIN, BE CLEANED AND PAINTED'),
+      w('To be repointed', 'EXISTING {m} FACADE TO BE REPOINTED'),
+      w('To have paint removed and be cleaned', 'EXISTING {m} FACADE TO HAVE PAINT REMOVED AND BE CLEANED'),
+      w('Damaged units to be replaced to match', 'DAMAGED {m} UNITS TO BE REPLACED TO MATCH EXISTING'),
+    ] },
+  { id: 'doorSurround', label: 'Door surround', elevation: 'front', otherPrefix: 'DOOR SURROUND:',
+    work: [
+      w('To remain and be repaired', 'EXISTING DOOR SURROUND TO REMAIN AND BE REPAIRED'),
+      w('To remain and be cleaned', 'EXISTING DOOR SURROUND TO REMAIN AND BE CLEANED'),
+      w('To remain and be painted', 'EXISTING DOOR SURROUND TO REMAIN AND BE PAINTED'),
+      w('New, to match adjacent profile', 'NEW DOOR SURROUND TO MATCH ADJACENT PROFILE'),
+    ] },
+  { id: 'transomWindow', label: 'Transom window', elevation: 'front', otherPrefix: 'TRANSOM WINDOW:',
+    work: [
+      w('Punch glass transom window to remain', 'PUNCH GLASS TRANSOM WINDOW TO REMAIN'),
+      w('To be repaired', 'EXISTING TRANSOM WINDOW TO BE REPAIRED'),
+      w('New transom window', 'NEW TRANSOM WINDOW'),
+    ] },
+  { id: 'transomBars', label: 'Transom bars', elevation: 'front', otherPrefix: 'TRANSOM BARS:',
+    material: ['Wood', 'Metal'],
+    work: [
+      w('To remain', '{m} TRANSOM BARS TO REMAIN'),
+      w('To be repaired', 'EXISTING {m} TRANSOM BARS TO BE REPAIRED'),
+      w('New transom bars', 'NEW {m} TRANSOM BARS'),
+    ] },
+  { id: 'frontDoor', label: 'Front door', elevation: 'front', otherPrefix: 'FRONT DOOR:',
+    work: [
+      w('New 6-panel solid wood door', 'NEW 6-PANEL SOLID WOOD DOOR'),
+      w('Existing door to remain and be repaired', 'EXISTING DOOR TO REMAIN AND BE REPAIRED'),
+    ] },
+  { id: 'firstFloorWindows', label: 'First floor windows', elevation: 'front', multi: true, otherPrefix: 'FIRST FLOOR WINDOWS:',
+    work: [
+      w('New double-hung wood windows with bullnose', 'NEW DOUBLE HUNG WOOD WINDOWS WITH BULLNOSE'),
+      w('To revert to original openings', 'FIRST FLOOR WINDOWS TO REVERT TO ORIGINAL OPENINGS'),
+      w('Existing windows to remain', 'EXISTING FIRST FLOOR WINDOWS TO REMAIN'),
+    ] },
+  { id: 'handrail', label: 'Handrail', elevation: 'front', otherPrefix: 'HANDRAIL:',
+    material: ['Metal', 'Wood'],
+    work: [
+      w('To remain', '{m} HANDRAIL TO REMAIN'),
+      w('To remain and be painted', '{m} HANDRAIL TO REMAIN AND BE PAINTED'),
+      w('New handrail', 'NEW {m} HANDRAIL'),
+    ] },
+  { id: 'frontStairs', label: 'Front stairs', elevation: 'front', otherPrefix: 'FRONT STAIRS:',
+    material: ['White marble', 'Concrete'],
+    work: [
+      w('To remain, guard per code', 'EXISTING {m} STAIRS TO REMAIN, GUARD PER CODE'),
+      w('To remain and be cleaned', 'EXISTING {m} STAIRS TO REMAIN AND BE CLEANED'),
+      w('To be repaired', 'EXISTING {m} STAIRS TO BE REPAIRED'),
+      w('New stairs', 'NEW {m} STAIRS'),
+    ] },
+  { id: 'waterTable', label: 'Water table', elevation: 'front', otherPrefix: 'WATER TABLE:',
+    presenceQ: 'Is there a water table?',
+    material: ['White marble', 'Brick', 'Formstone', 'Concrete'],
+    work: [
+      w('To remain and be cleaned', 'EXISTING {m} WATER TABLE TO REMAIN AND BE CLEANED'),
+      w('To be repaired', 'EXISTING {m} WATER TABLE TO BE REPAIRED'),
+    ] },
+  { id: 'basementWindows', label: 'Basement windows', elevation: 'front', otherPrefix: 'BASEMENT WINDOWS:',
+    presenceQ: 'Are there basement windows?',
+    work: [
+      w('New fixed-pane wood windows with bullnose', 'NEW FIXED PANE BASEMENT WOOD WINDOWS WITH BULLNOSE'),
+      w('Existing windows to remain', 'EXISTING BASEMENT WINDOWS TO REMAIN'),
+      w('Openings to be infilled', 'BASEMENT WINDOW OPENINGS TO BE INFILLED'),
+    ] },
+
+  // ── Rear elevation ───────────────────────────────────────────────
+  { id: 'roofDeck', label: 'Roof deck', elevation: 'rear', otherPrefix: 'ROOF DECK:',
+    presenceQ: 'Is there a roof deck?',
+    work: [
+      w('New roof deck', 'NEW ROOF DECK'),
+      w('Existing roof deck to remain', 'EXISTING ROOF DECK TO REMAIN'),
+    ] },
+  { id: 'roofTerrace', label: '3rd floor roof terrace', elevation: 'rear', multi: true, otherPrefix: 'ROOF TERRACE:',
+    presenceQ: 'Is there a 3rd floor roof terrace?',
+    work: [
+      w('New 3rd floor roof terrace', '3RD FLOOR ROOF TERRACE'),
+      w('New stairs and railings', 'NEW STAIRS AND RAILINGS'),
+    ] },
+  { id: 'rearWindows', label: 'Rear windows', elevation: 'rear', otherPrefix: 'REAR WINDOWS:',
+    work: [
+      w('New double-hung vinyl windows', 'NEW DOUBLE HUNG VINYL WINDOWS'),
+      w('New double-hung wood windows', 'NEW DOUBLE HUNG WOOD WINDOWS'),
+      w('Existing windows to remain', 'EXISTING REAR WINDOWS TO REMAIN'),
+    ] },
+  { id: 'rearDoor', label: 'Rear doors', elevation: 'rear', otherPrefix: 'REAR DOOR:',
+    work: [
+      w('New 6-panel metal door', 'NEW 6-PANEL METAL DOOR'),
+      w('Existing door to remain', 'EXISTING REAR DOOR TO REMAIN'),
+    ] },
+  { id: 'rearWall', label: 'Rear wall', elevation: 'rear', otherPrefix: 'REAR WALL:',
+    material: ['Brick', 'Stucco'],
+    work: [
+      w('To be rebuilt on existing footprint, Hardie Plank siding',
+        'REAR WALL TO BE REBUILT ON EXISTING FOOTPRINT. FINISH EXTERIOR WITH HARDIE PLANK FIBER-CEMENT SIDING'),
+      w('To remain and be repointed', 'EXISTING {m} REAR WALL TO REMAIN AND BE REPOINTED'),
+      w('To remain, be reworked and refinished', 'EXISTING {m} REAR WALL TO REMAIN, BE REWORKED AND REFINISHED'),
+    ] },
+  { id: 'rearBumpout', label: 'Rear bump-out', elevation: 'rear', otherPrefix: 'REAR BUMP-OUT:',
+    presenceQ: 'Is there a rear bump-out?',
+    material: ['Brick', 'Stucco'],
+    work: [
+      w('To be demolished and rebuilt on existing footprint, Hardie Plank siding',
+        'EXISTING REAR WALL BUMP-OUT TO BE DEMOLISHED AND REBUILT ON EXISTING FOOTPRINT. FINISH EXTERIOR WITH HARDIE PLANK CEMENT SIDING'),
+      w('To remain and be repointed', 'EXISTING {m} REAR BUMP-OUT TO REMAIN AND BE REPOINTED'),
+      w('To be demolished', 'EXISTING REAR BUMP-OUT TO BE DEMOLISHED'),
+    ] },
+  { id: 'rearSteps', label: 'Rear steps', elevation: 'rear', otherPrefix: 'REAR STEPS:',
+    extra: { label: 'Number of steps', showWhen: 'New concrete steps' },
+    work: [
+      w('New concrete steps', 'NEW CONCRETE STEPS'),
+      w('Existing steps to remain', 'EXISTING REAR STEPS TO REMAIN'),
+    ] },
+]
+
+export const elevationElements = (elev: Elevation) => CHAP_ELEMENTS.filter(el => el.elevation === elev)
+
+// ── Answers ──────────────────────────────────────────────────────────
+type Answers = Record<string, string>
+
+/** The picked option(s) for a key (multi-select answers are split). */
+export function chapPicks(answers: Answers, key: string): string[] {
+  const v = answers[key]
   return v ? v.split(MULTI_SEP) : []
 }
 
-/** Toggle one option of a multi-select question, honouring exclusive options. */
-export function togglePick(picks: string[], opt: string, exclusive: string[] = []): string[] {
-  if (picks.includes(opt)) return picks.filter(p => p !== opt)
-  if (exclusive.includes(opt)) return [opt]
-  return [...picks.filter(p => !exclusive.includes(p)), opt]
+/** The element isn't on this property ("Is there a roof deck?" → No). */
+export const chapAbsent = (a: Answers, el: ChapElement) => !!el.presenceQ && a[`${el.id}.present`] === 'No'
+
+/** Everything this element asks has an answer (or it isn't there). */
+export function chapElementDone(a: Answers, el: ChapElement): boolean {
+  if (el.presenceQ && !a[`${el.id}.present`]) return false
+  if (chapAbsent(a, el)) return true
+  return (!el.material || !!a[`${el.id}.material`]) && !!a[`${el.id}.work`]
 }
 
-/** The answer for one question as it should read: the option(s), with "Other: <typed>". */
-export function chapAnswer(answers: Record<string, string>, id: string, kind: ChapKind): string {
-  const typed = answers[`${id}.${kind}Other`]?.trim()
-  return chapPicks(answers, id, kind).map(p => p !== OTHER ? p : typed ? `Other: ${typed}` : 'Other').join(', ')
+/** The spec notes this element writes, in callout form. */
+export function elementSpecNotes(a: Answers, el: ChapElement): string[] {
+  if (chapAbsent(a, el)) return []
+  const matPick = a[`${el.id}.material`]
+  const mat = (matPick === OTHER ? a[`${el.id}.materialOther`]?.trim() ?? '' : matPick ?? '').toUpperCase()
+  const extra = a[`${el.id}.extra`]?.trim()
+  return chapPicks(a, `${el.id}.work`).flatMap(pick => {
+    if (pick === OTHER) {
+      const typed = a[`${el.id}.workOther`]?.trim()
+      return typed ? [`${el.otherPrefix} ${typed.toUpperCase()}`] : []
+    }
+    const opt = el.work.find(o => o.label === pick)
+    if (!opt) return []
+    let note = opt.spec.replace('{m} ', mat ? `${mat} ` : '').replace(' {m}', mat ? ` ${mat}` : '')
+    if (el.extra && extra && pick === el.extra.showWhen) note += ` (${extra})`
+    return [note]
+  })
 }
 
-/** Asked on this property (e.g. rear/side windows only when there's a side wall). */
-export function chapVisible(answers: Record<string, string>, el: ChapElement): boolean {
-  return !el.showIf || answers[`${el.showIf.id}.present`] === el.showIf.present
-}
+export interface ChapSpec { elevation: Elevation; element: string; note: string }
 
-/** The wall doesn't exist on this property ("Is there a side wall?" → No). */
-export function chapAbsent(answers: Record<string, string>, el: ChapElement): boolean {
-  return !!el.presenceQ && answers[`${el.id}.present`] === 'No'
-}
-
-/**
- * Existing conditions meaning there's nothing there to identify a material
- * on — picking one of these skips the material question.
- */
-const NO_MATERIAL = new Set(['Door missing', 'Opening only (no door)', 'No opening', 'Opening only (no window)',
-  'Opening only (no glass or bar)', 'No transom', 'Infilled', 'No window', 'No handrail', 'No steps', 'No fence', 'Missing', 'Opening only (no glass)', 'No transom window'])
-
-/** The material question applies: the element has one and its condition isn't "nothing there". */
-export function materialAsked(answers: Record<string, string>, el: ChapElement): boolean {
-  if (!el.material) return false
-  const picks = chapPicks(answers, el.id, 'existing')
-  return !(picks.length > 0 && picks.every(p => NO_MATERIAL.has(p)))
-}
-
-/** Every question for an element has an answer (or it was marked as not present). */
-export function chapElementDone(answers: Record<string, string>, el: ChapElement): boolean {
-  if (el.presenceQ && !answers[`${el.id}.present`]) return false
-  if (chapAbsent(answers, el)) return true
-  return (!materialAsked(answers, el) || !!answers[`${el.id}.material`]) && (!el.existing || !!answers[`${el.id}.existing`]) && !!answers[`${el.id}.proposed`]
-}
-
-/** One row per element that has any answer, for the PDF / Excel export. */
-export function chapRows(answers: Record<string, string> | undefined): ChapRow[] {
+/** Every spec note, front elevation first, in drawing order. */
+export function chapSpecNotes(answers: Answers | undefined): ChapSpec[] {
   if (!answers) return []
-  const rows: ChapRow[] = []
-  for (const { key, label } of ELEVATIONS) elevationItems(answers, key).forEach((item, i) => item.elements.forEach(el => {
-    const itemLabel = `${label.replace(' Elevation', '')} · ${i + 1}. ${item.title}`
-    if (chapAbsent(answers, el)) {
-      rows.push({ item: itemLabel, element: el.label ?? item.title, material: '—', existing: `None (no ${(el.label ?? item.title).toLowerCase()})`, proposed: '—' })
-      return
-    }
-    const mat = materialAsked(answers, el) ? chapAnswer(answers, el.id, 'material') : ''
-    const ex = chapAnswer(answers, el.id, 'existing')
-    let pr = chapAnswer(answers, el.id, 'proposed')
-    const extra = answers[`${el.id}.extra`]?.trim()
-    if (el.extra && extra && (!el.extra.showWhen || answers[`${el.id}.proposed`] === el.extra.showWhen)) {
-      pr = `${pr || '—'} (${el.extra.label.toLowerCase()}: ${extra})`
-    }
-    if (!mat && !ex && !pr) return
-    rows.push({ item: itemLabel, element: el.label ?? item.title, material: mat || '—', existing: ex || '—', proposed: pr || '—' })
-  }))
-  return rows
+  return CHAP_ELEMENTS.flatMap(el => elementSpecNotes(answers, el).map(note => ({ elevation: el.elevation, element: el.label, note })))
 }

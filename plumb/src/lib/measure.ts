@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx'
 import type { Survey } from '@/types/survey'
 import { floorData, floorKeysFor, FLOOR_LABEL, ftInToInches, ftInLabel } from '@/types/survey'
-import { chapRows } from '@/lib/chap'
+import { chapSpecNotes, ELEVATIONS } from '@/lib/chap'
 import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary, rearWallSummary, heightLabel, basementLabel, floorFeatureRows } from '@/lib/area'
 
 /** Build the .xlsx workbook: a Summary sheet + a Measurements sheet. */
@@ -74,14 +74,15 @@ export function buildWorkbook(survey: Survey): XLSX.WorkBook {
   ws3['!cols'] = [{ wch: 10 }, { wch: 22 }, { wch: 26 }, { wch: 26 }]
   XLSX.utils.book_append_sheet(wb, ws3, 'Interior Features')
 
-  // ── CHAP Site Verification sheet (answered elements only) ──
-  const chap = chapRows(survey.chapAnswers)
+  // ── CHAP Site Verification sheet: the elevation spec callouts ──
+  const chap = chapSpecNotes(survey.chapAnswers)
   if (chap.length) {
+    const elevLabel = (k: string) => ELEVATIONS.find(e => e.key === k)?.label ?? k
     const wsC = XLSX.utils.aoa_to_sheet([
-      ['Item', 'Element', 'Existing material', 'Existing condition', 'Proposed work'],
-      ...chap.map(r => [r.item, r.element, r.material, r.existing, r.proposed]),
+      ['Elevation', 'Element', 'Spec note'],
+      ...chap.map(r => [elevLabel(r.elevation), r.element, r.note]),
     ])
-    wsC['!cols'] = [{ wch: 18 }, { wch: 20 }, { wch: 18 }, { wch: 30 }, { wch: 40 }]
+    wsC['!cols'] = [{ wch: 16 }, { wch: 22 }, { wch: 90 }]
     XLSX.utils.book_append_sheet(wb, wsC, 'CHAP Verification')
   }
 

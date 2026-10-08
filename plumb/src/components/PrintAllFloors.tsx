@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { chapRows } from '@/lib/chap'
+import { chapSpecNotes, ELEVATIONS } from '@/lib/chap'
 import type { Survey, FloorKey, FloorData, FtIn, Opening, OpeningDim } from '@/types/survey'
 import { FLOOR_LABEL, floorData, floorKeysFor, ftInLabel, photoList, defaultOpeningDims, defaultTransomDim, inchesToFtIn, windowSillIn, wallPhotoList } from '@/types/survey'
 import { upperWindowDimsFor } from '@/lib/openingPresets'
@@ -353,11 +353,11 @@ function AppendixPage({ survey }: { survey: Survey }) {
   )
 }
 
-// CHAP Site Verification — existing condition vs. proposed work, one row per
-// answered element (unanswered ones are left out).
+// CHAP Site Verification — the spec callouts for each elevation drawing,
+// numbered in drawing order (top of the building down).
 function ChapPage({ survey }: { survey: Survey }) {
-  const rows = chapRows(survey.chapAnswers)
-  if (!rows.length) return null
+  const specs = chapSpecNotes(survey.chapAnswers)
+  if (!specs.length) return null
   return (
     <section className="print-page">
       <div className="print-page-head">
@@ -365,17 +365,23 @@ function ChapPage({ survey }: { survey: Survey }) {
         <span className="print-addr-sm">{survey.address || 'Property Survey'}</span>
       </div>
       <h2 className="print-floor-title">CHAP Site Verification</h2>
-      <table className="print-opening-table">
-        <thead><tr><th>Item</th><th>Element</th><th>Existing material</th><th>Existing condition</th><th>Proposed work</th></tr></thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i}>
-              <td className="print-feature-label">{i === 0 || rows[i - 1].item !== r.item ? r.item : ''}</td>
-              <td>{r.element}</td><td>{r.material}</td><td>{r.existing}</td><td>{r.proposed}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {ELEVATIONS.map(({ key, label }) => {
+        const rows = specs.filter(sp => sp.elevation === key)
+        if (!rows.length) return null
+        return (
+          <div key={key}>
+            <h3 className="print-section-label">{label} — spec notes</h3>
+            <table className="print-opening-table">
+              <thead><tr><th>#</th><th>Element</th><th>Spec note</th></tr></thead>
+              <tbody>
+                {rows.map((r, i) => (
+                  <tr key={i}><td>{i + 1}</td><td className="print-feature-label">{r.element}</td><td>{r.note}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      })}
     </section>
   )
 }
