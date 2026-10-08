@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
-import { CHAP_ITEMS, OTHER, MULTI_SEP, chapElementDone as done, chapAbsent, chapPicks, togglePick } from '@/lib/chap'
+import { CHAP_ITEMS, OTHER, MULTI_SEP, chapElementDone as done, chapAbsent, chapPicks, togglePick, proposedOptions } from '@/lib/chap'
 import type { ChapElement, ChapKind } from '@/lib/chap'
 import { cn } from '@/lib/utils'
 
@@ -94,6 +94,12 @@ function ElementBlock({ el }: { el: ChapElement }) {
     const onToggle = (opt: string) => {
       const next = multi ? togglePick(picks, opt, el.exclusive) : picks.includes(opt) ? [] : [opt]
       setChapAnswer(key(kind), next.length ? next.join(MULTI_SEP) : undefined)
+      // New material → drop proposed picks that don't apply to it.
+      if (kind === 'material' && el.proposedBy) {
+        const fits = proposedOptions(el, next[0]) ?? []
+        const kept = chapPicks(answers, el.id, 'proposed').filter(p => p === OTHER || fits.includes(p))
+        setChapAnswer(key('proposed'), kept.length ? kept.join(MULTI_SEP) : undefined)
+      }
     }
     return (
       <Choice kind={kind} question={question} options={options} picks={picks} multi={multi}
@@ -118,7 +124,17 @@ function ElementBlock({ el }: { el: ChapElement }) {
       {/* Walls ask material first, then condition, then proposed work. */}
       {asked && el.material && q('material', el.materialQ ?? '', el.material)}
       {asked && q('existing', el.existingQ, el.existing)}
-      {asked && q('proposed', el.proposedQ, el.proposed)}
+      {asked && (() => {
+        const opts = proposedOptions(el, chapPicks(answers, el.id, 'material')[0])
+        return opts ? q('proposed', el.proposedQ, opts) : (
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-500">Proposed work</span>
+            <p className="mt-1.5 text-xs text-neutral-400 rounded-lg border border-dashed border-neutral-200 px-3 py-2.5">
+              Choose the material first — the proposed work depends on it.
+            </p>
+          </div>
+        )
+      })()}
       {asked && showExtra && (
         <label className="flex items-center justify-between gap-3 rounded-lg bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-700">
           {el.extra!.label}

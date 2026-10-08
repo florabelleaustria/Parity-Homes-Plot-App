@@ -25,7 +25,8 @@ export interface ChapElement {
   existingQ: string
   existing: string[]
   proposedQ: string
-  proposed: string[]
+  proposed: string[]             // every proposed option (shown for an "Others" material)
+  proposedBy?: Record<string, string[]>  // walls: the proposed work that fits each material
   extra?: { label: string; showWhen?: string }   // numeric follow-up; showWhen = a proposed option
 }
 
@@ -36,21 +37,38 @@ export const CHAP_ITEMS: ChapItem[] = [
     { id: 'frontFacade', label: 'Front facade', multi: true, exclusive: ['Sound', 'Clean only'],
       materialQ: 'What is the front facade material?', material: ['Brick', 'Formstone'],
       existingQ: 'What is the existing condition?', existing: ['Sound', 'Painted', 'Deteriorated mortar', 'Damaged / missing units (some areas)'],
-      proposedQ: 'What is the proposed work?', proposed: ['Clean only', 'Repoint', 'Repair and match new units', 'Paint removal and clean', 'Repaint'] },
+      proposedQ: 'What is the proposed work?', proposed: [],
+      proposedBy: {
+        Brick: ['Clean only', 'Repoint', 'Repair and match new units', 'Paint removal and clean', 'Repaint'],
+        Formstone: ['Clean only', 'Repair formstone', 'Remove formstone and restore brick', 'Repaint'],
+      } },
     { id: 'sideWall', label: 'Side wall', multi: true, exclusive: ['Sound', 'Clean only'],
       presenceQ: 'Is there a side wall?',
       materialQ: 'What is the side wall material?', material: ['Brick', 'Formstone', 'Stucco'],
       existingQ: 'What is the existing condition?', existing: ['Sound', 'Painted', 'Deteriorated mortar', 'Damaged / missing units (some areas)', 'Partially collapsed'],
-      proposedQ: 'What is the proposed work?', proposed: ['Clean only', 'Repoint', 'Repaint', 'Paint removal and clean', 'Rebuild missing section'] },
+      proposedQ: 'What is the proposed work?', proposed: [],
+      proposedBy: {
+        Brick: ['Clean only', 'Repoint', 'Repaint', 'Paint removal and clean', 'Rebuild missing section'],
+        Formstone: ['Clean only', 'Repair formstone', 'Remove formstone and restore brick', 'Repaint'],
+        Stucco: ['Rework and refinish stucco', 'Repaint'],
+      } },
     { id: 'rearWall', label: 'Rear wall', multi: true, exclusive: ['Sound'],
       materialQ: 'What is the rear wall material?', material: ['Brick', 'Stucco'],
       existingQ: 'What is the existing condition?', existing: ['Sound', 'Deteriorated mortar', 'Damaged / cracked', 'Collapsed / structurally unsound'],
-      proposedQ: 'What is the proposed work?', proposed: ['Repoint', 'Refinish stucco', 'Rebuild as new wall with Hardie Plank siding'] },
+      proposedQ: 'What is the proposed work?', proposed: [],
+      proposedBy: {
+        Brick: ['Repoint', 'Repaint', 'Rebuild as new wall with Hardie Plank siding'],
+        Stucco: ['Rework and refinish stucco', 'Rebuild as new wall with Hardie Plank siding'],
+      } },
     { id: 'rearEllWall', label: 'Rear ell wall', multi: true, exclusive: ['Sound'],
       presenceQ: 'Is there a rear ell wall?',
       materialQ: 'What is the rear ell wall material?', material: ['Brick', 'Stucco'],
       existingQ: 'What is the existing condition?', existing: ['Sound', 'Deteriorated mortar', 'Damaged / cracked', 'Collapsed / structurally unsound'],
-      proposedQ: 'What is the proposed work?', proposed: ['Retain', 'Repoint', 'Refinish stucco', 'Rebuild as new wall with Hardie Plank siding', 'Demolish'] },
+      proposedQ: 'What is the proposed work?', proposed: [],
+      proposedBy: {
+        Brick: ['Retain', 'Repoint', 'Rebuild as new wall with Hardie Plank siding', 'Demolish'],
+        Stucco: ['Retain', 'Rework and refinish stucco', 'Rebuild as new wall with Hardie Plank siding', 'Demolish'],
+      } },
   ] },
   { title: 'Doors', elements: [
     { id: 'frontDoor', label: 'Front door',
@@ -109,6 +127,17 @@ export const CHAP_ITEMS: ChapItem[] = [
 ]
 
 export interface ChapRow { item: string; element: string; material: string; existing: string; proposed: string }
+
+/**
+ * Proposed-work options for an element. Walls depend on the material:
+ * null = material not chosen yet (ask for it first); an "Others" material
+ * gets every option from all materials.
+ */
+export function proposedOptions(el: ChapElement, material: string | undefined): string[] | null {
+  if (!el.proposedBy) return el.proposed
+  if (!material) return null
+  return el.proposedBy[material] ?? [...new Set(Object.values(el.proposedBy).flat())]
+}
 
 /** The picked option(s) for one question (multi-select answers are split). */
 export function chapPicks(answers: Record<string, string>, id: string, kind: ChapKind): string[] {
