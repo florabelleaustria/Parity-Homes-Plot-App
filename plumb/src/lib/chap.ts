@@ -41,9 +41,9 @@ export const CHAP_ITEMS: ChapItem[] = [
       existingQ: 'What is the existing condition?', existing: ['Good condition', 'Painted', 'Deteriorated mortar joints', 'Damaged or missing units in places'],
       proposedQ: 'What is the proposed work?', proposed: [],
       proposedBy: {
-        Brick: ['Brick facade to remain and be cleaned', 'Brick facade to remain, be cleaned and painted',
+        Brick: ['To remain and be cleaned', 'To remain, be cleaned and painted',
           'Repoint mortar joints', 'Repair with matching units', 'Remove paint and clean'],
-        Formstone: ['Formstone facade to remain and be cleaned', 'Formstone facade to remain, be cleaned and painted',
+        Formstone: ['To remain and be cleaned', 'To remain, be cleaned and painted',
           'Repair formstone', 'Remove formstone and restore brick'],
       } },
     { id: 'rearWall', label: 'Rear wall', multi: true, materialFirst: true,
