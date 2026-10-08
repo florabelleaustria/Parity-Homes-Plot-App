@@ -181,11 +181,25 @@ export function chapAbsent(answers: Record<string, string>, el: ChapElement): bo
   return !!el.presenceQ && answers[`${el.id}.present`] === 'No'
 }
 
+/**
+ * Existing conditions meaning there's nothing there to identify a material
+ * on — picking one of these skips the material question.
+ */
+const NO_MATERIAL = new Set(['None', 'Missing', 'No opening', 'Opening only', 'Opening only, no glass/bar',
+  'No transom opening', 'Infilled', 'Opening only / missing'])
+
+/** The material question applies: the element has one and its condition isn't "nothing there". */
+export function materialAsked(answers: Record<string, string>, el: ChapElement): boolean {
+  if (!el.material) return false
+  const picks = chapPicks(answers, el.id, 'existing')
+  return !(picks.length > 0 && picks.every(p => NO_MATERIAL.has(p)))
+}
+
 /** Every question for an element has an answer (or it was marked as not present). */
 export function chapElementDone(answers: Record<string, string>, el: ChapElement): boolean {
   if (el.presenceQ && !answers[`${el.id}.present`]) return false
   if (chapAbsent(answers, el)) return true
-  return (!el.material || !!answers[`${el.id}.material`]) && !!answers[`${el.id}.existing`] && !!answers[`${el.id}.proposed`]
+  return (!materialAsked(answers, el) || !!answers[`${el.id}.material`]) && !!answers[`${el.id}.existing`] && !!answers[`${el.id}.proposed`]
 }
 
 /** One row per element that has any answer, for the PDF / Excel export. */
@@ -198,7 +212,7 @@ export function chapRows(answers: Record<string, string> | undefined): ChapRow[]
       rows.push({ item: `${i + 1}. ${item.title}`, element: el.label ?? item.title, material: '—', existing: `None (no ${(el.label ?? item.title).toLowerCase()})`, proposed: '—' })
       return
     }
-    const mat = chapAnswer(answers, el.id, 'material')
+    const mat = materialAsked(answers, el) ? chapAnswer(answers, el.id, 'material') : ''
     const ex = chapAnswer(answers, el.id, 'existing')
     let pr = chapAnswer(answers, el.id, 'proposed')
     const extra = answers[`${el.id}.extra`]?.trim()

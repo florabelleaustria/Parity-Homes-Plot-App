@@ -1,6 +1,6 @@
 import { Check } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
-import { CHAP_ITEMS, OTHER, MULTI_SEP, chapElementDone as done, chapAbsent, chapPicks, togglePick, proposedOptions, chapVisible } from '@/lib/chap'
+import { CHAP_ITEMS, OTHER, MULTI_SEP, chapElementDone as done, chapAbsent, chapPicks, togglePick, proposedOptions, chapVisible, materialAsked } from '@/lib/chap'
 import type { ChapElement, ChapKind } from '@/lib/chap'
 import { cn } from '@/lib/utils'
 
@@ -120,9 +120,10 @@ function ElementBlock({ el }: { el: ChapElement }) {
         <Presence question={el.presenceQ} value={answers[key('present')]}
           onPick={v => setChapAnswer(key('present'), v)} />
       )}
-      {/* Walls ask material first, then condition, then proposed work. */}
-      {asked && el.material && q('material', el.materialQ ?? '', el.material)}
+      {/* Condition first (once it's there, the material can be identified),
+          then material — skipped when nothing's there — then proposed work. */}
       {asked && q('existing', el.existingQ, el.existing)}
+      {asked && materialAsked(answers, el) && q('material', el.materialQ ?? '', el.material!)}
       {asked && (() => {
         const opts = proposedOptions(el, chapPicks(answers, el.id, 'material')[0])
         return opts ? q('proposed', el.proposedQ, opts) : (
@@ -157,7 +158,7 @@ export function StepChap() {
     <div className="flex flex-col gap-4">
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">CHAP Site Verification</h2>
-        <p className="text-sm text-neutral-500 mt-0.5">For each exterior element: the material, its existing condition, then the proposed work.</p>
+        <p className="text-sm text-neutral-500 mt-0.5">For each exterior element: its existing condition, the material, then the proposed work.</p>
         <div className="mt-3 flex items-center gap-3">
           <div className="flex-1 h-1.5 rounded-full bg-neutral-200 overflow-hidden">
             <div className="h-full bg-plot-500 rounded-full transition-all" style={{ width: `${(answered / total) * 100}%` }} />
