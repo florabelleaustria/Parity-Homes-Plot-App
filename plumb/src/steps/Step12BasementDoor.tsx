@@ -110,7 +110,7 @@ export function Step12BasementDoor() {
       {/* Static plan preview — fitted so it reads large without zooming */}
       <FloorPlanSVG fd={fd} fit />
 
-      {/* Basement height (asks floor-to-floor / floor-to-ceiling / no flooring first) + photos */}
+      {/* Basement height (asks floor-to-floor / floor-to-ceiling / not applicable first) + photos */}
       <HeightFields floor="basement" aboveLabel="1st Floor finish floor" />
       <FloorPhotos floor="basement" />
 

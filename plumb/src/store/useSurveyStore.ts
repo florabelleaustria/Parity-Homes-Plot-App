@@ -125,6 +125,7 @@ interface SurveyStore {
   setStepNote: (key: string, patch: Partial<StepNote>) => void
   setCeilingHeight: (floor: FloorKey, v: FtIn) => void
   setHeightMode: (floor: FloorKey, mode: HeightMode) => void
+  setHeightNote: (floor: FloorKey, text: string) => void
   setFloorPhotos: (floor: FloorKey, photos: string[]) => void
   setExteriorPhoto: (view: 'facade' | 'rear' | 'side', dataUrl: string | undefined) => void
   setWallPhotos: (wall: 'front' | 'rear', photos: string[]) => void
@@ -392,6 +393,8 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       mutate(s => ({ ...s, ceilingHeights: { ...(s.ceilingHeights ?? {}), [floor]: v } })),
     setHeightMode: (floor, mode) =>
       mutate(s => ({ ...s, heightModes: { ...(s.heightModes ?? {}), [floor]: mode } })),
+    setHeightNote: (floor, text) =>
+      mutate(s => ({ ...s, heightNotes: { ...(s.heightNotes ?? {}), [floor]: text } })),
     setFloorPhotos: (floor, photos) =>
       mutate(s => ({ ...s, floorPhotos: { ...(s.floorPhotos ?? {}), [floor]: photos } })),
     setExteriorPhoto: (view, dataUrl) =>

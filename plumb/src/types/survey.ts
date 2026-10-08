@@ -233,12 +233,17 @@ export function defaultTransomDim(): OpeningDim {
   return { width: { ft: 3, in: 0 }, height: { ft: 1, in: 0 } }
 }
 
-/** How a floor's height was measured — asked before the height is entered. */
+/**
+ * How a floor's height was measured — asked before the height is entered.
+ * 'no-flooring' (key kept for saved surveys) is shown as "Not applicable":
+ * no floor-to-floor or floor-to-ceiling height can be measured, and the
+ * surveyor types what will be done / what to reference instead (heightNotes).
+ */
 export type HeightMode = 'floor-to-floor' | 'floor-to-ceiling' | 'no-flooring'
 export const HEIGHT_MODE_LABEL: Record<HeightMode, string> = {
   'floor-to-floor':   'Floor to floor',
   'floor-to-ceiling': 'Floor to ceiling',
-  'no-flooring':      'No flooring',
+  'no-flooring':      'Not applicable',
 }
 
 /** Basement type: English (full-height, street-facing) or a standard basement. */
@@ -286,6 +291,7 @@ export interface Survey {
   stepNotes?: Record<string, StepNote>
   ceilingHeights?: Partial<Record<FloorKey, FtIn>>   // each floor's measured height (see heightModes for what it spans)
   heightModes?: Partial<Record<FloorKey, HeightMode>> // unset on older surveys = floor to floor
+  heightNotes?: Partial<Record<FloorKey, string>>     // "Not applicable" height: what will be done / the reference used
   floorPhotos?: Partial<Record<FloorKey, string[]>>  // general photos of each floor, taken before finishing it
   exteriorPhotos?: { facade?: string; rear?: string; side?: string }  // legacy single photos — read via wallPhotoList()
   wallPhotos?: { front?: string[]; rear?: string[] }   // Front / Rear Wall screen photos (up to 5 each)

@@ -9,7 +9,7 @@ const STACK: FloorKey[] = ['basement', 'f1', 'f2', 'f3']
 
 /**
  * Last screen of every floor: its height (the surveyor first picks floor to
- * floor, floor to ceiling, or no flooring) and general photos of the floor
+ * floor, floor to ceiling, or not applicable) and general photos of the floor
  * before it's finished. The topmost floor is measured up to the roof.
  */
 export function StepFloorHeight() {

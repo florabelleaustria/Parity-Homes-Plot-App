@@ -18,7 +18,7 @@ import { StepFinal } from '@/steps/StepFinal'
 import { StepChap } from '@/steps/StepChap'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
 import { ArrowLeft, ArrowRight, LogOut } from 'lucide-react'
-import { floorKeysFor, FLOOR_LABEL, ftInToInches, emptyFtIn } from '@/types/survey'
+import { floorKeysFor, FLOOR_LABEL, ftInToInches, emptyFtIn, defaultBasementWindow } from '@/types/survey'
 import type { FloorKey } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
@@ -86,7 +86,7 @@ export function SurveyPage() {
   const answered = (no: boolean | undefined, count: number) => no !== undefined || count > 0
   const ceilingSet = (key: FloorKey) => ftInToInches(survey.ceilingHeights?.[key] ?? emptyFtIn()) > 0
   const heightModeSet = (key: FloorKey) => !!survey.heightModes?.[key]
-  // "No flooring" has nothing to measure, so choosing it completes the height.
+  // "Not applicable" has nothing to measure, so choosing it completes the height.
   const heightDone = (key: FloorKey) => heightModeSet(key) && (survey.heightModes?.[key] === 'no-flooring' || ceilingSet(key))
 
   let stepIncomplete = false
@@ -96,8 +96,9 @@ export function SurveyPage() {
     stepIncomplete = !nameFilled || !addressFilled
     incompleteMessage = 'Enter name & address to continue'
   } else if (onBasement) {
-    const win = survey.basementWindow
-    const winSet = !!win && ftInToInches(win.width) > 0 && ftInToInches(win.height) > 0
+    // The window size is pre-filled with defaults — those count until changed.
+    const win = survey.basementWindow ?? defaultBasementWindow()
+    const winSet = ftInToInches(win.width) > 0 && ftInToInches(win.height) > 0
     stepIncomplete = !winSet || !heightDone('basement')
     incompleteMessage = !winSet ? 'Enter the window size to continue'
       : !heightModeSet('basement') ? 'Choose how the height is measured to continue'

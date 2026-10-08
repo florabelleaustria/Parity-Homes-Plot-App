@@ -7,16 +7,16 @@ import { cn } from '@/lib/utils'
 const MODES: { mode: HeightMode; desc: string }[] = [
   { mode: 'floor-to-floor',   desc: 'Finish floor to the finish floor above' },
   { mode: 'floor-to-ceiling', desc: 'Finish floor to this floor’s ceiling' },
-  { mode: 'no-flooring',      desc: 'The floor has no flooring — no height to enter' },
+  { mode: 'no-flooring',      desc: 'Height can’t be measured — note what to do or reference instead' },
 ]
 
 /**
  * Asks HOW the height will be measured first (floor to floor, floor to
- * ceiling, or no flooring), then reveals the height input for that choice.
+ * ceiling, or not applicable), then reveals the height input for that choice.
  * Shared by every floor's height step and the basement screen.
  */
 export function HeightFields({ floor, aboveLabel }: { floor: FloorKey; aboveLabel: string }) {
-  const { activeSurvey, setCeilingHeight, setHeightMode } = useSurveyStore()
+  const { activeSurvey, setCeilingHeight, setHeightMode, setHeightNote } = useSurveyStore()
   const survey = activeSurvey()
   if (!survey) return null
   const mode = survey.heightModes?.[floor]
@@ -42,6 +42,20 @@ export function HeightFields({ floor, aboveLabel }: { floor: FloorKey; aboveLabe
           </button>
         ))}
       </div>
+      {mode === 'no-flooring' && (
+        <div className="pt-1">
+          <label className="text-sm font-medium text-neutral-700">
+            What will be done, or what's the reference? <span className="font-normal text-neutral-400">(optional)</span>
+          </label>
+          <textarea
+            value={survey.heightNotes?.[floor] ?? ''}
+            onChange={e => setHeightNote(floor, e.target.value)}
+            placeholder="e.g. Use 2nd floor height as reference · verify after demo"
+            rows={2}
+            className="mt-1.5 w-full border border-neutral-300 rounded-xl px-3 py-2.5 text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-plot-300 focus:border-plot-400 transition-all bg-white resize-none"
+          />
+        </div>
+      )}
       {mode && mode !== 'no-flooring' && (
         <div className="pt-1">
           <FtInInput compact label={HEIGHT_MODE_LABEL[mode]} value={value}
