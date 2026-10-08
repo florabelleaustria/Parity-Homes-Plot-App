@@ -16,7 +16,6 @@ function Choice({ kind, question, options, picks, multi, other, onToggle, onOthe
   kind: ChapKind; question: string; options: string[]; picks: string[]; multi: boolean; other?: string
   onToggle: (opt: string) => void; onOther: (text: string) => void
 }) {
-  const proposed = kind === 'proposed'
   // "What is the existing front window type?" → "front window type"; generic
   // questions ("…the proposed work?", "…the existing condition?") get no hint.
   const hint = question.replace(/^What is the (existing |proposed )?/, '').replace(/\?$/, '')
@@ -24,8 +23,7 @@ function Choice({ kind, question, options, picks, multi, other, onToggle, onOthe
   return (
     <div>
       <div className="flex items-baseline gap-2 mb-2">
-        <span className={cn('text-[10px] font-bold uppercase tracking-wider shrink-0',
-          proposed ? 'text-plot-600' : 'text-neutral-500')}>
+        <span className="text-[10px] font-bold uppercase tracking-wider shrink-0 text-neutral-500">
           {KIND_LABEL[kind]}
         </span>
         {multi && <span className="text-xs text-neutral-400">select all that apply</span>}
@@ -37,17 +35,17 @@ function Choice({ kind, question, options, picks, multi, other, onToggle, onOthe
           return (
             <button key={opt} onClick={() => onToggle(opt)}
               className={cn('flex items-center gap-2 text-left px-2.5 py-2 rounded-lg border text-[13px] leading-tight transition-all active:scale-[0.98]',
+                // One selected look for every question (material, condition, work).
                 on
-                  ? proposed ? 'border-plot-500 bg-plot-50 text-plot-800 font-semibold' : 'border-neutral-700 bg-neutral-800 text-white font-semibold'
+                  ? 'border-plot-500 bg-plot-50 text-plot-800 font-semibold'
                   : 'border-neutral-200 bg-white text-neutral-700 hover:border-neutral-300',
                 opt === OTHER && !on && 'border-dashed text-neutral-500')}>
               <span className={cn('h-3.5 w-3.5 shrink-0 border-2 flex items-center justify-center',
                 multi ? 'rounded-[4px]' : 'rounded-full',
-                on ? (proposed ? 'border-plot-500 bg-plot-500' : 'border-white bg-white') : 'border-neutral-300',
-                on && !multi && 'bg-transparent')}>
+                on ? (multi ? 'border-plot-500 bg-plot-500' : 'border-plot-500') : 'border-neutral-300')}>
                 {on && (multi
-                  ? <Check size={9} strokeWidth={4} className={proposed ? 'text-white' : 'text-neutral-800'} />
-                  : <span className={cn('h-1.5 w-1.5 rounded-full', proposed ? 'bg-plot-500' : 'bg-white')} />)}
+                  ? <Check size={9} strokeWidth={4} className="text-white" />
+                  : <span className="h-1.5 w-1.5 rounded-full bg-plot-500" />)}
               </span>
               {opt === OTHER ? 'Others (please indicate)' : opt}
             </button>
