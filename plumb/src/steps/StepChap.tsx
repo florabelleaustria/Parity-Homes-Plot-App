@@ -29,7 +29,8 @@ function Choice({ kind, question, options, picks, multi, other, onToggle, onOthe
         {multi && <span className="text-xs text-neutral-400">select all that apply</span>}
         {!multi && showHint && <span className="text-xs text-neutral-400 truncate">{hint}</span>}
       </div>
-      <div className="grid grid-cols-2 gap-1.5">
+      {/* Long, sentence-like options (e.g. "Brick facade to remain…") read better one per row. */}
+      <div className={cn('grid gap-1.5', options.some(o => o.length > 30) ? 'grid-cols-1' : 'grid-cols-2')}>
         {[...options, OTHER].map(opt => {
           const on = picks.includes(opt)
           return (

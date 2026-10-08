@@ -36,16 +36,20 @@ export interface ChapItem { title: string; elements: ChapElement[] }
 
 export const CHAP_ITEMS: ChapItem[] = [
   { title: 'Walls / Facades', elements: [
-    { id: 'frontFacade', label: 'Front facade', multi: true, materialFirst: true,
-      materialQ: 'What is the front facade material?', material: ['Brick', 'Formstone'],
+    // No material question: each proposed option names the facade (brick or formstone).
+    { id: 'frontFacade', label: 'Front facade', multi: true,
       existingQ: 'What is the existing condition?', existing: ['Good condition', 'Painted', 'Deteriorated mortar joints', 'Damaged or missing units in places'],
-      proposedQ: 'What is the proposed work?', proposed: [],
-      proposedBy: {
-        Brick: ['Brick facade to remain and be cleaned', 'Brick facade to remain, be cleaned and painted',
-          'Repoint mortar joints', 'Repair with matching units', 'Remove paint and clean'],
-        Formstone: ['Formstone facade to remain and be cleaned', 'Formstone facade to remain, be cleaned and painted',
-          'Repair formstone', 'Remove formstone and restore brick'],
-      } },
+      proposedQ: 'What is the proposed work?', proposed: [
+        'Brick facade to remain and be cleaned',
+        'Brick facade to remain, be cleaned and painted',
+        'Brick facade to be repointed',
+        'Brick facade to be repaired with matching units',
+        'Brick facade to have paint removed and be cleaned',
+        'Formstone facade to remain and be cleaned',
+        'Formstone facade to remain, be cleaned and painted',
+        'Formstone facade to be repaired',
+        'Formstone to be removed and brick facade restored',
+      ] },
     { id: 'rearWall', label: 'Rear wall', multi: true, materialFirst: true,
       materialQ: 'What is the rear wall material?', material: ['Brick', 'Stucco'],
       existingQ: 'What is the existing condition?', existing: ['Good condition', 'Deteriorated mortar joints', 'Cracked or damaged', 'Collapsed or structurally unsound'],
