@@ -78,7 +78,7 @@ export function buildWorkbook(survey: Survey): XLSX.WorkBook {
   const chap = chapRows(survey.chapAnswers)
   if (chap.length) {
     const wsC = XLSX.utils.aoa_to_sheet([
-      ['Item', 'Element', 'Material', 'Existing', 'Proposed work'],
+      ['Item', 'Element', 'Existing material', 'Existing condition', 'Proposed work'],
       ...chap.map(r => [r.item, r.element, r.material, r.existing, r.proposed]),
     ])
     wsC['!cols'] = [{ wch: 18 }, { wch: 20 }, { wch: 18 }, { wch: 30 }, { wch: 40 }]

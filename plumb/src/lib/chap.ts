@@ -44,17 +44,7 @@ export const CHAP_ITEMS: ChapItem[] = [
         Brick: ['Clean only', 'Repoint mortar joints', 'Repair with matching units', 'Remove paint and clean', 'Repaint'],
         Formstone: ['Clean only', 'Repair formstone', 'Remove formstone and restore brick', 'Repaint'],
       } },
-    { id: 'sideWall', label: 'Side wall', multi: true,
-      presenceQ: 'Is there a side wall?',
-      materialQ: 'What is the side wall material?', material: ['Brick', 'Formstone', 'Stucco'],
-      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Painted', 'Deteriorated mortar joints', 'Damaged or missing units in places', 'Partially collapsed'],
-      proposedQ: 'What is the proposed work?', proposed: [],
-      proposedBy: {
-        Brick: ['Clean only', 'Repoint mortar joints', 'Repaint', 'Remove paint and clean', 'Rebuild missing section'],
-        Formstone: ['Clean only', 'Repair formstone', 'Remove formstone and restore brick', 'Repaint'],
-        Stucco: ['Rework and refinish stucco', 'Repaint'],
-      } },
-    { id: 'rearWall', label: 'Rear wall', multi: true,
+    { id: 'rearWall', label: 'Rear wall', multi: true, materialFirst: true,
       materialQ: 'What is the rear wall material?', material: ['Brick', 'Stucco'],
       existingQ: 'What is the existing condition?', existing: ['Good condition', 'Deteriorated mortar joints', 'Cracked or damaged', 'Collapsed or structurally unsound'],
       proposedQ: 'What is the proposed work?', proposed: [],
@@ -105,21 +95,19 @@ export const CHAP_ITEMS: ChapItem[] = [
   ] },
   { title: 'Cornice', elements: [
     { id: 'cornice',
-      materialQ: 'What is the cornice material?', material: ['Wood', 'Vinyl or metal'],
       existingQ: 'What is the existing condition?', existing: ['Good condition', 'Damaged', 'Missing'],
       proposedQ: 'What is the proposed work?', proposed: ['Retain', 'Replace damaged pieces', 'Install new wood cornice'] },
   ] },
 ]
 
 // ── Front / rear elevation split ─────────────────────────────────────
-// The checklist is answered in two halves. Side wall sits with the rear (it's
-// seen from the rear yard, and rear/side windows depend on it); roof too.
+// The checklist is answered in two halves; the roof sits with the rear.
 export type Elevation = 'front' | 'rear'
 export const ELEVATIONS: { key: Elevation; label: string }[] = [
   { key: 'front', label: 'Front Elevation' },
   { key: 'rear', label: 'Rear Elevation' },
 ]
-const REAR_IDS = new Set(['sideWall', 'rearWall', 'rearEllWall', 'rearSteps', 'fence', 'roof'])
+const REAR_IDS = new Set(['rearWall', 'rearEllWall', 'rearSteps', 'fence', 'roof'])
 export const elevationOf = (el: ChapElement): Elevation => REAR_IDS.has(el.id) ? 'rear' : 'front'
 
 /** One elevation's categories, holding only the elements asked on this property. */

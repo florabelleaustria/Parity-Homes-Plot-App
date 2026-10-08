@@ -366,7 +366,7 @@ function ChapPage({ survey }: { survey: Survey }) {
       </div>
       <h2 className="print-floor-title">CHAP Site Verification</h2>
       <table className="print-opening-table">
-        <thead><tr><th>Item</th><th>Element</th><th>Material</th><th>Existing</th><th>Proposed work</th></tr></thead>
+        <thead><tr><th>Item</th><th>Element</th><th>Existing material</th><th>Existing condition</th><th>Proposed work</th></tr></thead>
         <tbody>
           {rows.map((r, i) => (
             <tr key={i}>

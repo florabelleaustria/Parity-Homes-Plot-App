@@ -5,7 +5,7 @@ import { OTHER, MULTI_SEP, chapElementDone as done, chapAbsent, chapPicks, toggl
 import type { ChapElement, ChapKind, ChapItem, Elevation } from '@/lib/chap'
 import { cn } from '@/lib/utils'
 
-const KIND_LABEL: Record<ChapKind, string> = { material: 'Material', existing: 'Existing condition', proposed: 'Proposed work' }
+const KIND_LABEL: Record<ChapKind, string> = { material: 'Existing material', existing: 'Existing condition', proposed: 'Proposed work' }
 
 /**
  * One question as an even grid of options (plus "Others", which asks for the
