@@ -72,41 +72,12 @@ export const CHAP_ITEMS: ChapItem[] = [
         Stucco: ['Retain', 'Rework and refinish stucco', 'Rebuild with Hardie Plank siding', 'Demolish'],
       } },
   ] },
-  { title: 'Doors', elements: [
-    { id: 'frontDoor', label: 'Front door',
-      materialQ: 'What is the front door material?', material: ['Wood', 'Metal', 'Fiberglass'],
-      existingQ: 'What is the existing condition?', existing: ['Original door, good condition', 'Door damaged', 'Door missing'],
-      proposedQ: 'What is the proposed work?', proposed: ['Install new 6-panel wood door', 'Repair existing door', 'Retain existing door'] },
-    { id: 'transom', label: 'Transom',
-      materialQ: 'What is the transom material?', material: ['Wood', 'Metal'],
-      existingQ: 'What is the existing condition?', existing: ['Glass and bar in place', 'Opening only (no glass or bar)', 'No transom'],
-      proposedQ: 'What is the proposed work?', proposed: ['Install new transom', 'Retain existing transom', 'No work needed'] },
-    { id: 'doorSurround', label: 'Door surround',
+  // Doors and windows aren't verified here — only the front door surround.
+  { title: 'Door Surround', elements: [
+    { id: 'doorSurround',
       materialQ: 'What is the door surround material?', material: ['Brick', 'Formstone', 'Wood'],
       existingQ: 'What is the existing condition?', existing: ['Good condition', 'Damaged', 'No trace of original arch'],
       proposedQ: 'What is the proposed work?', proposed: ['Clean', 'Repoint mortar joints', 'Paint', "Replicate neighbor's profile"] },
-    { id: 'rearDoor', label: 'Rear door',
-      materialQ: 'What is the rear door material?', material: ['Wood', 'Metal'],
-      existingQ: 'What is the existing condition?', existing: ['Door in place', 'Opening only (no door)', 'No opening'],
-      proposedQ: 'What is the proposed work?', proposed: ['Install new 6-panel metal door', 'Retain existing door'] },
-  ] },
-  { title: 'Windows', elements: [
-    { id: 'frontWindows', label: 'Front windows',
-      materialQ: 'What is the front window material?', material: ['Vinyl', 'Wood'],
-      existingQ: 'What is the existing condition?', existing: ['Window in place', 'Opening only (no window)'],
-      proposedQ: 'What is the proposed work?', proposed: ['Install new double-hung window with bullnose'] },
-    { id: 'basementWindows', label: 'Basement windows',
-      materialQ: 'What is the basement window material?', material: ['Wood', 'Vinyl', 'Glass block'],
-      existingQ: 'What is the existing condition?', existing: ['Window in place', 'Infilled', 'No window'],
-      proposedQ: 'What is the proposed work?', proposed: ['Install new fixed-pane wood window', 'Reopen infilled opening', 'No work needed'] },
-    { id: 'sillsLintels', label: 'Sills / Lintels',
-      materialQ: 'What is the sill and lintel material?', material: ['Marble', 'Concrete', 'Brick', 'Formstone'],
-      existingQ: 'What is the existing condition?', existing: ['Good condition', 'Painted', 'Cracked or damaged'],
-      proposedQ: 'What is the proposed work?', proposed: ['Clean', 'Repaint', 'Repair'] },
-    { id: 'rearSideWindows', label: 'Rear / side windows', showIf: { id: 'sideWall', present: 'Yes' }, extra: { label: 'Count per floor' },
-      materialQ: 'What is the rear and side window material?', material: ['Vinyl', 'Wood'],
-      existingQ: 'What is the existing condition?', existing: ['Window in place', 'Opening only (no window)'],
-      proposedQ: 'What is the proposed work?', proposed: ['Install new vinyl double-hung window', 'Retain existing openings'] },
   ] },
   { title: 'Steps / Yard', elements: [
     { id: 'frontSteps', label: 'Front steps',
@@ -148,7 +119,7 @@ export const ELEVATIONS: { key: Elevation; label: string }[] = [
   { key: 'front', label: 'Front Elevation' },
   { key: 'rear', label: 'Rear Elevation' },
 ]
-const REAR_IDS = new Set(['sideWall', 'rearWall', 'rearEllWall', 'rearDoor', 'rearSideWindows', 'rearSteps', 'fence', 'roof'])
+const REAR_IDS = new Set(['sideWall', 'rearWall', 'rearEllWall', 'rearSteps', 'fence', 'roof'])
 export const elevationOf = (el: ChapElement): Elevation => REAR_IDS.has(el.id) ? 'rear' : 'front'
 
 /** One elevation's categories, holding only the elements asked on this property. */
