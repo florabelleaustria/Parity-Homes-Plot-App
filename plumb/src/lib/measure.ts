@@ -1,6 +1,7 @@
 import * as XLSX from 'xlsx'
 import type { Survey } from '@/types/survey'
 import { floorData, floorKeysFor, FLOOR_LABEL, ftInToInches, ftInLabel } from '@/types/survey'
+import { chapRows } from '@/lib/chap'
 import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary, rearWallSummary, heightLabel, basementLabel, floorFeatureRows } from '@/lib/area'
 
 /** Build the .xlsx workbook: a Summary sheet + a Measurements sheet. */
@@ -72,6 +73,17 @@ export function buildWorkbook(survey: Survey): XLSX.WorkBook {
   const ws3 = XLSX.utils.aoa_to_sheet(featureRows)
   ws3['!cols'] = [{ wch: 10 }, { wch: 22 }, { wch: 26 }, { wch: 26 }]
   XLSX.utils.book_append_sheet(wb, ws3, 'Interior Features')
+
+  // ── CHAP Site Verification sheet (answered elements only) ──
+  const chap = chapRows(survey.chapAnswers)
+  if (chap.length) {
+    const wsC = XLSX.utils.aoa_to_sheet([
+      ['Item', 'Element', 'Existing', 'Proposed work'],
+      ...chap.map(r => [r.item, r.element, r.existing, r.proposed]),
+    ])
+    wsC['!cols'] = [{ wch: 18 }, { wch: 20 }, { wch: 30 }, { wch: 40 }]
+    XLSX.utils.book_append_sheet(wb, wsC, 'CHAP Verification')
+  }
 
   // ── Notes sheet — measured wall gaps + every step's free-text note, every
   // floor — so nothing typed on-site gets left out of the export. ──

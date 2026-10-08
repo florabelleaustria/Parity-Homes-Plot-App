@@ -132,6 +132,7 @@ interface SurveyStore {
   addAttachment: (dataUrl: string) => void
   removeAttachment: (index: number) => void
   setFinalComments: (text: string) => void
+  setChapAnswer: (key: string, value: string | undefined) => void
 
   activeSurvey: () => Survey | undefined
   activeFloorData: () => FloorData | undefined
@@ -407,6 +408,11 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     removeAttachment: (index) =>
       mutate(s => ({ ...s, attachments: (s.attachments ?? []).filter((_, i) => i !== index) })),
     setFinalComments: (text) => mutate(s => ({ ...s, finalComments: text })),
+    setChapAnswer: (key, value) => mutate(s => {
+      const next = { ...(s.chapAnswers ?? {}) }
+      if (value === undefined || value === '') delete next[key]; else next[key] = value
+      return { ...s, chapAnswers: next }
+    }),
     setStepNote: (key, patch) => mutate(s => ({
       ...s,
       stepNotes: {

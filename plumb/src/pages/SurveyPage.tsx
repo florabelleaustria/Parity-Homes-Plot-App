@@ -15,6 +15,7 @@ import { Step12BasementDoor } from '@/steps/Step12BasementDoor'
 import { StepFloorIntro } from '@/steps/StepFloorIntro'
 import { StepFloorHeight } from '@/steps/StepFloorHeight'
 import { StepFinal } from '@/steps/StepFinal'
+import { StepChap } from '@/steps/StepChap'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
 import { ArrowLeft, ArrowRight, LogOut } from 'lucide-react'
 import { floorKeysFor, FLOOR_LABEL, ftInToInches, emptyFtIn } from '@/types/survey'
@@ -23,7 +24,8 @@ import { cn } from '@/lib/utils'
 
 // Step map (1-based, F1):
 //   1 General (setup) · 2 Orient · 3 Outline · 4 Front Door · 5 Rear Door · 6 Side Openings
-//   · 7 Chimney · 8 Staircase · 9 Partitions · 10 Floor-to-floor height · 11 Final
+//   · 7 Chimney · 8 Staircase · 9 Partitions · 10 Floor-to-floor height
+//   then survey-wide: 12 CHAP Site Verification → 11 Final
 // Step 1 is the "General" tab (name/address/structure/layout); Side Openings (6)
 // is F1-only and skipped on flatback. Non-F1 floors open on a plan overview (6).
 const FRONTDOOR_STEP = 4
@@ -35,6 +37,7 @@ const STAIRCASE_STEP = 8
 const PARTITION_STEP = 9
 const HEIGHT_STEP    = 10   // floor-to-floor height — its own screen, per floor
 const FINAL_STEP     = 11
+const CHAP_STEP      = 12   // survey-wide, shown after the last floor and before Final
 
 function StepContent({ step, layout, onAnsweredNo }: { step: number; layout: string; onAnsweredNo: () => void }) {
   if (step === 1)               return <Step1Layout />
@@ -67,6 +70,8 @@ export function SurveyPage() {
   const floorIdx   = keys.indexOf(activeFloor)
   const isLastFloor = floorIdx === keys.length - 1
   const onFinal    = activeStep === FINAL_STEP
+  const onChap     = activeStep === CHAP_STEP
+  const surveyWide = onFinal || onChap   // not tied to any floor
 
   const onBasement = activeFloor === 'basement'
   const isGeneral = isF1 && activeStep === 1   // the "General" setup tab
@@ -132,26 +137,27 @@ export function SurveyPage() {
     incompleteMessage = !heightModeSet(activeFloor) ? 'Choose how the height is measured to continue' : 'Enter the height to continue'
   }
 
-  // Top section tabs: General · 1st · Basement · 2nd · 3rd · Final
-  const SHORT: Record<string, string> = { f1: '1st', basement: 'Basement', f2: '2nd', f3: '3rd' }
+  // Top section tabs: General Info · 1st Floor · Basement · 2nd Floor · 3rd Floor · CHAP · Final
   const navItems = [
-    { key: 'general', label: 'General', active: isGeneral && !onFinal },
+    { key: 'general', label: 'General Info', active: isGeneral && !surveyWide },
     ...keys.map(k => ({
       key: k,
-      label: SHORT[k] ?? k,
-      active: !onFinal && (k === 'f1' ? (isF1 && !isGeneral) : activeFloor === k),
+      label: FLOOR_LABEL[k],
+      active: !surveyWide && (k === 'f1' ? (isF1 && !isGeneral) : activeFloor === k),
       done: !!survey.floorLocked?.[k],
     })),
+    { key: 'chap', label: 'CHAP Verification', active: onChap },
     { key: 'final', label: 'Final', active: onFinal },
   ]
   const goSection = (key: string) => {
     if (key === 'general') { if (!isGeneral) { setFloor('f1'); setStep(1) } }
     else if (key === 'f1') { if (!isF1 || isGeneral) { setFloor('f1'); setStep(layout === 'flatback' ? 3 : 2) } }
+    else if (key === 'chap') { setStep(CHAP_STEP) }
     else if (key === 'final') { setStep(FINAL_STEP) }
     else setFloor(key as FloorKey)
   }
 
-  const canGoBack = onFinal
+  const canGoBack = surveyWide
     ? true
     : isF1
       ? activeStep > 1
@@ -164,11 +170,12 @@ export function SurveyPage() {
   // IS completing the step, so there's nothing to gate and nothing more to show).
   const advance = () => {
     if (onFinal) { completeSurvey(); return }
+    if (onChap) { setStep(FINAL_STEP); return }
     // Basement is a single step — leaving it marks it done, same as any other floor.
     if (onBasement) {
       setFloorLocked('basement', true)
       const next = keys[floorIdx + 1]
-      if (next) setFloor(next); else setStep(FINAL_STEP)
+      if (next) setFloor(next); else setStep(CHAP_STEP)
       return
     }
 
@@ -178,7 +185,7 @@ export function SurveyPage() {
       if (layout === 'flatback' && activeStep === REARDOOR_STEP) { setStep(CHIMNEY_STEP); return }
     }
     // Chimney → Staircase → Partitions → Floor-to-floor height, then next floor
-    // or Final (every floor).
+    // or CHAP Site Verification → Final (every floor).
     if (activeStep < HEIGHT_STEP) { nextStep(); return }
     // Leaving the height step = this floor is done. Mark it saved/complete (data
     // is already persisted continuously — this is a visible checkpoint so the
@@ -186,7 +193,7 @@ export function SurveyPage() {
     setFloorLocked(activeFloor, true)
     const next = keys[floorIdx + 1]
     if (next) setFloor(next)
-    else setStep(FINAL_STEP)
+    else setStep(CHAP_STEP)
   }
 
   const handleNext = () => {
@@ -195,7 +202,8 @@ export function SurveyPage() {
   }
 
   const handlePrev = () => {
-    if (onFinal) {
+    if (onFinal) { setStep(CHAP_STEP); return }
+    if (onChap) {
       // Go back to the last floor's height step (its final per-floor screen)
       setFloor(keys[keys.length - 1])
       setStep(HEIGHT_STEP)
@@ -217,10 +225,12 @@ export function SurveyPage() {
 
   const nextLabel = onFinal
     ? 'Finish Survey'
+    : onChap
+      ? 'Final Details'
     : onBasement
       ? 'Finish Basement'
       : isLastFloor && activeStep === HEIGHT_STEP
-        ? 'Final Details'
+        ? 'CHAP Verification'
         : activeStep === HEIGHT_STEP
           ? `Finish ${FLOOR_LABEL[activeFloor]}`
           : 'Next'
@@ -251,7 +261,7 @@ export function SurveyPage() {
         </div>
       </div>
 
-      {isF1 && !isGeneral && !onFinal && (
+      {isF1 && !isGeneral && !surveyWide && (
         <div className="bg-white border-b border-neutral-100 px-4 py-3 no-print">
           <div className="max-w-2xl mx-auto">
             <StepIndicator
@@ -267,6 +277,8 @@ export function SurveyPage() {
         {onFinal ? (
           // Final step is survey-wide, not per-floor
           <StepFinal />
+        ) : onChap ? (
+          <StepChap />
         ) : isF1 ? (
           <>
             <StepContent step={activeStep} layout={layout} onAnsweredNo={advance} />
@@ -314,8 +326,10 @@ export function SurveyPage() {
               <span className="text-neutral-400">
                 {onFinal
                   ? 'Final Details'
+                  : onChap
+                    ? 'CHAP Site Verification'
                   : isGeneral
-                    ? 'General'
+                    ? 'General Info'
                     : isF1
                       ? '1st Floor'
                       : FLOOR_LABEL[activeFloor]}
@@ -327,7 +341,7 @@ export function SurveyPage() {
             onClick={handleNext}
             disabled={stepIncomplete}
             className={cn(
-              'flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold transition-all shadow-float active:scale-[0.98]',
+              'flex items-center gap-2 px-6 py-2.5 rounded-xl text-sm font-semibold whitespace-nowrap transition-all shadow-float active:scale-[0.98]',
               stepIncomplete
                 ? 'bg-neutral-200 text-neutral-400 cursor-not-allowed shadow-none'
                 : onFinal

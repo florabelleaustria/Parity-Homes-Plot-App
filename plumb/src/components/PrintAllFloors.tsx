@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { chapRows } from '@/lib/chap'
 import type { Survey, FloorKey, FloorData, FtIn, Opening, OpeningDim } from '@/types/survey'
 import { FLOOR_LABEL, floorData, floorKeysFor, ftInLabel, photoList, defaultOpeningDims, defaultTransomDim, inchesToFtIn, windowSillIn, wallPhotoList } from '@/types/survey'
 import { upperWindowDimsFor } from '@/lib/openingPresets'
@@ -352,6 +353,33 @@ function AppendixPage({ survey }: { survey: Survey }) {
   )
 }
 
+// CHAP Site Verification — existing condition vs. proposed work, one row per
+// answered element (unanswered ones are left out).
+function ChapPage({ survey }: { survey: Survey }) {
+  const rows = chapRows(survey.chapAnswers)
+  if (!rows.length) return null
+  return (
+    <section className="print-page">
+      <div className="print-page-head">
+        <span className="print-logo-sm">Plot</span>
+        <span className="print-addr-sm">{survey.address || 'Property Survey'}</span>
+      </div>
+      <h2 className="print-floor-title">CHAP Site Verification</h2>
+      <table className="print-opening-table">
+        <thead><tr><th>Item</th><th>Element</th><th>Existing</th><th>Proposed work</th></tr></thead>
+        <tbody>
+          {rows.map((r, i) => (
+            <tr key={i}>
+              <td className="print-feature-label">{i === 0 || rows[i - 1].item !== r.item ? r.item : ''}</td>
+              <td>{r.element}</td><td>{r.existing}</td><td>{r.proposed}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
+
 function SummaryPage({ survey }: { survey: Survey }) {
   const areas = floorAreas(survey)
   const today = new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
@@ -409,6 +437,7 @@ export function PrintAllFloors({ survey }: { survey: Survey }) {
     <div className="print-view">
       <SummaryPage survey={survey} />
       {keys.map(k => <FloorPrint key={k} survey={survey} floorKey={k} />)}
+      <ChapPage survey={survey} />
       <AppendixPage survey={survey} />
     </div>
   )
