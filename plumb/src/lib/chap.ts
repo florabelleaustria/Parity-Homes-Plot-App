@@ -53,6 +53,9 @@ const work = (label: string, noun: string): ChapWork[] => [
   { label: 'To be repaired', spec: `EXISTING {m} ${noun} TO BE REPAIRED` },
 ]
 
+/** The four options minus painting (steps aren't painted). */
+const unpainted = (label: string, noun: string) => work(label, noun).filter(o => !o.label.includes('painted'))
+
 /** Existing-condition options — walls get their own. */
 const CONDITION = ['Good condition', 'Damaged', 'Missing']
 const WALL_CONDITION = ['Good condition', 'Deteriorated mortar joints', 'Cracked or damaged', 'Collapsed or structurally unsound']
@@ -95,7 +98,7 @@ export const CHAP_ELEMENTS: ChapElement[] = [
     { label: 'To install new handrail', spec: 'NEW {m} HANDRAIL TO BE INSTALLED' },
     { label: 'To be repaired and repainted', spec: 'EXISTING {m} HANDRAIL TO BE REPAIRED AND REPAINTED' },
   ] }),
-  el('frontStairs', 'Front steps', 'front', 'FRONT STEPS', { material: ['Concrete'] }),
+  el('frontStairs', 'Front steps', 'front', 'FRONT STEPS', { material: ['Concrete', 'Marble'], work: unpainted('Front steps', 'FRONT STEPS') }),
   el('waterTable', 'Water table', 'front', 'WATER TABLE', { material: ['White marble', 'Brick', 'Formstone', 'Concrete'] }),
 
   // ── Rear elevation ───────────────────────────────────────────────
@@ -107,7 +110,7 @@ export const CHAP_ELEMENTS: ChapElement[] = [
   el('rearWall', 'Rear wall', 'rear', 'REAR WALL', { material: ['Brick', 'Stucco'], existing: WALL_CONDITION }),
   el('rearBumpout', 'Rear bump-out', 'rear', 'REAR BUMP-OUT',
     { presenceQ: 'Is there a rear bump-out?', material: ['Brick', 'Stucco'], existing: WALL_CONDITION }),
-  el('rearSteps', 'Rear steps', 'rear', 'REAR STEPS', { extra: { label: 'Number of steps', showWhen: 'To install new rear steps' } }),
+  el('rearSteps', 'Rear steps', 'rear', 'REAR STEPS', { work: unpainted('Rear steps', 'REAR STEPS'), extra: { label: 'Number of steps', showWhen: 'To install new rear steps' } }),
 ]
 
 export const elevationElements = (elev: Elevation) => CHAP_ELEMENTS.filter(el => el.elevation === elev)
