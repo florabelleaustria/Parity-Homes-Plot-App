@@ -6,7 +6,7 @@ import type {
   OpeningDims, SideOpeningItem, OpenSide, BasementRearDoor, BasementWindowDim, TransomFlags, ThirdFloorFootprint,
   TransomKey, OpeningDim, BasementType, HeightMode,
 } from '@/types/survey'
-import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultBasementWindow, defaultTransomDim } from '@/types/survey'
+import { createSurvey, ftInToInches, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultBasementWindow, defaultTransomDim } from '@/types/survey'
 import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
 import { resolveLWallOutline } from '@/lib/geometry'
 import { buildAllFloorOpenings, frontVestibule, openingDimsOf, upperWindowDimsFor } from '@/lib/openingPresets'
@@ -15,7 +15,30 @@ import { buildAllFloorOpenings, frontVestibule, openingDimsOf, upperWindowDimsFo
 // Rebuild every floor's openings from the current front/rear sides + dims so
 // they stay aligned in elevation (F1 doors → F2/F3 windows, basement front-only).
 function regenAll(survey: Survey, dims: OpeningDims): Survey {
-  return { ...survey, openings: buildAllFloorOpenings(survey, dims) }
+  return { ...survey, openings: keepOpeningIds(survey, buildAllFloorOpenings(survey, dims)) }
+}
+
+/**
+ * Rebuilt openings take the ids of the openings they replace (same wall, same
+ * place in order along it), so gap measurements — keyed by opening ids —
+ * survive a rebuild. Tapped side openings keep their own ids.
+ */
+function keepOpeningIds(survey: Survey, next: Record<FloorKey, Opening[]>): Record<FloorKey, Opening[]> {
+  const sideIds = new Set((survey.sideOpeningItems ?? []).map(it => it.id))
+  const along = (list: Opening[], wall: string) => list
+    .filter(o => o.wall === wall)
+    .sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
+  const out = { ...next }
+  for (const key of Object.keys(next) as FloorKey[]) {
+    const prev = survey.openings?.[key] ?? []
+    const ids = new Map<Opening, string>()
+    for (const wall of new Set(next[key].map(o => o.wall))) {
+      const old = along(prev, wall).filter(o => !sideIds.has(o.id))
+      along(next[key], wall).filter(o => !sideIds.has(o.id)).forEach((o, i) => { if (old[i]) ids.set(o, old[i].id) })
+    }
+    out[key] = next[key].map(o => ids.has(o) ? { ...o, id: ids.get(o)! } : o)
+  }
+  return out
 }
 
 function regenFront(survey: Survey, side: OpeningSide, dims: OpeningDims): Survey {
@@ -151,6 +174,15 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     set({ surveys: saveSurvey(updated, st.surveys) })
   }
 
+  // Opening a survey rebuilds its openings from its current settings, so a
+  // change to how openings are generated reaches every step (and the PDF), not
+  // just the step that rebuilt them. Ids carry over; the modified date stays.
+  const refreshed = (id: string): Survey[] => {
+    const { surveys } = get()
+    const s = surveys.find(sv => sv.id === id)
+    return s ? saveSurvey(regenAll(s, openingDimsOf(s)), surveys) : surveys
+  }
+
   const mutateOpenings = (fn: (list: Opening[]) => Opening[]) => {
     const floor = get().activeFloor
     mutate(s => ({ ...s, openings: { ...s.openings, [floor]: fn(s.openings[floor] ?? []) } }))
@@ -193,7 +225,7 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       set({ page: 'complete' })
     },
     pendingPrint: false,
-    exportPdf: (id) => set({ activeSurveyId: id, page: 'complete', pendingPrint: true }),
+    exportPdf: (id) => set({ surveys: refreshed(id), activeSurveyId: id, page: 'complete', pendingPrint: true }),
     clearPendingPrint: () => set({ pendingPrint: false }),
 
     newSurvey: () => {
@@ -202,9 +234,9 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       set({ surveys, activeSurveyId: survey.id, activeFloor: 'f1', activeStep: 1, page: 'survey' })
     },
 
-    openSurvey: (id) => set({ activeSurveyId: id, activeFloor: 'f1', activeStep: 1, page: 'survey' }),
-    editSurveyAt: (id, floor, step) => set({ activeSurveyId: id, activeFloor: floor, activeStep: step, page: 'survey' }),
-    viewSurvey: (id) => set({ activeSurveyId: id, page: 'complete' }),
+    openSurvey: (id) => set({ surveys: refreshed(id), activeSurveyId: id, activeFloor: 'f1', activeStep: 1, page: 'survey' }),
+    editSurveyAt: (id, floor, step) => set({ surveys: refreshed(id), activeSurveyId: id, activeFloor: floor, activeStep: step, page: 'survey' }),
+    viewSurvey: (id) => set({ surveys: refreshed(id), activeSurveyId: id, page: 'complete' }),
     renameSurvey: (id, address) => {
       const st = get()
       const survey = st.surveys.find(sv => sv.id === id)
