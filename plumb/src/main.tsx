@@ -1,11 +1,9 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-// Self-hosted Inter — bundled so typography works fully offline (on-site PWA)
-import '@fontsource/inter/400.css'
-import '@fontsource/inter/500.css'
-import '@fontsource/inter/600.css'
-import '@fontsource/inter/700.css'
-import '@fontsource/inter/800.css'
+// Self-hosted brand type — bundled so typography works fully offline (on-site PWA).
+// Albert Sans stands in for Mundial (display), Hanken Grotesk for Area (text).
+import '@fontsource-variable/albert-sans'
+import '@fontsource-variable/hanken-grotesk'
 import './index.css'
 import App from './App.tsx'
 

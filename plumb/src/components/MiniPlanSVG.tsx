@@ -9,7 +9,7 @@ interface MiniPlanSVGProps {
   className?: string
 }
 
-const GREEN = '#2C3E50'
+const GREEN = '#333333'
 
 export function MiniPlanSVG({ layout, mirrored, outline, className }: MiniPlanSVGProps) {
   const shape = useMemo(

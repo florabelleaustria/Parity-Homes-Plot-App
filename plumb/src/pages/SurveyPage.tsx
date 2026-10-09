@@ -244,11 +244,11 @@ export function SurveyPage() {
       </div>
 
       {/* Screen UI */}
-      <header className="bg-white/85 backdrop-blur border-b border-neutral-200 px-4 py-3 no-print sticky top-0 z-20">
+      <header className="bg-neutral-800 px-4 py-3 no-print sticky top-0 z-20">
         <div className="max-w-2xl mx-auto flex items-center gap-3">
-          <div className="flex-1 min-w-0"><Logo size={22} /></div>
+          <div className="flex-1 min-w-0"><Logo size={20} tone="light" /></div>
           <button onClick={goHome}
-            className="flex items-center gap-1.5 text-xs font-semibold text-neutral-600 hover:text-neutral-900 bg-white border border-neutral-200 hover:border-neutral-300 px-3 py-1.5 rounded-lg shadow-card transition-all active:scale-[0.98]">
+            className="flex items-center gap-1.5 text-xs font-semibold text-neutral-100/80 hover:text-neutral-100 ring-1 ring-neutral-100/25 hover:ring-neutral-100/50 px-3.5 py-1.5 rounded-full transition-all active:scale-[0.98]">
             <LogOut size={13} /> Save &amp; Exit
           </button>
         </div>

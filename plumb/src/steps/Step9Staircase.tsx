@@ -10,7 +10,7 @@ import type { StaircaseData, StaircaseType } from '@/types/survey'
 import { Trash2, ChevronLeft, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const STAIR_C = '#3A5FA3'
+const STAIR_C = '#4D5641'
 
 const TYPES: { key: StaircaseType; label: string; desc: string }[] = [
   { key: 'straight', label: 'Straight', desc: 'Single run' },
@@ -159,9 +159,9 @@ export function StairGapChips({ sc, halfX, halfY, fs: planFs }: { sc: StaircaseD
         const cy = dir * Math.min(halfY * 0.5, halfY - th / 2)
         return (
           <g key={arrow}>
-            <rect x={cx - w / 2} y={cy - th / 2} width={w} height={th} rx={th / 2} fill="white" stroke="#94A3B8" strokeWidth={fs * 0.1} />
+            <rect x={cx - w / 2} y={cy - th / 2} width={w} height={th} rx={th / 2} fill="white" stroke="#A69C90" strokeWidth={fs * 0.1} />
             <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central"
-              fontSize={fs} fontWeight="600" fill="#64748B" fontFamily="system-ui,sans-serif">{label}</text>
+              fontSize={fs} fontWeight="600" fill="#7A736B" fontFamily="system-ui,sans-serif">{label}</text>
           </g>
         )
       })}

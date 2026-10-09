@@ -41,77 +41,52 @@ export function LandingPage() {
 
   return (
     <div className="min-h-screen flex flex-col bg-blueprint">
-      {/* ── Dark-teal hero ── */}
-      <header className="bg-blueprint-dark text-white px-5 pt-5 pb-20 rounded-b-[2rem] shadow-lift">
+      {/* ── Charcoal hero — the brand's hairline + bold headline ── */}
+      <header className="bg-blueprint-dark text-neutral-100 px-6 pt-6 pb-10">
         <div className="max-w-xl mx-auto w-full">
           <div className="flex items-center justify-between">
-            <Logo size={26} tone="light" />
+            <Logo size={24} tone="light" />
             {surveys.length > 0 && (
               <button onClick={goDashboard}
-                className="text-xs font-semibold text-white/70 hover:text-white transition-colors">
+                className="text-xs font-semibold text-neutral-100/60 hover:text-neutral-100 transition-colors">
                 All projects ({surveys.length})
               </button>
             )}
           </div>
 
-          <div className="pt-10 text-center animate-rise">
-            <div className="inline-flex items-center gap-1.5 bg-white/10 ring-1 ring-white/15 rounded-full px-3 py-1 text-[11px] font-semibold text-plot-100 mb-5">
-              <span className="w-1.5 h-1.5 rounded-full bg-plot-300" /> On-site measurement
-            </div>
-            <h1 className="text-[2.1rem] leading-[1.08] font-extrabold tracking-tight">
-              Survey rowhouses<br />with precision.
+          <div className="pt-14 animate-rise">
+            <p className="flex items-center gap-3 text-[11px] font-semibold tracking-[0.22em] uppercase text-plot-300">
+              <span className="w-6 h-px bg-plot-300" /> On-site measurement
+            </p>
+            <h1 className="mt-5 text-[2.45rem] leading-[1.06] tracking-[-0.02em]">
+              <span className="block font-extralight">Measure it right.</span>
+              <span className="block font-semibold">Build it better.</span>
             </h1>
-            <p className="text-[12px] font-bold tracking-[0.2em] uppercase text-plot-200 mt-4">
-              Measure · Draw · Export
+            <p className="text-[14.5px] text-neutral-100/70 leading-relaxed max-w-sm mt-5">
+              Capture every rowhouse on site — walls, openings, stairs and CHAP
+              conditions — and export dimensioned plans for the drawing set.
             </p>
-            <p className="text-[13.5px] text-white/65 leading-relaxed max-w-sm mx-auto mt-4">
-              Plot turns on-site measurements into clean, dimensioned floor plans —
-              doors, windows, stairs and vestibules, ready to export.
-            </p>
+
+            <div className="mt-8 flex flex-col gap-3 max-w-sm">
+              <button onClick={newSurvey}
+                className="inline-flex items-center justify-center gap-2 bg-plot-300 hover:bg-plot-200 text-neutral-800 rounded-full px-6 py-3.5 font-display text-[13px] font-semibold tracking-[0.12em] uppercase transition-all active:scale-[0.98]">
+                <Plus size={16} strokeWidth={2.5} /> Start new survey
+              </button>
+              <button onClick={goDashboard}
+                className="inline-flex items-center justify-center gap-2 rounded-full px-6 py-3.5 font-display text-[13px] font-semibold tracking-[0.12em] uppercase text-neutral-100 ring-1 ring-neutral-100/25 hover:ring-neutral-100/50 hover:bg-neutral-100/5 transition-all active:scale-[0.98]">
+                <FolderOpen size={15} /> Saved projects
+              </button>
+            </div>
           </div>
         </div>
       </header>
 
-      {/* ── Content sheet (overlaps the hero) ── */}
-      <main className="flex-1 max-w-xl mx-auto w-full px-5 -mt-9 pb-6 flex flex-col">
-        {/* Primary actions */}
-        <div className="flex flex-col gap-3 animate-rise" style={{ animationDelay: '40ms' }}>
-          <button
-            onClick={newSurvey}
-            className="group flex items-center gap-3 bg-plot-500 hover:bg-plot-600 text-white rounded-2xl px-5 py-4 shadow-float transition-all duration-200 active:scale-[0.99]"
-          >
-            <span className="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
-              <Plus size={20} />
-            </span>
-            <span className="flex-1 text-left">
-              <span className="block text-[15px] font-semibold">Start New Project</span>
-              <span className="block text-xs text-white/70">Begin a fresh property survey</span>
-            </span>
-            <ArrowRight size={18} className="text-white/80 group-hover:translate-x-0.5 transition-transform" />
-          </button>
-
-          <button
-            onClick={goDashboard}
-            className="group flex items-center gap-3 bg-white hover:bg-neutral-50 text-neutral-900 border border-neutral-200 rounded-2xl px-5 py-4 shadow-card transition-all duration-200 active:scale-[0.99]"
-          >
-            <span className="w-10 h-10 rounded-xl bg-plot-50 flex items-center justify-center text-plot-600">
-              <FolderOpen size={19} />
-            </span>
-            <span className="flex-1 text-left">
-              <span className="block text-[15px] font-semibold">View Saved Projects</span>
-              <span className="block text-xs text-neutral-400">
-                {surveys.length ? `${surveys.length} project${surveys.length !== 1 ? 's' : ''} saved` : 'No projects yet'}
-              </span>
-            </span>
-            <ArrowRight size={18} className="text-neutral-300 group-hover:text-neutral-500 group-hover:translate-x-0.5 transition-all" />
-          </button>
-        </div>
-
+      <main className="flex-1 max-w-xl mx-auto w-full px-5 pt-7 pb-6 flex flex-col">
         {/* Recent */}
-        {recent.length > 0 && (
-          <div className="mt-7 animate-rise" style={{ animationDelay: '90ms' }}>
-            <div className="flex items-center justify-between mb-2.5">
-              <h2 className="text-xs font-bold text-neutral-500 uppercase tracking-wider">Recent</h2>
+        {recent.length > 0 ? (
+          <div className="animate-rise" style={{ animationDelay: '60ms' }}>
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-[11px] font-semibold text-neutral-500 uppercase tracking-[0.18em]">Recent surveys</h2>
               <button onClick={goDashboard} className="text-xs font-semibold text-plot-600 hover:text-plot-700">See all</button>
             </div>
             <div className="flex flex-col gap-2">
@@ -120,20 +95,23 @@ export function LandingPage() {
               ))}
             </div>
           </div>
+        ) : (
+          <div className="rounded-2xl border border-dashed border-neutral-300 px-5 py-6 text-center animate-rise">
+            <p className="text-sm font-semibold text-neutral-700">No surveys yet</p>
+            <p className="text-xs text-neutral-500 mt-1">Start one on site — everything saves on this device as you go.</p>
+          </div>
         )}
 
-        {/* Feature strip */}
-        <div className="mt-auto pt-9 grid grid-cols-3 gap-3 animate-fade" style={{ animationDelay: '140ms' }}>
+        {/* What the survey covers */}
+        <div className="mt-auto pt-10 grid grid-cols-3 animate-fade" style={{ animationDelay: '120ms' }}>
           {[
             { icon: Ruler,    label: 'Exact dimensions' },
-            { icon: Layers,   label: 'Multi-floor' },
-            { icon: FileDown, label: 'PDF & email' },
-          ].map(({ icon: Icon, label }) => (
-            <div key={label} className="flex flex-col items-center text-center gap-1.5">
-              <span className="w-9 h-9 rounded-xl bg-white border border-neutral-200 shadow-card flex items-center justify-center text-plot-600">
-                <Icon size={16} />
-              </span>
-              <span className="text-[11px] font-medium text-neutral-500 leading-tight">{label}</span>
+            { icon: Layers,   label: 'Every floor' },
+            { icon: FileDown, label: 'PDF & Excel' },
+          ].map(({ icon: Icon, label }, i) => (
+            <div key={label} className={`flex flex-col items-center text-center gap-2 pt-5 ${i ? 'border-l border-neutral-200' : ''}`}>
+              <Icon size={18} strokeWidth={1.6} className="text-plot-500" />
+              <span className="text-[11px] font-semibold tracking-wide text-neutral-600 leading-tight">{label}</span>
             </div>
           ))}
         </div>

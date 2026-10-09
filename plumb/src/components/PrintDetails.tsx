@@ -15,13 +15,13 @@ import { wallName } from '@/lib/area'
 
 type Shape = ReturnType<typeof getShapePoints>
 
-const WALL_C  = '#2C3E50'
+const WALL_C  = '#333333'
 const FILL_C  = '#F7F2E8'
-const DIM_C   = '#94A3B8'
-const ACCENT  = '#0E8C87'
-const CHIMNEY_C = '#6B5E52'
-const PART_C  = '#0E8C87'
-const REBUILD_C = '#DC2626'
+const DIM_C   = '#A69C90'
+const ACCENT  = '#5175A9'
+const CHIMNEY_C = '#9A6440'
+const PART_C  = '#5175A9'
+const REBUILD_C = '#C25B2C'
 const FONT = 'system-ui,sans-serif'
 
 export const planWallW = (shape: Shape) => Math.max(Math.max(shape.width, shape.height) * 0.015, 3)
@@ -159,7 +159,7 @@ export function WallGapStrip({ fd, shape, wallSide, dims }: { fd: FloorData; sha
         <VestibuleLayer vestibule={vest} W={W} H={H} wallW={wallW} scale={Math.max(W, H)} showLabel={false} showDoor
           doorWidthIn={frontDoorWidthIn(d, ftInToInches(vest.width))} />
       )}
-      {tags.map(t => <Chip key={t.id} x={t.x} y={t.y} label={t.label} fs={fs * 0.85} color={t.door ? '#334155' : ACCENT} solid />)}
+      {tags.map(t => <Chip key={t.id} x={t.x} y={t.y} label={t.label} fs={fs * 0.85} color={t.door ? '#45423E' : ACCENT} solid />)}
       {chips.map(c => {
         const A = at(c.s.start, lineOff), B = at(c.s.end, lineOff)
         const tick = fs * 0.45

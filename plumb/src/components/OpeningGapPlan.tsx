@@ -8,7 +8,7 @@ import { ftInToInches, ftInLabel } from '@/types/survey'
 import type { FloorData, Opening, FtIn } from '@/types/survey'
 import type { WallSeg } from '@/lib/planUtils'
 
-const ACCENT = '#0E8C87'
+const ACCENT = '#5175A9'
 
 interface Props {
   fd: FloorData
@@ -135,7 +135,7 @@ export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false
                     stroke={ACCENT} strokeOpacity={0.35} strokeWidth={wallW * 1.6} />
                 )}
                 <rect x={cx - tw / 2} y={cy - th / 2} width={tw} height={th} rx={th / 2}
-                  fill={isDoor ? '#334155' : ACCENT} />
+                  fill={isDoor ? '#45423E' : ACCENT} />
                 <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central"
                   fontSize={tfs} fontWeight="700" fontFamily="system-ui,sans-serif" fill="white">
                   {label}

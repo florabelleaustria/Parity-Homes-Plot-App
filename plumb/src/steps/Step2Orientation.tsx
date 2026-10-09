@@ -8,18 +8,18 @@ function OrientationPreview({ layout, mirrored }: { layout: string; mirrored: bo
       // Standard: notch at upper-RIGHT (deeper side on left)
       return (
         <svg viewBox="0 0 60 90" className="w-full h-full">
-          <path d="M5,5 L35,5 L35,30 L55,30 L55,82 L5,82 Z" fill="#D6EAD9" stroke="#4A7C59" strokeWidth="2.5" />
-          <text x="22" y="20" textAnchor="middle" fontSize="6" fill="#4A7C59" fontWeight="600">REAR</text>
-          <text x="30" y="89" textAnchor="middle" fontSize="5.5" fill="#94A3B8">STREET</text>
+          <path d="M5,5 L35,5 L35,30 L55,30 L55,82 L5,82 Z" fill="#E2E7D8" stroke="#4D5641" strokeWidth="2.5" />
+          <text x="22" y="20" textAnchor="middle" fontSize="6" fill="#4D5641" fontWeight="600">REAR</text>
+          <text x="30" y="89" textAnchor="middle" fontSize="5.5" fill="#A69C90">STREET</text>
         </svg>
       )
     }
     // Mirrored: notch at upper-LEFT (deeper side on right)
     return (
       <svg viewBox="0 0 60 90" className="w-full h-full">
-        <path d="M25,5 L55,5 L55,82 L5,82 L5,30 L25,30 Z" fill="#D6EAD9" stroke="#4A7C59" strokeWidth="2.5" />
-        <text x="40" y="20" textAnchor="middle" fontSize="6" fill="#4A7C59" fontWeight="600">REAR</text>
-        <text x="30" y="89" textAnchor="middle" fontSize="5.5" fill="#94A3B8">STREET</text>
+        <path d="M25,5 L55,5 L55,82 L5,82 L5,30 L25,30 Z" fill="#E2E7D8" stroke="#4D5641" strokeWidth="2.5" />
+        <text x="40" y="20" textAnchor="middle" fontSize="6" fill="#4D5641" fontWeight="600">REAR</text>
+        <text x="30" y="89" textAnchor="middle" fontSize="5.5" fill="#A69C90">STREET</text>
       </svg>
     )
   }
@@ -28,18 +28,18 @@ function OrientationPreview({ layout, mirrored }: { layout: string; mirrored: bo
     // Standard: spine on the LEFT, steps on the right
     return (
       <svg viewBox="0 0 60 100" className="w-full h-full">
-        <path d="M5,5 L36,5 L36,30 L22,30 L22,46 L55,46 L55,95 L5,95 Z" fill="#D6EAD9" stroke="#4A7C59" strokeWidth="2.5" />
-        <text x="20" y="19" textAnchor="middle" fontSize="6" fill="#4A7C59" fontWeight="600">REAR</text>
-        <text x="30" y="99" textAnchor="middle" fontSize="5.5" fill="#94A3B8">STREET</text>
+        <path d="M5,5 L36,5 L36,30 L22,30 L22,46 L55,46 L55,95 L5,95 Z" fill="#E2E7D8" stroke="#4D5641" strokeWidth="2.5" />
+        <text x="20" y="19" textAnchor="middle" fontSize="6" fill="#4D5641" fontWeight="600">REAR</text>
+        <text x="30" y="99" textAnchor="middle" fontSize="5.5" fill="#A69C90">STREET</text>
       </svg>
     )
   }
   // Mirrored: spine on the RIGHT, steps on the left
   return (
     <svg viewBox="0 0 60 100" className="w-full h-full">
-      <path d="M55,5 L24,5 L24,30 L38,30 L38,46 L5,46 L5,95 L55,95 Z" fill="#D6EAD9" stroke="#4A7C59" strokeWidth="2.5" />
-      <text x="40" y="19" textAnchor="middle" fontSize="6" fill="#4A7C59" fontWeight="600">REAR</text>
-      <text x="30" y="99" textAnchor="middle" fontSize="5.5" fill="#94A3B8">STREET</text>
+      <path d="M55,5 L24,5 L24,30 L38,30 L38,46 L5,46 L5,95 L55,95 Z" fill="#E2E7D8" stroke="#4D5641" strokeWidth="2.5" />
+      <text x="40" y="19" textAnchor="middle" fontSize="6" fill="#4D5641" fontWeight="600">REAR</text>
+      <text x="30" y="99" textAnchor="middle" fontSize="5.5" fill="#A69C90">STREET</text>
     </svg>
   )
 }

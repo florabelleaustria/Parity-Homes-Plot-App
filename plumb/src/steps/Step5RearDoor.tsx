@@ -12,7 +12,7 @@ import type { FloorData, OpeningSide, FtIn } from '@/types/survey'
 import { cn } from '@/lib/utils'
 import { wallName } from '@/lib/area'
 
-const REBUILD = '#DC2626'
+const REBUILD = '#C25B2C'
 
 export function Step5RearDoor() {
   const { activeSurvey, activeFloorData, setRearDoorSide, setTransom, setTransomDim, setRearWallStable, toggleRebuildWall } = useSurveyStore()

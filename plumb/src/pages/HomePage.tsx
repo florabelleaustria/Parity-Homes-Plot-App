@@ -122,7 +122,7 @@ export function HomePage() {
         : 'Everything in this backup is already here — nothing to restore.')
     } catch (err) {
       const full = err instanceof DOMException && err.name === 'QuotaExceededError'
-      setBackupMsg(full ? 'Not enough storage on this device to restore this backup.' : 'That file is not a Plot backup.')
+      setBackupMsg(full ? 'Not enough storage on this device to restore this backup.' : 'That file is not a Parity Site Survey backup.')
     }
   }
   const [menuFor, setMenuFor] = useState<Survey | null>(null)
@@ -157,46 +157,48 @@ export function HomePage() {
   return (
     <div className="flex flex-col min-h-screen bg-blueprint">
       {/* Header */}
-      <header className="bg-white/80 backdrop-blur border-b border-neutral-200 px-5 py-3.5 sticky top-0 z-10">
-        <div className="max-w-xl mx-auto flex items-center justify-between">
+      <header className="bg-neutral-800 px-4 py-3 sticky top-0 z-10">
+        <div className="max-w-xl mx-auto flex items-center justify-between gap-2">
           {selectMode ? (
             <>
-              <span className="text-sm font-semibold text-neutral-700">
+              <span className="text-sm font-semibold text-neutral-100">
                 {selected.size} selected
               </span>
               <button
                 onClick={exitSelect}
-                className="text-sm font-semibold text-neutral-600 hover:text-neutral-900 px-3 py-2 rounded-xl transition-colors"
+                className="text-sm font-semibold text-neutral-100/80 hover:text-neutral-100 px-3 py-2 rounded-full transition-colors"
               >
                 Cancel
               </button>
             </>
           ) : (
             <>
-              <button onClick={goLanding} className="flex items-center gap-1 text-neutral-500 hover:text-neutral-900 transition-colors">
-                <ChevronLeft size={16} />
-                <Logo size={24} />
+              <button onClick={goLanding} className="flex items-center gap-1 text-neutral-100/60 hover:text-neutral-100 transition-colors min-w-0">
+                <ChevronLeft size={16} className="shrink-0" />
+                <Logo size={20} tone="light" sub={false} />
               </button>
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5">
                 <button
                   onClick={() => { setBackupMsg(null); setBackupOpen(true) }}
-                  className="flex items-center gap-1.5 text-neutral-600 hover:text-neutral-900 border border-neutral-200 hover:border-neutral-300 font-semibold px-3 py-2 rounded-xl text-sm transition-all active:scale-[0.98]"
+                  className="flex items-center gap-1.5 text-neutral-100/80 hover:text-neutral-100 ring-1 ring-neutral-100/25 hover:ring-neutral-100/50 font-semibold px-3 py-2 rounded-full text-[13px] transition-all active:scale-[0.98]"
+                  aria-label="Backup"
                 >
-                  <LifeBuoy size={16} /> Backup
+                  <LifeBuoy size={15} /> <span className="hidden min-[400px]:inline">Backup</span>
                 </button>
                 {surveys.length > 0 && (
                   <button
                     onClick={() => setSelectMode(true)}
-                    className="flex items-center gap-1.5 text-neutral-600 hover:text-neutral-900 border border-neutral-200 hover:border-neutral-300 font-semibold px-3 py-2 rounded-xl text-sm transition-all active:scale-[0.98]"
+                    className="flex items-center gap-1.5 text-neutral-100/80 hover:text-neutral-100 ring-1 ring-neutral-100/25 hover:ring-neutral-100/50 font-semibold px-3 py-2 rounded-full text-[13px] transition-all active:scale-[0.98]"
+                    aria-label="Select"
                   >
-                    <ListChecks size={16} /> Select
+                    <ListChecks size={15} /> <span className="hidden min-[400px]:inline">Select</span>
                   </button>
                 )}
                 <button
                   onClick={newSurvey}
-                  className="flex items-center gap-1.5 bg-plot-500 hover:bg-plot-600 text-white font-semibold px-3.5 py-2 rounded-xl text-sm shadow-card transition-all active:scale-[0.98]"
+                  className="flex items-center gap-1.5 bg-plot-300 hover:bg-plot-200 text-neutral-800 font-semibold px-3.5 py-2 rounded-full text-[13px] transition-all active:scale-[0.98]"
                 >
-                  <Plus size={16} /> New
+                  <Plus size={15} strokeWidth={2.5} /> New
                 </button>
               </div>
             </>

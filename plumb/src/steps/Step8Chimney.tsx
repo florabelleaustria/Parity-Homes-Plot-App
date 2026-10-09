@@ -8,10 +8,10 @@ import { ftInToInches, inchesToFtIn, ftInLabel, photoList, chimneyGapNames as ga
 import type { FtIn } from '@/types/survey'
 import { X, Plus, RotateCcw, RotateCw, Trash2 } from 'lucide-react'
 
-const CHIMNEY_C = '#6B5E52'
-const DIM_C     = '#94A3B8'
-const ACCENT    = '#0E8C87'
-const DEMO_C    = '#DC2626'   // chimney to be demolished (dashed on the plan)
+const CHIMNEY_C = '#9A6440'
+const DIM_C     = '#A69C90'
+const ACCENT    = '#5175A9'
+const DEMO_C    = '#C25B2C'   // chimney to be demolished (dashed on the plan)
 
 function svgPt(svg: SVGSVGElement | null, cx: number, cy: number) {
   if (!svg) return null
@@ -212,9 +212,9 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
                           <g key={field} style={{ cursor: 'pointer' }}
                             onClick={e => { e.stopPropagation(); setGapEdit({ id: ch.id, field, val: stored ?? { ft: 0, in: 0 } }) }}>
                             <rect x={bx-boxW/2} y={by-boxH/2} width={boxW} height={boxH}
-                              rx={bxRad} fill="white" stroke="#CBD5E1" strokeWidth={scale*0.005} />
+                              rx={bxRad} fill="white" stroke="#D1C7BA" strokeWidth={scale*0.005} />
                             <text x={bx} y={by} textAnchor="middle" dominantBaseline="central"
-                              fontSize={fs*0.88} fontWeight="600" fill="#64748B"
+                              fontSize={fs*0.88} fontWeight="600" fill="#7A736B"
                               fontFamily="system-ui,sans-serif">{lbl}</text>
                           </g>
                         )

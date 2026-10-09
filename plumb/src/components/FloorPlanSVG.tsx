@@ -10,10 +10,10 @@ import { VestibuleLayer } from '@/components/VestibuleLayer'
 import { ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
 
 // ─── visual constants ──────────────────────────────────────────────
-export const WALL_C = '#2C3E50'
+export const WALL_C = '#333333'
 const FILL_C = '#F7F2E8'
-const GREEN  = '#2C3E50'
-const ACCENT = '#0E8C87'
+const GREEN  = '#333333'
+const ACCENT = '#5175A9'
 
 export interface PlanCtx {
   wallList: WallSeg[]
@@ -397,11 +397,11 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
               outline + "ROOF" label, so the two read as the same idea. */}
           {ghost && (
             <g style={{ pointerEvents: 'none' }}>
-              <path d={ghost.path} fill="#94A3B8" stroke="none" opacity={0.16} />
-              <path d={ghost.path} fill="none" stroke="#94A3B8" strokeWidth={wallW * 0.7}
+              <path d={ghost.path} fill="#A69C90" stroke="none" opacity={0.16} />
+              <path d={ghost.path} fill="none" stroke="#A69C90" strokeWidth={wallW * 0.7}
                 strokeDasharray={`${scale * 0.02} ${scale * 0.014}`} strokeLinejoin="miter" opacity={0.85} />
               <text x={ghost.labelX} y={ghost.labelY} textAnchor="middle" dominantBaseline="central"
-                fontSize={fs * 0.7} fill="#64748B" letterSpacing="0.08em" fontFamily="system-ui,sans-serif">
+                fontSize={fs * 0.7} fill="#7A736B" letterSpacing="0.08em" fontFamily="system-ui,sans-serif">
                 ROOF
               </text>
             </g>
@@ -441,8 +441,8 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
           {onWallClick && wallList.map(w => renderZone(w))}
 
           {/* Cardinal labels */}
-          {!mini && !cropWall && !ghost && <text x={W / 2} y={-shape.pad * 0.72} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">REAR WALL</text>}
-          {!mini && !cropWall && <text x={W / 2} y={H + shape.pad * 0.92} textAnchor="middle" fontSize={fs * 0.75} fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">FRONT · STREET</text>}
+          {!mini && !cropWall && !ghost && <text x={W / 2} y={-shape.pad * 0.72} textAnchor="middle" fontSize={fs * 0.75} fill="#A69C90" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">REAR WALL</text>}
+          {!mini && !cropWall && <text x={W / 2} y={H + shape.pad * 0.92} textAnchor="middle" fontSize={fs * 0.75} fill="#A69C90" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">FRONT · STREET</text>}
 
           {/* Outline dimension annotations — always shown for spatial reference */}
           {/* Wall crop: just this wall's overall length, outside the gap chips. */}
@@ -454,12 +454,12 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
             const nx = w.nx * tick, ny = w.ny * tick   // end ticks run across the wall
             return (
               <g pointerEvents="none">
-                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#94A3B8" strokeWidth={sw} strokeDasharray={`${cropU * 0.5} ${cropU * 0.3}`} />
-                <line x1={x1 - nx} y1={y1 - ny} x2={x1 + nx} y2={y1 + ny} stroke="#94A3B8" strokeWidth={sw} />
-                <line x1={x2 - nx} y1={y2 - ny} x2={x2 + nx} y2={y2 + ny} stroke="#94A3B8" strokeWidth={sw} />
+                <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#A69C90" strokeWidth={sw} strokeDasharray={`${cropU * 0.5} ${cropU * 0.3}`} />
+                <line x1={x1 - nx} y1={y1 - ny} x2={x1 + nx} y2={y1 + ny} stroke="#A69C90" strokeWidth={sw} />
+                <line x1={x2 - nx} y1={y2 - ny} x2={x2 + nx} y2={y2 + ny} stroke="#A69C90" strokeWidth={sw} />
                 <text x={(x1 + x2) / 2} y={(y1 + y2) / 2} textAnchor="middle" dominantBaseline="central"
-                  fontSize={cropU * 0.95} fontWeight="700" fill="#64748B" fontFamily="system-ui,sans-serif"
-                  stroke="#F8FAFC" strokeWidth={cropU * 0.5} paintOrder="stroke" strokeLinejoin="round">
+                  fontSize={cropU * 0.95} fontWeight="700" fill="#7A736B" fontFamily="system-ui,sans-serif"
+                  stroke="#FAF7F2" strokeWidth={cropU * 0.5} paintOrder="stroke" strokeLinejoin="round">
                   {ftInLabel(inchesToFtIn(Math.round(w.len)))}
                 </text>
               </g>
@@ -467,8 +467,8 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
           })()}
 
           {(!mini || showDims) && !cropWall && getDimAnnotations(fd.layout, fd.mirrored, fd.outline, shape).map(a => {
-            const dimColor = '#94A3B8'
-            const txtColor = '#64748B'
+            const dimColor = '#A69C90'
+            const txtColor = '#7A736B'
             const sw = scale * 0.005
             return (
               <g key={a.key}>

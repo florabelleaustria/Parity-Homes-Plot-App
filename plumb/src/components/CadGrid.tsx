@@ -16,11 +16,11 @@ export function CadGrid({ scale }: { scale: number }) {
     <>
       <defs>
         <pattern id={`min${raw}`} width={minor} height={minor} patternUnits="userSpaceOnUse">
-          <path d={`M ${minor} 0 L 0 0 0 ${minor}`} fill="none" stroke="#E6EBF2" strokeWidth={sw} />
+          <path d={`M ${minor} 0 L 0 0 0 ${minor}`} fill="none" stroke="#EDE7DE" strokeWidth={sw} />
         </pattern>
         <pattern id={`maj${raw}`} width={major} height={major} patternUnits="userSpaceOnUse">
           <rect width={major} height={major} fill={`url(#min${raw})`} />
-          <path d={`M ${major} 0 L 0 0 0 ${major}`} fill="none" stroke="#D2DAE6" strokeWidth={sw * 1.7} />
+          <path d={`M ${major} 0 L 0 0 0 ${major}`} fill="none" stroke="#E0D7CA" strokeWidth={sw * 1.7} />
         </pattern>
       </defs>
       <rect x={-span} y={-span} width={span * 2 + scale} height={span * 2 + scale} fill={`url(#maj${raw})`} />

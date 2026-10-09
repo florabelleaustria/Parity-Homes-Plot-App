@@ -5,8 +5,8 @@ import { User } from 'lucide-react'
 import { AddressMap } from '@/components/AddressMap'
 import { AddressInput } from '@/components/AddressInput'
 
-const BASE_FILL = '#D6EAD9'
-const BASE_STROKE = '#4A7C59'
+const BASE_FILL = '#E2E7D8'
+const BASE_STROKE = '#4D5641'
 
 /** Small footprint outline for a basement option — rear at top, street at bottom.
  *  English = a front door; Standard = two front windows; None = a plain outline. */
@@ -30,8 +30,8 @@ function BasementIcon({ type }: { type: BasementType | 'none' }) {
           <line x1="35" y1="70" x2="46" y2="70" />
         </g>
       )}
-      <text x="30" y="22" textAnchor="middle" fontSize="6.5" fill={dim ? '#94A3B8' : BASE_STROKE} fontWeight="600">REAR</text>
-      <text x="30" y="79" textAnchor="middle" fontSize="6" fill="#94A3B8">STREET</text>
+      <text x="30" y="22" textAnchor="middle" fontSize="6.5" fill={dim ? '#A69C90' : BASE_STROKE} fontWeight="600">REAR</text>
+      <text x="30" y="79" textAnchor="middle" fontSize="6" fill="#A69C90">STREET</text>
     </svg>
   )
 }
@@ -47,9 +47,9 @@ function LayoutIcon({ layout }: { layout: Layout }) {
   if (layout === 'flatback') {
     return (
       <svg viewBox="0 0 60 80" className="w-full h-full">
-        <rect x="5" y="5" width="50" height="65" fill="#D6EAD9" stroke="#4A7C59" strokeWidth="2.5" rx="1" />
-        <text x="30" y="26" textAnchor="middle" fontSize="7" fill="#4A7C59" fontWeight="600">REAR</text>
-        <text x="30" y="80" textAnchor="middle" fontSize="6" fill="#94A3B8">STREET</text>
+        <rect x="5" y="5" width="50" height="65" fill="#E2E7D8" stroke="#4D5641" strokeWidth="2.5" rx="1" />
+        <text x="30" y="26" textAnchor="middle" fontSize="7" fill="#4D5641" fontWeight="600">REAR</text>
+        <text x="30" y="80" textAnchor="middle" fontSize="6" fill="#A69C90">STREET</text>
       </svg>
     )
   }
@@ -57,18 +57,18 @@ function LayoutIcon({ layout }: { layout: Layout }) {
     // notch cut from upper-RIGHT corner (rear side)
     return (
       <svg viewBox="0 0 60 90" className="w-full h-full">
-        <path d="M5,5 L35,5 L35,30 L55,30 L55,82 L5,82 Z" fill="#D6EAD9" stroke="#4A7C59" strokeWidth="2.5" />
-        <text x="22" y="20" textAnchor="middle" fontSize="7" fill="#4A7C59" fontWeight="600">REAR</text>
-        <text x="30" y="90" textAnchor="middle" fontSize="6" fill="#94A3B8">STREET</text>
+        <path d="M5,5 L35,5 L35,30 L55,30 L55,82 L5,82 Z" fill="#E2E7D8" stroke="#4D5641" strokeWidth="2.5" />
+        <text x="22" y="20" textAnchor="middle" fontSize="7" fill="#4D5641" fontWeight="600">REAR</text>
+        <text x="30" y="90" textAnchor="middle" fontSize="6" fill="#A69C90">STREET</text>
       </svg>
     )
   }
   // p-wall: full-depth left spine, narrow rear wing, right side steps out to full width
   return (
     <svg viewBox="0 0 60 100" className="w-full h-full">
-      <path d="M5,5 L36,5 L36,30 L22,30 L22,46 L55,46 L55,95 L5,95 Z" fill="#D6EAD9" stroke="#4A7C59" strokeWidth="2.5" />
-      <text x="20" y="20" textAnchor="middle" fontSize="6" fill="#4A7C59" fontWeight="600">REAR</text>
-      <text x="30" y="99" textAnchor="middle" fontSize="6" fill="#94A3B8">STREET</text>
+      <path d="M5,5 L36,5 L36,30 L22,30 L22,46 L55,46 L55,95 L5,95 Z" fill="#E2E7D8" stroke="#4D5641" strokeWidth="2.5" />
+      <text x="20" y="20" textAnchor="middle" fontSize="6" fill="#4D5641" fontWeight="600">REAR</text>
+      <text x="30" y="99" textAnchor="middle" fontSize="6" fill="#A69C90">STREET</text>
     </svg>
   )
 }

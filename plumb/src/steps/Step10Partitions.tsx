@@ -11,7 +11,7 @@ import type { FtIn, PartitionData } from '@/types/survey'
 import { Trash2, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const PART_C = '#0E8C87'   // teal interior partition
+const PART_C = '#5175A9'   // teal interior partition
 const GRID = 6             // snap step (inches)
 const SNAP = 10            // snap-to-wall tolerance (inches)
 const snapG = (v: number) => Math.round(v / GRID) * GRID

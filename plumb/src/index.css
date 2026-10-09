@@ -1,65 +1,85 @@
 @import "tailwindcss";
 
+/*
+ * Parity brand system.
+ *   Charcoal #333333 · Cream #F2EBE3 · Forest #4D5641 · Sage #9EAA8A
+ *   Clay #BA7F54 · Blue #5175A9 · Ochre #E99F23 · Terracotta #C25B2C
+ * Roles: forest = primary action, charcoal = ink + dark surfaces, cream =
+ * paper, blue = drawing annotations, terracotta = destructive / errors,
+ * ochre = attention, clay = masonry features.
+ */
 @theme {
-  --color-neutral-50: #FAFAFA;
-  --color-neutral-100: #F4F4F5;
-  --color-neutral-200: #E4E4E7;
-  --color-neutral-300: #D4D4D8;
-  --color-neutral-400: #A1A1AA;
-  --color-neutral-500: #71717A;
-  --color-neutral-600: #52525B;
-  --color-neutral-700: #3F3F46;
-  --color-neutral-800: #27272A;
-  --color-neutral-900: #18181B;
+  /* Neutral — warm greys running from cream paper to charcoal ink */
+  --color-neutral-50:  #FAF7F2;
+  --color-neutral-100: #F2EBE3;
+  --color-neutral-200: #E4DCD1;
+  --color-neutral-300: #D1C7BA;
+  --color-neutral-400: #A69C90;
+  --color-neutral-500: #7A736B;
+  --color-neutral-600: #5D5852;
+  --color-neutral-700: #45423E;
+  --color-neutral-800: #333333;
+  --color-neutral-900: #262626;
 
-  /* Plot brand — teal / soft cyan (primary CTA / brand) */
-  --color-plot-50:  #ECF8F7;
-  --color-plot-100: #CCEEEC;
-  --color-plot-200: #9CDED9;
-  --color-plot-300: #64C8C2;
-  --color-plot-400: #33AEA8;
-  --color-plot-500: #0E8C87;
-  --color-plot-600: #0B716D;
-  --color-plot-700: #0C5A57;
-  --color-plot-800: #0E4845;
-  --color-plot-900: #103A38;
+  /* Primary — forest green, with sage at 300 */
+  --color-plot-50:  #F1F3EC;
+  --color-plot-100: #E2E7D8;
+  --color-plot-200: #C8D0B9;
+  --color-plot-300: #9EAA8A;
+  --color-plot-400: #78846A;
+  --color-plot-500: #4D5641;
+  --color-plot-600: #434B38;
+  --color-plot-700: #393F30;
+  --color-plot-800: #2E3327;
+  --color-plot-900: #24281F;
 
-  /* Slate — walls, structure, headers */
-  --color-slate-50:  #F8FAFC;
-  --color-slate-100: #F1F5F9;
-  --color-slate-200: #E2E8F0;
-  --color-slate-300: #CBD5E1;
-  --color-slate-400: #94A3B8;
-  --color-slate-500: #64748B;
-  --color-slate-600: #475569;
-  --color-slate-700: #334155;
-  --color-slate-800: #1E293B;
-  --color-slate-900: #2C3E50;
+  /* Slate — structure ink (warm charcoal) */
+  --color-slate-50:  #FAF7F2;
+  --color-slate-100: #F2EBE3;
+  --color-slate-200: #E4DCD1;
+  --color-slate-300: #D1C7BA;
+  --color-slate-400: #A69C90;
+  --color-slate-500: #7A736B;
+  --color-slate-600: #5D5852;
+  --color-slate-700: #45423E;
+  --color-slate-800: #333333;
+  --color-slate-900: #333333;
 
-  /* Red — destructive */
-  --color-red-50:  #FEF2F2;
-  --color-red-100: #FEE2E2;
-  --color-red-300: #FCA5A5;
-  --color-red-400: #F87171;
-  --color-red-500: #EF4444;
-  --color-red-600: #DC2626;
+  /* Red — terracotta: destructive actions, errors */
+  --color-red-50:  #FBF1EB;
+  --color-red-100: #F5DDCF;
+  --color-red-300: #E2A385;
+  --color-red-400: #D27E57;
+  --color-red-500: #C25B2C;
+  --color-red-600: #A94C22;
+  --color-red-700: #8D3F1D;
 
-  /* Blue — informational */
-  --color-blue-50:  #EFF6FF;
-  --color-blue-100: #DBEAFE;
-  --color-blue-700: #1D4ED8;
+  /* Emerald — "done" ticks, in the brand's green */
+  --color-emerald-50:  #F0F4EA;
+  --color-emerald-100: #DDE6D0;
+  --color-emerald-500: #6A8A4A;
+  --color-emerald-600: #57733C;
+  --color-emerald-700: #465D31;
 
-  /* Orange — highlights */
-  --color-orange-50:  #FFF7ED;
-  --color-orange-100: #FFEDD5;
-  --color-orange-700: #C2410C;
+  /* Blue — informational + drawing annotations */
+  --color-blue-50:  #EEF2F8;
+  --color-blue-100: #DCE4F0;
+  --color-blue-500: #5175A9;
+  --color-blue-700: #3B5A87;
 
-  /* Indigo — staircase */
-  --color-indigo-50:  #EEF2FF;
-  --color-indigo-100: #E0E7FF;
-  --color-indigo-700: #4338CA;
+  /* Orange — ochre highlights */
+  --color-orange-50:  #FDF5E7;
+  --color-orange-100: #FAE7C6;
+  --color-orange-500: #E99F23;
+  --color-orange-700: #A86F12;
 
-  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+  /* Indigo — clay (masonry features) */
+  --color-indigo-50:  #F8F0EA;
+  --color-indigo-100: #F0DFD2;
+  --color-indigo-700: #8E5A34;
+
+  --font-sans: 'Hanken Grotesk Variable', 'Area', system-ui, -apple-system, sans-serif;
+  --font-display: 'Albert Sans Variable', 'Mundial', system-ui, -apple-system, sans-serif;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -69,13 +89,15 @@ html { -webkit-text-size-adjust: 100%; }
 body {
   margin: 0;
   font-family: var(--font-sans);
-  background-color: #F4F8F8;
-  color: #1E293B;
+  background-color: #F7F3EE;
+  color: #333333;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   text-rendering: optimizeLegibility;
-  font-feature-settings: 'cv01', 'cv03', 'ss01';
 }
+
+/* Headings speak in the display face (Mundial stand-in). */
+h1, h2, h3, h4 { font-family: var(--font-display); letter-spacing: -0.01em; }
 
 #root {
   min-height: 100svh;
@@ -84,14 +106,14 @@ body {
 }
 
 /* Selection + focus polish */
-::selection { background: #9CDED9; color: #103A38; }
-:focus-visible { outline: 2px solid var(--color-plot-400, #33AEA8); outline-offset: 2px; }
+::selection { background: #C8D0B9; color: #24281F; }
+:focus-visible { outline: 2px solid var(--color-plot-400, #78846A); outline-offset: 2px; }
 
 /* Refined scrollbars */
-* { scrollbar-width: thin; scrollbar-color: #D4D4D8 transparent; }
+* { scrollbar-width: thin; scrollbar-color: #D1C7BA transparent; }
 *::-webkit-scrollbar { width: 10px; height: 10px; }
-*::-webkit-scrollbar-thumb { background: #D4D4D8; border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
-*::-webkit-scrollbar-thumb:hover { background: #A1A1AA; background-clip: content-box; }
+*::-webkit-scrollbar-thumb { background: #D1C7BA; border-radius: 999px; border: 2px solid transparent; background-clip: content-box; }
+*::-webkit-scrollbar-thumb:hover { background: #A69C90; background-clip: content-box; }
 
 /* Crisp vector rendering for every inline plan SVG */
 svg { shape-rendering: geometricPrecision; text-rendering: optimizeLegibility; }
@@ -106,33 +128,33 @@ svg { shape-rendering: geometricPrecision; text-rendering: optimizeLegibility; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 @keyframes pop  { from { opacity: 0; transform: scale(0.96); } to { opacity: 1; transform: none; } }
 
-/* Soft elevation tokens */
-.shadow-card  { box-shadow: 0 1px 2px rgba(16,24,40,0.04), 0 1px 3px rgba(16,24,40,0.06); }
-.shadow-float { box-shadow: 0 4px 12px rgba(16,24,40,0.08), 0 2px 4px rgba(16,24,40,0.04); }
-.shadow-lift  { box-shadow: 0 12px 32px -8px rgba(16,24,40,0.18), 0 4px 10px -4px rgba(16,24,40,0.10); }
+/* Soft elevation tokens — shadows tinted with charcoal, not blue-black */
+.shadow-card  { box-shadow: 0 1px 2px rgba(51,51,51,0.04), 0 1px 3px rgba(51,51,51,0.06); }
+.shadow-float { box-shadow: 0 4px 12px rgba(51,51,51,0.08), 0 2px 4px rgba(51,51,51,0.04); }
+.shadow-lift  { box-shadow: 0 12px 32px -8px rgba(51,51,51,0.20), 0 4px 10px -4px rgba(51,51,51,0.10); }
 
-/* Faint blueprint grid used behind the dashboard / landing hero */
+/* Faint drafting grid on cream paper (dashboard / landing) */
 .bg-blueprint {
-  background-color: #F4F8F8;
+  background-color: #F7F3EE;
   background-image:
-    linear-gradient(rgba(16,58,56,0.04) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(16,58,56,0.04) 1px, transparent 1px);
+    linear-gradient(rgba(51,51,51,0.035) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(51,51,51,0.035) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 
-/* Brighter blueprint grid for dark-teal hero surfaces */
+/* Charcoal hero surface with a cream drafting grid */
 .bg-blueprint-dark {
-  background-color: #103A38;
+  background-color: #333333;
   background-image:
-    linear-gradient(rgba(255,255,255,0.05) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255,255,255,0.05) 1px, transparent 1px);
+    linear-gradient(rgba(242,235,227,0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(242,235,227,0.045) 1px, transparent 1px);
   background-size: 22px 22px;
 }
 
 @media print {
   .no-print { display: none !important; }
   .print-only { display: block !important; }
-  body { background: white; font-family: system-ui, sans-serif; }
+  body { background: white; font-family: var(--font-sans); }
   #root { min-height: unset; }
   @page { size: A4; margin: 16mm 14mm; }
 }
@@ -152,20 +174,20 @@ svg { shape-rendering: geometricPrecision; text-rendering: optimizeLegibility; }
   padding: 14mm 12mm;
   box-sizing: border-box;
   border-radius: 6px;
-  box-shadow: 0 1px 2px rgba(15,23,42,.06), 0 10px 30px rgba(15,23,42,.08);
+  box-shadow: 0 1px 2px rgba(51,51,51,.06), 0 10px 30px rgba(51,51,51,.08);
 }
 .pdf-preview .print-page:last-child { margin-bottom: 0; }
 
 /* ── Print view layout — one floor per page ──
-   Typeset as a clean architectural report: slate ink, a teal accent, a tight
+   Typeset as a clean architectural report: charcoal ink, a forest accent, a tight
    type scale, and quiet hairline tables. */
 .print-view {
-  font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  color: #334155;
+  font-family: var(--font-sans);
+  color: #45423E;
   padding: 0;
   -webkit-font-smoothing: antialiased;
 }
-.print-date-line { font-size: 11px; color: #64748B; margin: 0 0 4px; }
+.print-date-line { font-size: 11px; color: #7A736B; margin: 0 0 4px; }
 
 /* Each floor (and the appendix) gets its own page. */
 .print-page { page-break-after: always; break-after: page; }
@@ -176,16 +198,17 @@ svg { shape-rendering: geometricPrecision; text-rendering: optimizeLegibility; }
 .print-page-head {
   display: flex; align-items: baseline; gap: 10px;
   padding-bottom: 8px; margin-bottom: 4px;
-  border-bottom: 1.5px solid #0F172A;
+  border-bottom: 1.5px solid #333333;
 }
-.print-logo-sm { font-size: 19px; font-weight: 800; color: #0E8C87; letter-spacing: -0.6px; }
-.print-addr-sm { font-size: 12.5px; font-weight: 600; color: #64748B; margin-left: auto; }
+.print-logo-sm { font-family: var(--font-display); font-size: 17px; font-weight: 600; color: #333333; letter-spacing: 0.16em; }
+.print-addr-sm { font-size: 12.5px; font-weight: 600; color: #7A736B; margin-left: auto; }
 
 .print-floor-title {
-  font-size: 18px; font-weight: 800; color: #0F172A;
-  letter-spacing: -0.3px; margin: 16px 0 2px;
+  font-family: var(--font-display);
+  font-size: 18px; font-weight: 700; color: #333333;
+  letter-spacing: -0.2px; margin: 16px 0 2px;
 }
-.print-floor-ceil { font-size: 12px; font-weight: 500; color: #64748B; letter-spacing: 0; }
+.print-floor-ceil { font-size: 12px; font-weight: 500; color: #7A736B; letter-spacing: 0; }
 
 .print-plan-svg {
   width: 100%; max-width: 440px; height: auto; max-height: 150mm;
@@ -197,9 +220,9 @@ svg { shape-rendering: geometricPrecision; text-rendering: optimizeLegibility; }
   box-sizing: border-box;
 }
 
-.print-meta { font-size: 12px; color: #64748B; margin: 0 0 4px; }
+.print-meta { font-size: 12px; color: #7A736B; margin: 0 0 4px; }
 .print-sub-label {
-  font-size: 11px; font-weight: 700; color: #334155; margin: 12px 0 4px;
+  font-size: 11px; font-weight: 700; color: #45423E; margin: 12px 0 4px;
 }
 .print-spec-table td:first-child { width: 34%; }
 
@@ -219,28 +242,28 @@ svg { shape-rendering: geometricPrecision; text-rendering: optimizeLegibility; }
 
 .print-section-label {
   font-size: 10px; font-weight: 700; text-transform: uppercase;
-  letter-spacing: 0.13em; color: #0E8C87;
+  letter-spacing: 0.13em; color: #4D5641;
   margin: 16px 0 7px; display: flex; align-items: center; gap: 7px;
 }
 .print-section-label::before {
-  content: ""; width: 12px; height: 1.5px; background: #0E8C87; border-radius: 1px; flex: none;
+  content: ""; width: 12px; height: 1.5px; background: #4D5641; border-radius: 1px; flex: none;
 }
 
 .print-opening-table { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 2px; }
 .print-opening-table th {
   text-align: left; font-weight: 600; font-size: 9.5px; text-transform: uppercase;
-  letter-spacing: 0.05em; color: #94A3B8; border-bottom: 1.5px solid #CBD5E1; padding: 4px 8px;
+  letter-spacing: 0.05em; color: #A69C90; border-bottom: 1.5px solid #D1C7BA; padding: 4px 8px;
 }
-.print-opening-table td { padding: 4.5px 8px; border-bottom: 1px solid #F1F5F9; color: #334155; }
-.print-opening-table tbody tr:nth-child(even) td { background: #FAFAF9; }
+.print-opening-table td { padding: 4.5px 8px; border-bottom: 1px solid #EFE9E1; color: #45423E; }
+.print-opening-table tbody tr:nth-child(even) td { background: #FAF7F2; }
 
-.print-list { margin: 0; padding-left: 18px; font-size: 12px; color: #334155; }
+.print-list { margin: 0; padding-left: 18px; font-size: 12px; color: #45423E; }
 .print-list li { margin: 2px 0; }
-.print-line { font-size: 12px; color: #334155; margin: 8px 0 0; line-height: 1.5; }
-.print-feature-label { font-weight: 600; color: #475569; }
-.print-link { color: inherit; text-decoration: underline; text-decoration-color: #CBD5E1; text-underline-offset: 2px; }
+.print-line { font-size: 12px; color: #45423E; margin: 8px 0 0; line-height: 1.5; }
+.print-feature-label { font-weight: 600; color: #5D5852; }
+.print-link { color: inherit; text-decoration: underline; text-decoration-color: #D1C7BA; text-underline-offset: 2px; }
 
 .print-photo-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; margin-top: 4px; }
 .print-photo { margin: 0; page-break-inside: avoid; }
-.print-photo img { width: 100%; max-height: 90mm; object-fit: cover; border: 1px solid #E2E8F0; border-radius: 8px; }
-.print-photo figcaption { font-size: 11px; color: #64748B; text-transform: capitalize; margin-top: 4px; }
+.print-photo img { width: 100%; max-height: 90mm; object-fit: cover; border: 1px solid #E4DCD1; border-radius: 8px; }
+.print-photo figcaption { font-size: 11px; color: #7A736B; text-transform: capitalize; margin-top: 4px; }

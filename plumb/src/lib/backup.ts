@@ -21,7 +21,7 @@ export function downloadBackup(surveys: Survey[], name?: string): void {
   const day = new Date().toISOString().slice(0, 10)
   const a = document.createElement('a')
   a.href = url
-  a.download = `plot-backup-${slug(name || 'all-projects') || 'survey'}-${day}.json`
+  a.download = `parity-survey-backup-${slug(name || 'all-projects') || 'survey'}-${day}.json`
   document.body.appendChild(a)
   a.click()
   a.remove()

@@ -9,10 +9,10 @@ import { buildWalls } from '@/lib/planUtils'
 import { floorAreas, totalSqft, floorAreaSqft, openingHeightLabel, transomSummary, rearWallSummary, heightLabel, basementLabel, floorFeatureRows, wallName } from '@/lib/area'
 import { renderWallSymbols, planWallW, WallGapStrip, VestibuleDetail, FeaturePlan, RebuildPlan } from '@/components/PrintDetails'
 
-const WALL_C  = '#2C3E50'
+const WALL_C  = '#333333'
 const FILL_C  = '#F7F2E8'
-const DIM_C   = '#94A3B8'
-const TXT_C   = '#475569'
+const DIM_C   = '#A69C90'
+const TXT_C   = '#5D5852'
 
 // Reporting rule: say each thing ONCE, in whichever form reads fastest.
 // Sizes go in short tables; anything whose POSITION matters (vestibule, gaps,
@@ -39,10 +39,10 @@ function OutlinePlan({ fd, shape }: { fd: FloorData; shape: ReturnType<typeof ge
   return (
     <svg viewBox={`${vx} ${vy} ${vw} ${vh}`} preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" className="print-plan-svg">
       {ghost && <>
-        <path d={ghost.path} fill="#94A3B8" opacity={0.14} />
-        <path d={ghost.path} fill="none" stroke="#94A3B8" strokeWidth={wallW * 0.6} strokeDasharray={`${scale * 0.02} ${scale * 0.013}`} opacity={0.8} />
+        <path d={ghost.path} fill="#A69C90" opacity={0.14} />
+        <path d={ghost.path} fill="none" stroke="#A69C90" strokeWidth={wallW * 0.6} strokeDasharray={`${scale * 0.02} ${scale * 0.013}`} opacity={0.8} />
         <text x={ghost.labelX} y={ghost.labelY} textAnchor="middle" dominantBaseline="central"
-          fontSize={fs * 0.6} fill="#64748B" letterSpacing="0.08em" fontFamily="system-ui,sans-serif">ROOF</text>
+          fontSize={fs * 0.6} fill="#7A736B" letterSpacing="0.08em" fontFamily="system-ui,sans-serif">ROOF</text>
       </>}
       <path d={path} fill={FILL_C} stroke="none" />
       <path d={path} fill="none" stroke={WALL_C} strokeWidth={wallW} strokeLinejoin="miter" />
@@ -70,8 +70,8 @@ function OutlinePlan({ fd, shape }: { fd: FloorData; shape: ReturnType<typeof ge
         )
       })}
 
-      <text x={W / 2} y={vy + scale * 0.055} textAnchor="middle" fontSize={scale * 0.045} fill="#94A3B8" letterSpacing="0.1em" fontFamily="system-ui,sans-serif">REAR WALL</text>
-      <text x={W / 2} y={vy + vh - scale * 0.04} textAnchor="middle" fontSize={scale * 0.045} fill="#94A3B8" letterSpacing="0.1em" fontFamily="system-ui,sans-serif">FRONT · STREET</text>
+      <text x={W / 2} y={vy + scale * 0.055} textAnchor="middle" fontSize={scale * 0.045} fill="#A69C90" letterSpacing="0.1em" fontFamily="system-ui,sans-serif">REAR WALL</text>
+      <text x={W / 2} y={vy + vh - scale * 0.04} textAnchor="middle" fontSize={scale * 0.045} fill="#A69C90" letterSpacing="0.1em" fontFamily="system-ui,sans-serif">FRONT · STREET</text>
     </svg>
   )
 }
@@ -147,7 +147,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
   return (
     <section className="print-page">
       <div className="print-page-head">
-        <span className="print-logo-sm">Plot</span>
+        <span className="print-logo-sm">PARITY</span>
         <span className="print-addr-sm">{survey.address || 'Property Survey'}</span>
       </div>
       <h2 className="print-floor-title">{FLOOR_LABEL[floorKey]}</h2>
@@ -237,7 +237,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
         <div className="print-feature-grid">
           {chimneys.length > 0 && (
             <div className="print-block">
-              <p className="print-sub-label">Existing chimney{chimneys.length > 1 ? 's' : ''} <span style={{ fontWeight: 400, color: '#64748B' }}>· dashed red = demolish</span></p>
+              <p className="print-sub-label">Existing chimney{chimneys.length > 1 ? 's' : ''} <span style={{ fontWeight: 400, color: '#7A736B' }}>· dashed red = demolish</span></p>
               <FeaturePlan fd={fd} shape={shape} kind="chimney" />
             </div>
           )}
@@ -318,7 +318,7 @@ function AppendixPage({ survey }: { survey: Survey }) {
   return (
     <section className="print-page">
       <div className="print-page-head">
-        <span className="print-logo-sm">Plot</span>
+        <span className="print-logo-sm">PARITY</span>
         <span className="print-addr-sm">{survey.address || 'Property Survey'}</span>
       </div>
       <h2 className="print-floor-title">Complete Survey Detail</h2>
@@ -361,7 +361,7 @@ function ChapPage({ survey }: { survey: Survey }) {
   return (
     <section className="print-page">
       <div className="print-page-head">
-        <span className="print-logo-sm">Plot</span>
+        <span className="print-logo-sm">PARITY</span>
         <span className="print-addr-sm">{survey.address || 'Property Survey'}</span>
       </div>
       <h2 className="print-floor-title">CHAP Site Verification</h2>
@@ -394,7 +394,7 @@ function SummaryPage({ survey }: { survey: Survey }) {
   return (
     <section className="print-page">
       <div className="print-page-head">
-        <span className="print-logo-sm">Plot</span>
+        <span className="print-logo-sm">PARITY</span>
         <span className="print-addr-sm">{survey.address || 'Property Survey'}</span>
       </div>
       <h2 className="print-floor-title">Measurement Summary</h2>

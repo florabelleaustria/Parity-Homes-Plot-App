@@ -6,15 +6,15 @@ import { packLabels } from '@/lib/dimLayout'
 import { buildWalls } from '@/lib/planUtils'
 import type { WallSeg } from '@/lib/planUtils'
 
-const WALL_C    = '#2C3E50'
+const WALL_C    = '#333333'
 const FILL_C    = '#F7F2E8'
-const ACCENT    = '#0E8C87'
-const WIN_C     = '#2C3E50'
-const DIM_C     = '#94A3B8'
-const DIM_TXT   = '#475569'
-const CHIMNEY_C = '#6B5E52'
-const VEST_C    = '#3E7C77'
-const STAIR_C   = '#3A5FA3'
+const ACCENT    = '#5175A9'
+const WIN_C     = '#333333'
+const DIM_C     = '#A69C90'
+const DIM_TXT   = '#5D5852'
+const CHIMNEY_C = '#9A6440'
+const VEST_C    = '#A86F12'
+const STAIR_C   = '#4D5641'
 
 /** A single floor rendered as a clean, static architectural plan with full
  *  dimensions — used in the survey's final review/export output. */
@@ -284,7 +284,7 @@ export function FinalFloorPlan({ survey, floorKey }: { survey: Survey; floorKey:
           <g key="vest">
             <rect x={vSide==='left'?inset:sideX} y={vTop}
               width={vSide==='left'?sideX-inset:(W-inset)-sideX} height={H-vTop-inset}
-              fill="#FEF3E2" opacity={0.85} />
+              fill="#FDF3E0" opacity={0.85} />
             {/* back wall split around the door */}
             <line x1={backX1} y1={vTop} x2={openStart} y2={vTop} stroke={VEST_C} strokeWidth={vestW} strokeLinecap="butt" />
             <line x1={openEnd} y1={vTop} x2={backX2} y2={vTop} stroke={VEST_C} strokeWidth={vestW} strokeLinecap="butt" />

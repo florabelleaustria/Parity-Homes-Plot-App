@@ -30,7 +30,7 @@ function buildEmailBody(survey: Survey): string {
   }
   if (survey.notes) { lines.push(''); lines.push(`Notes: ${survey.notes}`) }
   lines.push('')
-  lines.push('(Tip: export the PDF from Plot and attach it to this email.)')
+  lines.push('(Tip: export the PDF from Parity Site Survey and attach it to this email.)')
   return lines.join('\n')
 }
 
@@ -70,7 +70,7 @@ export function CompletionPage() {
         {/* Header */}
         <div className="bg-white border-b border-neutral-200 px-4 py-4 sticky top-0 z-10">
           <div className="max-w-2xl mx-auto flex items-center gap-3">
-            <Logo size={20} />
+            <Logo size={18} sub={false} />
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2">
                 <div className="w-5 h-5 rounded-full bg-plot-500 flex items-center justify-center flex-shrink-0">

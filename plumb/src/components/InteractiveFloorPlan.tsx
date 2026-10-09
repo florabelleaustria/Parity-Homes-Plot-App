@@ -9,11 +9,11 @@ import { X, Trash2, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 // â”€â”€â”€ visual constants â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-const WALL_C  = '#2C3E50'
+const WALL_C  = '#333333'
 const FILL_C  = '#F7F2E8'
-const GREEN   = '#2C3E50'
-const DIM_C   = '#94A3B8'
-const ACCENT  = '#0E8C87'
+const GREEN   = '#333333'
+const DIM_C   = '#A69C90'
+const ACCENT  = '#5175A9'
 
 const FIELD_NAME: Record<string, string> = {
   width: 'Width', length: 'Length',
@@ -581,7 +581,7 @@ export function InteractiveFloorPlan({
             <rect x={oMid.x - oTw / 2} y={oMid.y - dimFs * 0.72} width={oTw} height={dimFs * 1.44} rx={dimFs * 0.3}
               fill="white" stroke="none" />
             <text x={oMid.x} y={oMid.y} textAnchor="middle" dominantBaseline="central"
-              fontSize={dimFs} fontWeight="700" fontFamily="system-ui,sans-serif" fill="#475569">
+              fontSize={dimFs} fontWeight="700" fontFamily="system-ui,sans-serif" fill="#5D5852">
               {oLbl}
             </text>
           </g>
@@ -714,7 +714,7 @@ export function InteractiveFloorPlan({
           {mode === 'openings' && floor.interiorFeatures.chimneys.map(ch => {
             const cx = ch.xPct * W, cy = ch.yPct * H
             const hw = ftInToInches(ch.thickness) / 2, hl = ftInToInches(ch.length) / 2
-            return <rect key={`ch-${ch.id}`} x={cx-hw} y={cy-hl} width={hw*2} height={hl*2} fill="#6B5E52" opacity={0.55} />
+            return <rect key={`ch-${ch.id}`} x={cx-hw} y={cy-hl} width={hw*2} height={hl*2} fill="#9A6440" opacity={0.55} />
           })}
           {mode === 'openings' && floor.interiorFeatures.vestibule && (() => {
             const v = floor.interiorFeatures.vestibule!
@@ -728,10 +728,10 @@ export function InteractiveFloorPlan({
               <g key="vestibule">
                 <rect x={side==='left'?inset:sideX} y={vTop}
                   width={side==='left'?sideX-inset:(W-inset)-sideX} height={H-vTop-inset}
-                  fill="#FEF3E2" opacity={0.6} />
+                  fill="#FDF3E0" opacity={0.6} />
                 <line x1={side==='left'?inset:sideX} y1={vTop}
-                  x2={side==='left'?sideX:W-inset} y2={vTop} stroke="#3E7C77" strokeWidth={vestW} strokeLinecap="butt" opacity={0.85} />
-                <line x1={sideX} y1={vTop} x2={sideX} y2={H-inset} stroke="#3E7C77" strokeWidth={vestW} strokeLinecap="butt" opacity={0.85} />
+                  x2={side==='left'?sideX:W-inset} y2={vTop} stroke="#A86F12" strokeWidth={vestW} strokeLinecap="butt" opacity={0.85} />
+                <line x1={sideX} y1={vTop} x2={sideX} y2={H-inset} stroke="#A86F12" strokeWidth={vestW} strokeLinecap="butt" opacity={0.85} />
               </g>
             )
           })()}
@@ -740,7 +740,7 @@ export function InteractiveFloorPlan({
             const hw = ftInToInches(sc.width) / 2, hl = ftInToInches(sc.length) / 2
             return (
               <g key={sc.id} transform={`translate(${cx} ${cy}) rotate(${sc.rotation})`}>
-                <rect x={-hw} y={-hl} width={hw*2} height={hl*2} fill="#3A5FA3" opacity={0.18} stroke="#3A5FA3" strokeWidth={wallW*0.45} />
+                <rect x={-hw} y={-hl} width={hw*2} height={hl*2} fill="#4D5641" opacity={0.18} stroke="#4D5641" strokeWidth={wallW*0.45} />
               </g>
             )
           })}
@@ -790,7 +790,7 @@ export function InteractiveFloorPlan({
           {floorLabel && (
             <text x={centroid.x} y={centroid.y} textAnchor="middle" dominantBaseline="central"
               fontSize={fs * 0.85} fontWeight="600"
-              fill="#94A3B8" fontFamily="system-ui,sans-serif"
+              fill="#A69C90" fontFamily="system-ui,sans-serif"
               letterSpacing="0.18em" style={{ textTransform: 'uppercase', pointerEvents: 'none' }}>
               {floorLabel}
             </text>
@@ -798,10 +798,10 @@ export function InteractiveFloorPlan({
 
           {/* Cardinal labels — pushed well outside the dim chain (uses the larger PAD) */}
           <text x={W / 2} y={rearLabelY} textAnchor="middle" fontSize={fs * 0.7}
-            fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.16em"
+            fill="#A69C90" fontFamily="system-ui,sans-serif" letterSpacing="0.16em"
             style={{ pointerEvents: 'none' }}>REAR WALL</text>
           <text x={W / 2} y={frontLabelY} textAnchor="middle" fontSize={fs * 0.7}
-            fill="#94A3B8" fontFamily="system-ui,sans-serif" letterSpacing="0.16em"
+            fill="#A69C90" fontFamily="system-ui,sans-serif" letterSpacing="0.16em"
             style={{ pointerEvents: 'none' }}>FRONT · STREET</text>
         </svg>
 
