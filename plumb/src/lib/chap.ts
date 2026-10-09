@@ -105,7 +105,11 @@ export const CHAP_ELEMENTS: ChapElement[] = [
   ] }),
 
   // ── Rear elevation ───────────────────────────────────────────────
-  el('rearWall', 'Rear wall', 'rear', 'REAR WALL', { material: ['Brick', 'Stucco'], existing: WALL_CONDITION }),
+  el('rearWall', 'Rear wall', 'rear', 'REAR WALL', { material: ['Brick', 'Stucco'], existing: WALL_CONDITION, work: [
+    ...work('Rear wall', 'REAR WALL'),
+    { label: 'To be demolished and rebuilt on existing footprint, Hardie Plank cement siding',
+      spec: 'EXISTING REAR WALL BUMP-OUT TO BE DEMOLISHED AND REBUILT ON EXISTING FOOTPRINT. FINISH EXTERIOR WITH HARDIE PLANK CEMENT SIDING' },
+  ] }),
   el('rearBumpout', 'Rear bump-out', 'rear', 'REAR BUMP-OUT',
     { presenceQ: 'Is there a rear bump-out?', material: ['Brick', 'Stucco'], existing: WALL_CONDITION }),
   el('rearDoor', 'Rear doors', 'rear', 'REAR DOOR'),
