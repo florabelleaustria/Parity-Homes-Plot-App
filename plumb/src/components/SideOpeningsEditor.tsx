@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { X, Trash2 } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
@@ -10,12 +10,20 @@ import type { WallSeg } from '@/lib/planUtils'
 import { uid, cn } from '@/lib/utils'
 
 const ACCENT = '#5175A9'
+/** A gap reads 0" when the openings touch (ftInLabel shows a dash for zero). */
+const gapLabel = (inches: number) => (inches > 0 ? ftInLabel(inchesToFtIn(inches)) : '0"')
 const DEFAULT_SIZE: Record<OpeningType, { width: FtIn; height: FtIn }> = {
   window: { width: { ft: 3, in: 0 }, height: { ft: 4, in: 0 } },
   door:   { width: { ft: 3, in: 0 }, height: { ft: 6, in: 8 } },
 }
 
 type Draft = Omit<SideOpeningItem, 'id' | 'wall'>
+/** An opening being dragged: offsets are inches along its wall. */
+interface Drag {
+  id: string; wall: WallSeg; svg: SVGSVGElement | null
+  grab: number; start0: number; start: number; min: number; max: number
+  x0: number; y0: number; moved: boolean
+}
 type Sheet =
   | { mode: 'new'; wall: string; tapIn: number; draft: Draft }
   | { mode: 'edit'; id: string; draft: Draft }
@@ -37,6 +45,64 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
   const offs = sideItemOffsets(items)
   const onWall = (side: string) => items.filter(it => it.wall === side)
   const tagOf = sideOpeningTags(items, walls)
+
+  const editSheet = (it: SideOpeningItem) =>
+    setSheet({ mode: 'edit', id: it.id, draft: { type: it.type, width: it.width, height: it.height, gap: it.gap } })
+
+  // ── Drag an opening along its wall ─────────────────────────────────
+  // Press and slide: the opening moves between its neighbours (the next one
+  // stays where it is); a press without movement is a tap and edits it.
+  const [drag, setDrag] = useState<Drag | null>(null)
+  const dragRef = useRef<Drag | null>(null)
+  const alongWall = (wall: WallSeg, svg: SVGSVGElement | null, clientX: number, clientY: number) => {
+    const ctm = svg?.getScreenCTM()
+    if (!svg || !ctm) return null
+    const p = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse())
+    return (p.x - wall.x1) * wall.ux + (p.y - wall.y1) * wall.uy
+  }
+  const startDrag = (e: React.PointerEvent, it: SideOpeningItem, wall: WallSeg, svg: SVGSVGElement | null) => {
+    e.stopPropagation()
+    const t = alongWall(wall, svg, e.clientX, e.clientY)
+    if (t == null) return
+    const list = onWall(it.wall), i = list.findIndex(x => x.id === it.id)
+    const prev = list[i - 1], next = list[i + 1]
+    const start = offs.get(it.id) ?? 0, width = ftInToInches(it.width)
+    const min = prev ? (offs.get(prev.id) ?? 0) + ftInToInches(prev.width) : 0
+    const max = (next ? (offs.get(next.id) ?? 0) : wall.len) - width
+    ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+    dragRef.current = { id: it.id, wall, svg, grab: t - start, start0: start, start, min, max: Math.max(max, min), x0: e.clientX, y0: e.clientY, moved: false }
+    setDrag(dragRef.current)
+  }
+  const moveDrag = (e: React.PointerEvent) => {
+    const d = dragRef.current
+    if (!d) return
+    if (!d.moved && Math.hypot(e.clientX - d.x0, e.clientY - d.y0) < 5) return
+    const t = alongWall(d.wall, d.svg, e.clientX, e.clientY)
+    if (t == null) return
+    dragRef.current = { ...d, moved: true, start: Math.round(Math.min(Math.max(t - d.grab, d.min), d.max)) }
+    setDrag(dragRef.current)
+  }
+  const endDrag = () => {
+    const d = dragRef.current
+    dragRef.current = null
+    setDrag(null)
+    if (!d) return
+    const it = items.find(x => x.id === d.id)
+    if (!it) return
+    if (!d.moved) { editSheet(it); return }
+    const delta = d.start - d.start0
+    if (!delta) return
+    const list = onWall(it.wall), next = list[list.findIndex(x => x.id === it.id) + 1]
+    setSideOpeningItems(items.map(x =>
+      x.id === it.id ? { ...x, gap: inchesToFtIn(Math.max(ftInToInches(x.gap) + delta, 0)) }
+      : x.id === next?.id ? { ...x, gap: inchesToFtIn(Math.max(ftInToInches(x.gap) - delta, 0)) }
+      : x))
+  }
+  // While dragging, draw the opening at its live position.
+  const fdView: FloorData = drag?.moved
+    ? { ...fd, openings: fd.openings.map(o => o.id === drag.id ? { ...o, offsetFromEdge: inchesToFtIn(drag.start) } : o) }
+    : fd
+  const liveOffs = drag?.moved ? new Map(offs).set(drag.id, drag.start) : offs
 
   const openAt = (wall: WallSeg, tapIn: number) => {
     // Tapping an existing opening edits it; anywhere else adds one there.
@@ -134,7 +200,47 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
           </div>
         </div>
 
-        <FloorPlanSVG fd={fd} onWallClick={openAt} clickableWalls={walls.map(w => w.side)}>
+        <FloorPlanSVG fd={fdView} onWallClick={openAt} clickableWalls={walls.map(w => w.side)}
+          overlay={({ wallList, wallW, textUnit, svgRef }) => (
+            <g>
+              {/* Drag handles over each opening (a tap edits it) */}
+              {items.map(it => {
+                const ws = wallList.find(x => x.side === it.wall)
+                if (!ws) return null
+                const s = liveOffs.get(it.id) ?? 0, w = ftInToInches(it.width), t = wallW * 9
+                const ax = ws.x1 + ws.ux * s, ay = ws.y1 + ws.uy * s
+                const bx = ws.x1 + ws.ux * (s + w), by = ws.y1 + ws.uy * (s + w)
+                const vertical = Math.abs(ws.ux) < 0.05
+                return (
+                  <rect key={it.id}
+                    x={vertical ? ax - t / 2 : Math.min(ax, bx)} y={vertical ? Math.min(ay, by) : ay - t / 2}
+                    width={vertical ? t : Math.abs(bx - ax)} height={vertical ? Math.abs(by - ay) : t}
+                    fill="transparent" style={{ cursor: 'grab', touchAction: 'none' }}
+                    onPointerDown={e => startDrag(e, it, ws, svgRef.current)}
+                    onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
+                    onMouseDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}
+                    onClick={e => e.stopPropagation()} />
+                )
+              })}
+              {/* Live gap while dragging */}
+              {drag?.moved && (() => {
+                const ws = wallList.find(x => x.side === drag.wall.side)
+                if (!ws) return null
+                const label = `${gapLabel(drag.start - drag.min)} gap`
+                const fs = textUnit * 0.9, th = fs * 1.6, tw = label.length * fs * 0.58 + fs
+                // Outside the wall, beyond the W1 / D1 tags.
+                const d = -(wallW * 2 + textUnit * 2.6 + tw / 2)
+                const cx = ws.x1 + ws.ux * drag.start + ws.nx * d, cy = ws.y1 + ws.uy * drag.start + ws.ny * d
+                return (
+                  <g pointerEvents="none">
+                    <rect x={cx - tw / 2} y={cy - th / 2} width={tw} height={th} rx={th / 2} fill="white" stroke={ACCENT} strokeWidth={fs * 0.1} />
+                    <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central" fontSize={fs} fontWeight="700"
+                      fontFamily="system-ui,sans-serif" fill={ACCENT}>{label}</text>
+                  </g>
+                )
+              })()}
+            </g>
+          )}>
           {({ wallList, wallW, textUnit }) => (
             <g pointerEvents="none">
               {/* Highlight the walls that take side openings */}
@@ -143,14 +249,14 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
                 return ws && <line key={w.side} x1={ws.x1} y1={ws.y1} x2={ws.x2} y2={ws.y2}
                   stroke={ACCENT} strokeOpacity={0.22} strokeWidth={wallW * 3.2} strokeLinecap="round" />
               })}
-              {/* W1 / D1 tags just inside the wall */}
+              {/* W1 / D1 tags just outside the wall, clear of the door swings */}
               {items.map(it => {
                 const ws = wallList.find(x => x.side === it.wall)
                 if (!ws) return null
-                const mid = (offs.get(it.id) ?? 0) + ftInToInches(it.width) / 2
+                const mid = (liveOffs.get(it.id) ?? 0) + ftInToInches(it.width) / 2
                 const label = tagOf.get(it.id) ?? ''
                 const tfs = textUnit * 0.85, th = tfs * 1.5, tw = label.length * tfs * 0.62 + tfs
-                const d = wallW * 1.6 + tw / 2
+                const d = -(wallW * 1.6 + tw / 2)
                 const cx = ws.x1 + ws.ux * mid + ws.nx * d, cy = ws.y1 + ws.uy * mid + ws.ny * d
                 return (
                   <g key={it.id}>
@@ -189,7 +295,7 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
                           <span className="block text-sm font-medium text-neutral-800 capitalize">
                             {it.type} · {ftInLabel(it.width)} × {ftInLabel(it.height)}
                           </span>
-                          <span className="block text-xs text-neutral-500">{gapFrom(w.side, { id: it.id })}: {ftInLabel(it.gap)}</span>
+                          <span className="block text-xs text-neutral-500">{gapFrom(w.side, { id: it.id })}: {gapLabel(ftInToInches(it.gap))}</span>
                         </span>
                       </button>
                     </li>

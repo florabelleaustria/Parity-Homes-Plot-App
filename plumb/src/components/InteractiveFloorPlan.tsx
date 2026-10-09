@@ -5,7 +5,8 @@ import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
 import { packLabels } from '@/lib/dimLayout'
 import { FtInInput } from '@/components/FtInInput'
 import { CadGrid } from '@/components/CadGrid'
-import { WindowSVG } from '@/components/FloorPlanSVG'
+import { WindowSVG, DoorSVG } from '@/components/FloorPlanSVG'
+import { interiorNormal } from '@/lib/planUtils'
 import { X, Trash2, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -62,34 +63,6 @@ interface Props {
 }
 
 // â”€â”€â”€ door / window symbols â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
-function DoorSVG({ hx, hy, ux, uy, nx, ny, w, sweep, hingeRight, swingOut }: {
-  hx: number; hy: number; ux: number; uy: number; nx: number; ny: number; w: number; sweep: 0 | 1
-  hingeRight?: boolean; swingOut?: boolean
-}) {
-  // Effective hinge — at the right end of the opening if flipped
-  const ehx = hingeRight ? hx + ux * w : hx
-  const ehy = hingeRight ? hy + uy * w : hy
-  // Along-wall direction from hinge toward the other end of the opening
-  const eux = hingeRight ? -ux : ux
-  const euy = hingeRight ? -uy : uy
-  // Normal — flipped if door swings outward
-  const enx = swingOut ? -nx : nx
-  const eny = swingOut ? -ny : ny
-  // Sweep flips with each hinge/swing toggle (XOR)
-  let eSweep: 0 | 1 = sweep
-  if (hingeRight) eSweep = (1 - eSweep) as 0 | 1
-  if (swingOut)   eSweep = (1 - eSweep) as 0 | 1
-
-  const tx = ehx + enx * w, ty = ehy + eny * w   // tip of door leaf
-  const ex = ehx + eux * w, ey = ehy + euy * w   // end of opening (arc terminus)
-  return (
-    <g>
-      <line x1={ehx} y1={ehy} x2={tx} y2={ty} stroke={ACCENT} strokeWidth={Math.max(w * 0.04, 1.4)} strokeLinecap="round" />
-      <path d={`M ${tx} ${ty} A ${w} ${w} 0 0 ${eSweep} ${ex} ${ey}`} fill="none" stroke={ACCENT} strokeWidth={Math.max(w * 0.03, 1)} />
-    </g>
-  )
-}
-
 // â”€â”€â”€ main â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
 export function InteractiveFloorPlan({
   mode, floor, floorLabel,
@@ -223,8 +196,6 @@ export function InteractiveFloorPlan({
   // â”€â”€ Build ALL polygon edges as wall segments â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
   const wallList = useMemo<WallSeg[]>(() => {
     const pts = shape.points
-    const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length
-    const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length
 
     let stepIdx = 0
     return pts.map((a, i) => {
@@ -254,12 +225,8 @@ export function InteractiveFloorPlan({
       const ux = (pb.x - pa.x) / len
       const uy = (pb.y - pa.y) / len
 
-      // Interior normal: direction toward centroid
-      const n1x = -uy, n1y = ux
-      const emx = (pa.x + pb.x) / 2, emy = (pa.y + pb.y) / 2
-      const dot = (cx - emx) * n1x + (cy - emy) * n1y
-      const nx = dot > 0 ? n1x : uy
-      const ny = dot > 0 ? n1y : -ux
+      // Interior normal: the side of the wall that is inside the floor
+      const { nx, ny } = interiorNormal(pts, pa.x, pa.y, ux, uy, len)
 
       // sweep for door arc: CW (1) when normal points left or up (front/right walls)
       const sweep: 0 | 1 = (nx < 0 || ny < 0) ? 1 : 0
@@ -442,7 +409,7 @@ export function InteractiveFloorPlan({
         segParts.push(<line key={`pre-${i}`} x1={x1 + ux * pos} y1={y1 + uy * pos} x2={x1 + ux * start} y2={y1 + uy * start} stroke={WALL_C} strokeWidth={wallW} strokeLinecap="butt" />)
       }
       const hx = x1 + ux * start, hy = y1 + uy * start
-      if (op.type === 'door') segParts.push(<DoorSVG key={`d-${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} sweep={wall.sweep} hingeRight={op.hingeRight} swingOut={op.swingOut} />)
+      if (op.type === 'door') segParts.push(<DoorSVG key={`d-${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} wallW={wallW} hingeRight={op.hingeRight} swingOut={op.swingOut} />)
       else segParts.push(<WindowSVG key={`w-${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} wallW={wallW} />)
       boundaries.push(start, start + w)
       pos = start + w

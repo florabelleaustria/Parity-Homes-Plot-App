@@ -10,11 +10,30 @@ export interface WallSeg {
   sweep: 0 | 1
 }
 
+/** Point-in-polygon (even-odd). */
+export function insidePoly(pts: { x: number; y: number }[], x: number, y: number): boolean {
+  let c = false
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i], b = pts[j]
+    if ((a.y > y) !== (b.y > y) && x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x) c = !c
+  }
+  return c
+}
+
+/**
+ * Which way is "inside" from a wall: the normal whose side of the wall's
+ * midpoint falls inside the floor. (Pointing at the plan's centroid gets
+ * notch walls wrong — e.g. a p-wall's neck wall.)
+ */
+export function interiorNormal(pts: { x: number; y: number }[], ax: number, ay: number, ux: number, uy: number, len: number) {
+  const mx = ax + ux * len / 2, my = ay + uy * len / 2
+  const eps = Math.max(len * 0.01, 1)
+  return insidePoly(pts, mx - uy * eps, my + ux * eps) ? { nx: -uy, ny: ux } : { nx: uy, ny: -ux }
+}
+
 export function buildWalls(shape: ReturnType<typeof getShapePoints>): WallSeg[] {
   const pts = shape.points
   const W = shape.width, H = shape.height
-  const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length
-  const cy = pts.reduce((s, p) => s + p.y, 0) / pts.length
   let stepIdx = 0
 
   return pts.map((a, i) => {
@@ -42,11 +61,7 @@ export function buildWalls(shape: ReturnType<typeof getShapePoints>): WallSeg[] 
     const ux = (pb.x - pa.x) / len
     const uy = (pb.y - pa.y) / len
 
-    const n1x = -uy, n1y = ux
-    const emx = (pa.x + pb.x) / 2, emy = (pa.y + pb.y) / 2
-    const dot = (cx - emx) * n1x + (cy - emy) * n1y
-    const nx = dot > 0 ? n1x : uy
-    const ny = dot > 0 ? n1y : -ux
+    const { nx, ny } = interiorNormal(pts, pa.x, pa.y, ux, uy, len)
 
     const sweep: 0 | 1 = (nx < 0 || ny < 0) ? 1 : 0
 

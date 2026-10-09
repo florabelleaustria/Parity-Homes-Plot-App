@@ -5,7 +5,7 @@ import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
 import { packLabels } from '@/lib/dimLayout'
 import { buildWalls } from '@/lib/planUtils'
 import type { WallSeg } from '@/lib/planUtils'
-import { WindowSVG } from '@/components/FloorPlanSVG'
+import { WindowSVG, DoorSVG } from '@/components/FloorPlanSVG'
 
 const WALL_C    = '#333333'
 const FILL_C    = '#F7F2E8'
@@ -65,7 +65,7 @@ export function FinalFloorPlan({ survey, floorKey }: { survey: Survey; floorKey:
 
   // ── door / window symbols ────────────────────────────────────────
   const renderOpeningSymbols = (wall: WallSeg) => {
-    const { x1, y1, ux, uy, nx, ny, len, sweep } = wall
+    const { x1, y1, ux, uy, nx, ny, len } = wall
     const ops = fd.openings.filter(o => o.wall === wall.side && ftInToInches(o.offsetFromEdge) >= 0)
       .sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
     if (!ops.length) return null
@@ -78,21 +78,7 @@ export function FinalFloorPlan({ survey, floorKey }: { survey: Survey; floorKey:
       if (start > pos) parts.push(<line key={`p${i}`} x1={x1+ux*pos} y1={y1+uy*pos} x2={x1+ux*start} y2={y1+uy*start} stroke={WALL_C} strokeWidth={wallW} />)
       const hx = x1+ux*start, hy = y1+uy*start
       if (op.type === 'door') {
-        const ehx = op.hingeRight ? hx + ux*w : hx
-        const ehy = op.hingeRight ? hy + uy*w : hy
-        const eux = op.hingeRight ? -ux : ux, euy = op.hingeRight ? -uy : uy
-        const enx = op.swingOut ? -nx : nx,   eny = op.swingOut ? -ny : ny
-        let sw: 0 | 1 = sweep
-        if (op.hingeRight) sw = (1 - sw) as 0 | 1
-        if (op.swingOut)   sw = (1 - sw) as 0 | 1
-        const tx = ehx + enx*w, ty = ehy + eny*w
-        const ex = ehx + eux*w, ey = ehy + euy*w
-        parts.push(
-          <g key={`d${i}`}>
-            <line x1={ehx} y1={ehy} x2={tx} y2={ty} stroke={ACCENT} strokeWidth={Math.max(w*0.04,1.4)} strokeLinecap="round" />
-            <path d={`M ${tx} ${ty} A ${w} ${w} 0 0 ${sw} ${ex} ${ey}`} fill="none" stroke={ACCENT} strokeWidth={Math.max(w*0.03,1)} />
-          </g>
-        )
+        parts.push(<DoorSVG key={`d${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} wallW={wallW} hingeRight={op.hingeRight} swingOut={op.swingOut} color={ACCENT} />)
       } else {
         parts.push(<WindowSVG key={`w${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} wallW={wallW} color={WIN_C} />)
       }

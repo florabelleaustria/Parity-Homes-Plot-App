@@ -30,7 +30,7 @@ export const planWallW = (shape: Shape) => Math.max(Math.max(shape.width, shape.
 
 /** Door/window symbols on one wall — the same symbols as the live survey plan. */
 export function renderWallSymbols(wall: WallSeg, openings: Opening[], wallW: number) {
-  const { x1, y1, ux, uy, nx, ny, len, sweep } = wall
+  const { x1, y1, ux, uy, nx, ny, len } = wall
   const ops = openings.filter(o => o.wall === wall.side && ftInToInches(o.offsetFromEdge) >= 0)
     .sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
   if (!ops.length) return null
@@ -45,7 +45,7 @@ export function renderWallSymbols(wall: WallSeg, openings: Opening[], wallW: num
     if (start > pos) parts.push(<line key={`p${i}`} x1={x1 + ux * pos} y1={y1 + uy * pos} x2={x1 + ux * start} y2={y1 + uy * start} stroke={WALL_C} strokeWidth={wallW} strokeLinecap="butt" />)
     const hx = x1 + ux * start, hy = y1 + uy * start
     parts.push(op.type === 'door'
-      ? <DoorSVG key={`d${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} sweep={sweep} hingeRight={op.hingeRight} swingOut={op.swingOut} />
+      ? <DoorSVG key={`d${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} wallW={wallW} hingeRight={op.hingeRight} swingOut={op.swingOut} />
       : <WindowSVG key={`w${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} wallW={wallW} />)
     pos = start + w
   })

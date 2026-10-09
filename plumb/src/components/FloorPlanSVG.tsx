@@ -65,14 +65,24 @@ interface FloorPlanSVGProps {
   /** Drawn after the floor fill but BEFORE wall openings (e.g. vestibule partitions). */
   underlay?: (ctx: PlanCtx) => React.ReactNode
   children?: (ctx: PlanCtx) => React.ReactNode
+  /** Drawn last, above the wall click zones — for handles that must catch the pointer first (e.g. drag). */
+  overlay?: (ctx: PlanCtx) => React.ReactNode
 }
 
 // ─── door / window symbols ─────────────────────────────────────────
 // Exported so VestibuleLayer can draw its interior door with the exact same
 // proportions/style as every other door symbol on the plan.
-export function DoorSVG({ hx, hy, ux, uy, nx, ny, w, sweep, hingeRight, swingOut }: {
-  hx: number; hy: number; ux: number; uy: number; nx: number; ny: number; w: number; sweep: 0 | 1
-  hingeRight?: boolean; swingOut?: boolean
+/**
+ * Plan-view door: the leaf drawn open at 90° from its hinge, and the quarter
+ * swing arc back to the far jamb. With `wallW`, a jamb line closes each end of
+ * the opening (as on the windows). The arc's direction comes from the leaf and
+ * the wall direction themselves, so it always sweeps on the leaf's side.
+ */
+export function DoorSVG({ hx, hy, ux, uy, nx, ny, w, hingeRight, swingOut, wallW, color = ACCENT }: {
+  hx: number; hy: number; ux: number; uy: number; nx: number; ny: number; w: number
+  /** @deprecated derived from the geometry; kept so existing callers compile */
+  sweep?: 0 | 1
+  hingeRight?: boolean; swingOut?: boolean; wallW?: number; color?: string
 }) {
   const ehx = hingeRight ? hx + ux * w : hx
   const ehy = hingeRight ? hy + uy * w : hy
@@ -80,15 +90,21 @@ export function DoorSVG({ hx, hy, ux, uy, nx, ny, w, sweep, hingeRight, swingOut
   const euy = hingeRight ? -uy : uy
   const enx = swingOut ? -nx : nx
   const eny = swingOut ? -ny : ny
-  let eSweep: 0 | 1 = sweep
-  if (hingeRight) eSweep = (1 - eSweep) as 0 | 1
-  if (swingOut)   eSweep = (1 - eSweep) as 0 | 1
+  // Leaf → far jamb is a quarter turn; clockwise (sweep 1, y-down) when the
+  // turn from the leaf to the wall direction is positive.
+  const eSweep: 0 | 1 = enx * euy - eny * eux > 0 ? 1 : 0
   const tx = ehx + enx * w, ty = ehy + eny * w
   const ex = ehx + eux * w, ey = ehy + euy * w
+  const half = (wallW ?? 0) / 2
+  const jamb = (px: number, py: number, key: string) => (
+    <line key={key} x1={px - nx * half} y1={py - ny * half} x2={px + nx * half} y2={py + ny * half}
+      stroke={GREEN} strokeWidth={Math.max((wallW ?? 0) * 0.1, 0.6)} strokeLinecap="square" />
+  )
   return (
     <g>
-      <line x1={ehx} y1={ehy} x2={tx} y2={ty} stroke={ACCENT} strokeWidth={Math.max(w * 0.04, 1.4)} strokeLinecap="round" />
-      <path d={`M ${tx} ${ty} A ${w} ${w} 0 0 ${eSweep} ${ex} ${ey}`} fill="none" stroke={ACCENT} strokeWidth={Math.max(w * 0.03, 1)} />
+      {wallW ? <>{jamb(hx, hy, 'ja')}{jamb(hx + ux * w, hy + uy * w, 'jb')}</> : null}
+      <line x1={ehx} y1={ehy} x2={tx} y2={ty} stroke={color} strokeWidth={Math.max(w * 0.04, 1.4)} strokeLinecap="round" />
+      <path d={`M ${tx} ${ty} A ${w} ${w} 0 0 ${eSweep} ${ex} ${ey}`} fill="none" stroke={color} strokeWidth={Math.max(w * 0.03, 1)} />
     </g>
   )
 }
@@ -126,7 +142,7 @@ export function WindowSVG({ hx, hy, ux, uy, nx, ny, w, wallW, color = GREEN }: {
 }
 
 function renderWall(wall: WallSeg, openings: Opening[], wallW: number) {
-  const { x1, y1, ux, uy, nx, ny, len, sweep } = wall
+  const { x1, y1, ux, uy, nx, ny, len } = wall
   const ops = openings
     .filter(o => o.wall === wall.side && ftInToInches(o.offsetFromEdge) >= 0)
     .sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
@@ -145,7 +161,7 @@ function renderWall(wall: WallSeg, openings: Opening[], wallW: number) {
     }
     const hx = x1 + ux * start, hy = y1 + uy * start
     if (op.type === 'door') {
-      parts.push(<DoorSVG key={`d-${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} sweep={sweep} hingeRight={op.hingeRight} swingOut={op.swingOut} />)
+      parts.push(<DoorSVG key={`d-${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} wallW={wallW} hingeRight={op.hingeRight} swingOut={op.swingOut} />)
     } else {
       parts.push(<WindowSVG key={`w-${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} wallW={wallW} />)
     }
@@ -158,7 +174,7 @@ function renderWall(wall: WallSeg, openings: Opening[], wallW: number) {
   return <g key={`wall-${wall.side}`}>{parts}</g>
 }
 
-export function FloorPlanSVG({ fd, hint, onWallClick, clickableWalls, onPlanClick, svgCursor, staticView: staticViewProp, mini, focusWall, cropWall, fit, showDims, underlay, children }: FloorPlanSVGProps) {
+export function FloorPlanSVG({ fd, hint, onWallClick, clickableWalls, onPlanClick, svgCursor, staticView: staticViewProp, mini, focusWall, cropWall, fit, showDims, underlay, children, overlay }: FloorPlanSVGProps) {
   const staticView = staticViewProp || mini || !!cropWall || !!fit
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
@@ -451,6 +467,7 @@ export function FloorPlanSVG({ fd, hint, onWallClick, clickableWalls, onPlanClic
 
           {/* Wall click zones (on top of children) */}
           {onWallClick && wallList.filter(w => !clickableWalls || clickableWalls.includes(w.side)).map(w => renderZone(w))}
+          {overlay?.(ctx)}
 
           {/* Cardinal labels */}
           {!mini && !cropWall && !ghost && <text x={W / 2} y={-shape.pad * 0.72} textAnchor="middle" fontSize={fs * 0.75} fill="#A69C90" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">REAR WALL</text>}
