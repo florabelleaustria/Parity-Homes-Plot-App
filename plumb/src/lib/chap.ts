@@ -33,6 +33,7 @@ export interface ChapElement {
   label: string
   elevation: Elevation
   presenceQ?: string             // asked first ("Is there a rear bump-out?"); "No" skips the rest
+  presentNote?: string           // presence-only element: "Yes" writes this note and nothing else is asked
   material?: string[]            // asked before the work; feeds {m} in the spec
   existing: string[]             // existing condition, asked after the material
   work: ChapWork[]
@@ -115,8 +116,11 @@ export const CHAP_ELEMENTS: ChapElement[] = [
   el('rearWall', 'Rear wall', 'rear', 'REAR WALL', { material: ['Brick', 'Stucco'], existing: WALL_CONDITION, work: rearWallWork('REAR WALL') }),
   el('rearBumpout', 'Rear bump-out', 'rear', 'REAR BUMP-OUT',
     { presenceQ: 'Is there a rear bump-out?', material: ['Brick', 'Stucco'], existing: WALL_CONDITION, work: rearWallWork('REAR BUMP-OUT') }),
+  el('fireEscape', 'Fire escape stairs', 'rear', 'FIRE ESCAPE STAIRS',
+    { presenceQ: 'Is there an existing fire escape stair?', presentNote: 'EXISTING FIRE ESCAPE STAIRS TO BE REMOVED' }),
   el('rearDoor', 'Rear door', 'rear', 'REAR DOOR', { work: [
     { label: 'To install new 6-panel metal door', spec: 'NEW 6-PANEL METAL DOOR TO BE INSTALLED' },
+    { label: 'To be repaired and painted', spec: 'EXISTING REAR DOOR TO BE REPAIRED AND PAINTED' },
   ] }),
   el('rearSteps', 'Rear steps', 'rear', 'REAR STEPS', { work: unpainted('Rear steps', 'REAR STEPS'), extra: { label: 'Number of steps', showWhen: 'To install new rear steps' } }),
 ]
@@ -138,7 +142,7 @@ export const chapAbsent = (a: Answers, el: ChapElement) => !!el.presenceQ && a[`
 /** Everything this element asks has an answer (or it isn't there). */
 export function chapElementDone(a: Answers, el: ChapElement): boolean {
   if (el.presenceQ && !a[`${el.id}.present`]) return false
-  if (chapAbsent(a, el)) return true
+  if (chapAbsent(a, el) || el.presentNote) return true
   return (!el.material || !!a[`${el.id}.material`]) && !!a[`${el.id}.existing`] && !!a[`${el.id}.work`]
 }
 
@@ -151,6 +155,7 @@ export function chapExisting(a: Answers, el: ChapElement): string {
 /** The spec notes this element writes, in callout form. */
 export function elementSpecNotes(a: Answers, el: ChapElement): string[] {
   if (chapAbsent(a, el)) return []
+  if (el.presentNote) return a[`${el.id}.present`] === 'Yes' ? [el.presentNote] : []
   const matPick = a[`${el.id}.material`]
   const mat = (matPick === OTHER ? a[`${el.id}.materialOther`]?.trim() ?? '' : matPick ?? '').toUpperCase()
   const extra = a[`${el.id}.extra`]?.trim()

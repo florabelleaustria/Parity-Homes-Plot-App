@@ -91,7 +91,7 @@ function ElementCard({ el, n }: { el: ChapElement; n: number }) {
   const key = (k: string) => `${el.id}.${k}`
   const complete = done(answers, el)
   const absent = chapAbsent(answers, el)
-  const asked = !el.presenceQ || answers[key('present')] === 'Yes'
+  const asked = !el.presentNote && (!el.presenceQ || answers[key('present')] === 'Yes')
   const workPicks = chapPicks(answers, key('work'))
 
   const toggle = (k: 'material' | 'existing' | 'work', multi: boolean) => (opt: string) => {
