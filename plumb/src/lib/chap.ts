@@ -56,6 +56,13 @@ const work = (label: string, noun: string): ChapWork[] => [
 /** The four options minus painting (steps aren't painted). */
 const unpainted = (label: string, noun: string) => work(label, noun).filter(o => !o.label.includes('painted'))
 
+/** Rear wall and bump-out: remain, rebuilt with Hardie Plank, or reworked. */
+const rearWallWork = (noun: string): ChapWork[] => [
+  ...work('', noun).filter(o => o.label.startsWith('To remain')),
+  { label: 'To be rebuilt with Hardie Plank siding', spec: `EXISTING {m} ${noun} TO BE REBUILT WITH HARDIE PLANK CEMENT SIDING` },
+  { label: 'To be reworked and refinished', spec: `EXISTING {m} ${noun} TO BE REWORKED AND REFINISHED` },
+]
+
 /** Existing-condition options — walls get their own. */
 const CONDITION = ['Good condition', 'Damaged', 'Missing']
 const WALL_CONDITION = ['Good condition', 'Deteriorated mortar joints', 'Cracked or damaged', 'Collapsed or structurally unsound']
@@ -105,13 +112,9 @@ export const CHAP_ELEMENTS: ChapElement[] = [
   ] }),
 
   // ── Rear elevation ───────────────────────────────────────────────
-  el('rearWall', 'Rear wall', 'rear', 'REAR WALL', { material: ['Brick', 'Stucco'], existing: WALL_CONDITION, work: [
-    ...work('Rear wall', 'REAR WALL').filter(o => o.label.startsWith('To remain')),
-    { label: 'To be rebuilt with Hardie Plank siding', spec: 'EXISTING {m} REAR WALL TO BE REBUILT WITH HARDIE PLANK CEMENT SIDING' },
-    { label: 'To be reworked and refinished', spec: 'EXISTING {m} REAR WALL TO BE REWORKED AND REFINISHED' },
-  ] }),
+  el('rearWall', 'Rear wall', 'rear', 'REAR WALL', { material: ['Brick', 'Stucco'], existing: WALL_CONDITION, work: rearWallWork('REAR WALL') }),
   el('rearBumpout', 'Rear bump-out', 'rear', 'REAR BUMP-OUT',
-    { presenceQ: 'Is there a rear bump-out?', material: ['Brick', 'Stucco'], existing: WALL_CONDITION }),
+    { presenceQ: 'Is there a rear bump-out?', material: ['Brick', 'Stucco'], existing: WALL_CONDITION, work: rearWallWork('REAR BUMP-OUT') }),
   el('rearDoor', 'Rear doors', 'rear', 'REAR DOOR'),
   el('rearSteps', 'Rear steps', 'rear', 'REAR STEPS', { work: unpainted('Rear steps', 'REAR STEPS'), extra: { label: 'Number of steps', showWhen: 'To install new rear steps' } }),
 ]
