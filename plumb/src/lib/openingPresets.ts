@@ -396,7 +396,8 @@ function rearIndentWall(walls: WallSeg[], H: number): WallSeg | undefined {
 
 /**
  * Rear wall preset: a door on the chosen side with one window beside it, plus —
- * for p-/l-wall plans — a window on the indented (step) wall. No vestibule.
+ * for p-/l-wall plans — windows on the indented (step) wall (one on an l-wall,
+ * two on a p-wall). No vestibule.
  * Doors only on F1.
  */
 export function rearOpenings(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outline'>, side: OpeningSide, includeDoor: boolean, dims: OpeningDims): Opening[] {
@@ -448,16 +449,21 @@ export function rearOpenings(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outlin
     })
   }
 
-  // Window centred on the indented step wall (p-/l-wall only).
+  // Windows on the indented step wall: one centred on an l-wall; two evenly
+  // spaced on a p-wall (the wall where the building steps out to full width).
   const indent = rearIndentWall(walls, shape.height)
   if (indent) {
-    const iw = Math.min(winW, indent.len * 0.6)
+    const count = fd.layout === 'p-wall' ? 2 : 1
+    const iw = Math.min(winW, count === 1 ? indent.len * 0.6 : (indent.len - 3 * GAP) / 2)
     if (iw >= 18) {
-      out.push({
-        id: mkId(), wall: indent.side, type: 'window',
-        offsetFromEdge: toFI((indent.len - iw) / 2), width: toFI(iw),
-        sillHeight: toFI(winSill), headerHeight: toFI(winSill + winH),
-      })
+      const g = (indent.len - count * iw) / (count + 1)
+      for (let k = 0; k < count; k++) {
+        out.push({
+          id: mkId(), wall: indent.side, type: 'window',
+          offsetFromEdge: toFI(g + k * (iw + g)), width: toFI(iw),
+          sillHeight: toFI(winSill), headerHeight: toFI(winSill + winH),
+        })
+      }
     }
   }
 
