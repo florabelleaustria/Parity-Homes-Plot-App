@@ -115,7 +115,9 @@ export const CHAP_ELEMENTS: ChapElement[] = [
   el('rearWall', 'Rear wall', 'rear', 'REAR WALL', { material: ['Brick', 'Stucco'], existing: WALL_CONDITION, work: rearWallWork('REAR WALL') }),
   el('rearBumpout', 'Rear bump-out', 'rear', 'REAR BUMP-OUT',
     { presenceQ: 'Is there a rear bump-out?', material: ['Brick', 'Stucco'], existing: WALL_CONDITION, work: rearWallWork('REAR BUMP-OUT') }),
-  el('rearDoor', 'Rear doors', 'rear', 'REAR DOOR'),
+  el('rearDoor', 'Rear door', 'rear', 'REAR DOOR', { work: [
+    { label: 'To install new 6-panel metal door', spec: 'NEW 6-PANEL METAL DOOR TO BE INSTALLED' },
+  ] }),
   el('rearSteps', 'Rear steps', 'rear', 'REAR STEPS', { work: unpainted('Rear steps', 'REAR STEPS'), extra: { label: 'Number of steps', showWhen: 'To install new rear steps' } }),
 ]
 
