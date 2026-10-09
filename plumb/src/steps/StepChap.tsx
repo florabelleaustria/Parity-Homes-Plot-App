@@ -94,7 +94,7 @@ function ElementCard({ el, n }: { el: ChapElement; n: number }) {
   const asked = !el.presenceQ || answers[key('present')] === 'Yes'
   const workPicks = chapPicks(answers, key('work'))
 
-  const toggle = (k: 'material' | 'work', multi: boolean) => (opt: string) => {
+  const toggle = (k: 'material' | 'existing' | 'work', multi: boolean) => (opt: string) => {
     const picks = chapPicks(answers, key(k))
     const next = picks.includes(opt) ? picks.filter(p => p !== opt) : multi ? [...picks, opt] : [opt]
     setChapAnswer(key(k), next.length ? next.join(MULTI_SEP) : undefined)
@@ -118,6 +118,11 @@ function ElementCard({ el, n }: { el: ChapElement; n: number }) {
           <Choice label="Existing material" options={el.material} picks={chapPicks(answers, key('material'))}
             other={answers[key('materialOther')]} onToggle={toggle('material', false)}
             onOther={t => setChapAnswer(key('materialOther'), t)} />
+        )}
+        {asked && (
+          <Choice label="Existing condition" options={el.existing} picks={chapPicks(answers, key('existing'))}
+            other={answers[key('existingOther')]} onToggle={toggle('existing', false)}
+            onOther={t => setChapAnswer(key('existingOther'), t)} />
         )}
         {asked && (
           <Choice label="Proposed work" options={el.work.map(o => o.label)} picks={workPicks} multi={el.multi}

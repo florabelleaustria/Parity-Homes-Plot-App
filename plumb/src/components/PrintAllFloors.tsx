@@ -372,10 +372,10 @@ function ChapPage({ survey }: { survey: Survey }) {
           <div key={key}>
             <h3 className="print-section-label">{label} — spec notes</h3>
             <table className="print-opening-table">
-              <thead><tr><th>#</th><th>Element</th><th>Spec note</th></tr></thead>
+              <thead><tr><th>#</th><th>Element</th><th>Existing condition</th><th>Spec note</th></tr></thead>
               <tbody>
                 {rows.map((r, i) => (
-                  <tr key={i}><td>{i + 1}</td><td className="print-feature-label">{r.element}</td><td>{r.note}</td></tr>
+                  <tr key={i}><td>{i + 1}</td><td className="print-feature-label">{r.element}</td><td>{r.existing || '—'}</td><td>{r.note}</td></tr>
                 ))}
               </tbody>
             </table>

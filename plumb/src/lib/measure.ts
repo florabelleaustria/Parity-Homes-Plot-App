@@ -79,10 +79,10 @@ export function buildWorkbook(survey: Survey): XLSX.WorkBook {
   if (chap.length) {
     const elevLabel = (k: string) => ELEVATIONS.find(e => e.key === k)?.label ?? k
     const wsC = XLSX.utils.aoa_to_sheet([
-      ['Elevation', 'Element', 'Spec note'],
-      ...chap.map(r => [elevLabel(r.elevation), r.element, r.note]),
+      ['Elevation', 'Element', 'Existing condition', 'Spec note'],
+      ...chap.map(r => [elevLabel(r.elevation), r.element, r.existing, r.note]),
     ])
-    wsC['!cols'] = [{ wch: 16 }, { wch: 22 }, { wch: 90 }]
+    wsC['!cols'] = [{ wch: 16 }, { wch: 22 }, { wch: 30 }, { wch: 90 }]
     XLSX.utils.book_append_sheet(wb, wsC, 'CHAP Verification')
   }
 

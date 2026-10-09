@@ -1,12 +1,13 @@
 // CHAP Site Verification — answers that write the spec callouts for the front
 // and rear elevation drawings (e.g. "EXISTING BRICK FACADE TO REMAIN AND BE
 // CLEANED"). Each element asks, in order: is it there (some only), its
-// material (some only), then the work — and every picked work option becomes
-// one spec note.
+// material (some only), its existing condition, then the work — and every
+// picked work option becomes one spec note.
 //
 // Answers live in `survey.chapAnswers`, keyed by element id:
 //   `${id}.present`  'Yes' | 'No'          (elements with presenceQ)
 //   `${id}.material` option | OTHER        (+ `${id}.materialOther` typed)
+//   `${id}.existing` option | OTHER        (+ `${id}.existingOther` typed)
 //   `${id}.work`     option(s) | OTHER     (several joined by MULTI_SEP on multi elements; + `${id}.workOther`)
 //   `${id}.extra`    a number               (elements with `extra`, e.g. step count)
 
@@ -33,6 +34,7 @@ export interface ChapElement {
   elevation: Elevation
   presenceQ?: string             // asked first ("Is there a rear bump-out?"); "No" skips the rest
   material?: string[]            // asked before the work; feeds {m} in the spec
+  existing: string[]             // existing condition, asked after the material
   work: ChapWork[]
   multi?: boolean                // several work options can apply (each becomes a note)
   /** Typed "Other" work becomes `${otherPrefix} ${text}` in the spec. */
@@ -51,9 +53,13 @@ const work = (label: string, noun: string): ChapWork[] => [
   { label: 'To be repaired', spec: `EXISTING {m} ${noun} TO BE REPAIRED` },
 ]
 
+/** Existing-condition options — walls get their own. */
+const CONDITION = ['Good condition', 'Damaged', 'Missing']
+const WALL_CONDITION = ['Good condition', 'Deteriorated mortar joints', 'Cracked or damaged', 'Collapsed or structurally unsound']
+
 /** One element whose label, callout noun and "Other" prefix all follow from `label`/`noun`. */
 const el = (id: string, label: string, elevation: Elevation, noun: string, rest: Partial<ChapElement> = {}): ChapElement =>
-  ({ id, label, elevation, otherPrefix: `${noun}:`, work: work(label, noun), ...rest })
+  ({ id, label, elevation, otherPrefix: `${noun}:`, work: work(label, noun), existing: CONDITION, ...rest })
 
 // Ordered as the callouts read on the drawings: top of the building down.
 export const CHAP_ELEMENTS: ChapElement[] = [
@@ -61,17 +67,15 @@ export const CHAP_ELEMENTS: ChapElement[] = [
   el('cornice', 'Cornice', 'front', 'CORNICE'),
   el('lintels', 'Window lintels', 'front', 'LINTELS', { material: ['Brick', 'White marble', 'Formstone', 'Concrete'] }),
   el('sills', 'Window sills', 'front', 'WINDOW SILLS', { material: ['White marble', 'Concrete', 'Brick', 'Formstone'] }),
-  el('facade', 'Facade', 'front', 'FACADE', { multi: true, material: ['Brick', 'Formstone'] }),
+  el('facade', 'Facade', 'front', 'FACADE', { multi: true, material: ['Brick', 'Formstone'], existing: WALL_CONDITION }),
   el('doorSurround', 'Door surround', 'front', 'DOOR SURROUND'),
   el('transomWindow', 'Transom window', 'front', 'TRANSOM WINDOW'),
   el('transomBars', 'Transom bars', 'front', 'TRANSOM BARS', { material: ['Wood', 'Metal'] }),
   el('frontDoor', 'Front door', 'front', 'FRONT DOOR'),
-  el('firstFloorWindows', 'First floor windows', 'front', 'FIRST FLOOR WINDOWS', { multi: true }),
   el('handrail', 'Handrail', 'front', 'HANDRAIL', { material: ['Metal', 'Wood'] }),
   el('frontStairs', 'Front stairs', 'front', 'FRONT STAIRS', { material: ['White marble', 'Concrete'] }),
   el('waterTable', 'Water table', 'front', 'WATER TABLE',
     { presenceQ: 'Is there a water table?', material: ['White marble', 'Brick', 'Formstone', 'Concrete'] }),
-  el('basementWindows', 'Basement windows', 'front', 'BASEMENT WINDOWS', { presenceQ: 'Are there basement windows?' }),
 
   // ── Rear elevation ───────────────────────────────────────────────
   el('roofDeck', 'Roof deck', 'rear', 'ROOF DECK', { presenceQ: 'Is there a roof deck?' }),
@@ -79,8 +83,9 @@ export const CHAP_ELEMENTS: ChapElement[] = [
     { multi: true, presenceQ: 'Is there a 3rd floor roof terrace?' }),
   el('rearWindows', 'Rear windows', 'rear', 'REAR WINDOWS'),
   el('rearDoor', 'Rear doors', 'rear', 'REAR DOOR'),
-  el('rearWall', 'Rear wall', 'rear', 'REAR WALL', { material: ['Brick', 'Stucco'] }),
-  el('rearBumpout', 'Rear bump-out', 'rear', 'REAR BUMP-OUT', { presenceQ: 'Is there a rear bump-out?', material: ['Brick', 'Stucco'] }),
+  el('rearWall', 'Rear wall', 'rear', 'REAR WALL', { material: ['Brick', 'Stucco'], existing: WALL_CONDITION }),
+  el('rearBumpout', 'Rear bump-out', 'rear', 'REAR BUMP-OUT',
+    { presenceQ: 'Is there a rear bump-out?', material: ['Brick', 'Stucco'], existing: WALL_CONDITION }),
   el('rearSteps', 'Rear steps', 'rear', 'REAR STEPS', { extra: { label: 'Number of steps', showWhen: 'To install new rear steps' } }),
 ]
 
@@ -102,7 +107,13 @@ export const chapAbsent = (a: Answers, el: ChapElement) => !!el.presenceQ && a[`
 export function chapElementDone(a: Answers, el: ChapElement): boolean {
   if (el.presenceQ && !a[`${el.id}.present`]) return false
   if (chapAbsent(a, el)) return true
-  return (!el.material || !!a[`${el.id}.material`]) && !!a[`${el.id}.work`]
+  return (!el.material || !!a[`${el.id}.material`]) && !!a[`${el.id}.existing`] && !!a[`${el.id}.work`]
+}
+
+/** The existing condition as it should read ("Other" → the typed text). */
+export function chapExisting(a: Answers, el: ChapElement): string {
+  const pick = a[`${el.id}.existing`]
+  return pick === OTHER ? a[`${el.id}.existingOther`]?.trim() ?? '' : pick ?? ''
 }
 
 /** The spec notes this element writes, in callout form. */
@@ -124,10 +135,13 @@ export function elementSpecNotes(a: Answers, el: ChapElement): string[] {
   })
 }
 
-export interface ChapSpec { elevation: Elevation; element: string; note: string }
+export interface ChapSpec { elevation: Elevation; element: string; existing: string; note: string }
 
-/** Every spec note, front elevation first, in drawing order. */
+/** Every spec note (with the element's existing condition), front elevation first, in drawing order. */
 export function chapSpecNotes(answers: Answers | undefined): ChapSpec[] {
   if (!answers) return []
-  return CHAP_ELEMENTS.flatMap(el => elementSpecNotes(answers, el).map(note => ({ elevation: el.elevation, element: el.label, note })))
+  return CHAP_ELEMENTS.flatMap(el => {
+    const existing = chapExisting(answers, el)
+    return elementSpecNotes(answers, el).map(note => ({ elevation: el.elevation, element: el.label, existing, note }))
+  })
 }
