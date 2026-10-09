@@ -84,16 +84,18 @@ export const CHAP_ELEMENTS: ChapElement[] = [
     // The arched transom above is the install option, so no generic "install new".
     ...work('Transom window', 'TRANSOM WINDOW').filter(o => !o.label.startsWith('To install')),
   ] }),
-  // Doors and handrails aren't cleaned: new, or the existing one repaired and repainted.
+  // The door isn't cleaned: new, or the existing one repaired and repainted.
   el('frontDoor', 'Front door', 'front', 'FRONT DOOR', { work: [
     { label: 'To install new 6-panel solid wood door', spec: 'NEW 6-PANEL SOLID WOOD DOOR TO BE INSTALLED' },
     { label: 'To be repaired and repainted', spec: 'EXISTING FRONT DOOR TO BE REPAIRED AND REPAINTED' },
   ] }),
   el('handrail', 'Handrail', 'front', 'HANDRAIL', { material: ['Metal', 'Wood'], work: [
+    { label: 'To remain and be cleaned', spec: 'EXISTING {m} HANDRAIL TO REMAIN AND BE CLEANED' },
+    { label: 'To remain and be painted', spec: 'EXISTING {m} HANDRAIL TO REMAIN AND BE PAINTED' },
     { label: 'To install new handrail', spec: 'NEW {m} HANDRAIL TO BE INSTALLED' },
     { label: 'To be repaired and repainted', spec: 'EXISTING {m} HANDRAIL TO BE REPAIRED AND REPAINTED' },
   ] }),
-  el('frontStairs', 'Front stairs', 'front', 'FRONT STAIRS', { material: ['Concrete'] }),
+  el('frontStairs', 'Front steps', 'front', 'FRONT STEPS', { material: ['Concrete'] }),
   el('waterTable', 'Water table', 'front', 'WATER TABLE', { material: ['White marble', 'Brick', 'Formstone', 'Concrete'] }),
 
   // ── Rear elevation ───────────────────────────────────────────────
