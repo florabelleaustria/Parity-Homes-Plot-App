@@ -74,10 +74,14 @@ export const CHAP_ELEMENTS: ChapElement[] = [
   el('sills', 'Window sills', 'front', 'WINDOW SILLS', { material: ['White marble', 'Concrete', 'Brick', 'Formstone'] }),
   el('facade', 'Facade', 'front', 'FACADE', { multi: true, material: ['Brick', 'Formstone'], existing: WALL_CONDITION }),
   el('doorSurround', 'Door surround', 'front', 'DOOR SURROUND', { material: ['Brick', 'Formstone', 'Wood'] }),
-  el('transom', 'Transom bar and window', 'front', 'TRANSOM BAR AND WINDOW', { work: [
-    { label: 'Transom bar to be retained, punched glass arched transom to be installed above',
-      spec: 'THE DECORATIVE TRANSOM BAR WILL BE RETAINED AND A PUNCHED GLASS ARCHED TRANSOM WILL BE INSTALLED ABOVE THE TRANSOM BAR' },
-    ...work('Transom bar and window', 'TRANSOM BAR AND WINDOW'),
+  el('transomBar', 'Transom bar', 'front', 'TRANSOM BAR', { work: [
+    { label: 'Decorative transom bar to be retained', spec: 'THE DECORATIVE TRANSOM BAR WILL BE RETAINED' },
+    ...work('Transom bar', 'TRANSOM BAR'),
+  ] }),
+  el('transomWindow', 'Transom window', 'front', 'TRANSOM WINDOW', { work: [
+    { label: 'Punched glass arched transom to be installed above the transom bar',
+      spec: 'A PUNCHED GLASS ARCHED TRANSOM WILL BE INSTALLED ABOVE THE TRANSOM BAR' },
+    ...work('Transom window', 'TRANSOM WINDOW'),
   ] }),
   el('frontDoor', 'Front door', 'front', 'FRONT DOOR'),
   el('handrail', 'Handrail', 'front', 'HANDRAIL', { material: ['Metal', 'Wood'] }),
