@@ -93,24 +93,34 @@ export function DoorSVG({ hx, hy, ux, uy, nx, ny, w, sweep, hingeRight, swingOut
   )
 }
 
-export function WindowSVG({ hx, hy, ux, uy, nx, ny, w, wallW }: {
-  hx: number; hy: number; ux: number; uy: number; nx: number; ny: number; w: number; wallW: number
+/**
+ * Plan-view window, drawn the architectural (CAD) way: the wall breaks open,
+ * thin lines carry both wall faces across the opening, a double glass line
+ * runs down the middle, and a jamb line closes each end.
+ */
+export function WindowSVG({ hx, hy, ux, uy, nx, ny, w, wallW, color = GREEN }: {
+  hx: number; hy: number; ux: number; uy: number; nx: number; ny: number; w: number; wallW: number; color?: string
 }) {
-  const ex = hx + ux * w, ey = hy + uy * w
   const half = wallW / 2
-  const ax = hx + nx * half, ay = hy + ny * half  // exterior-start
-  const bx = ex + nx * half, by = ey + ny * half  // exterior-end
-  const cx = ex - nx * half, cy = ey - ny * half  // interior-end
-  const dx = hx - nx * half, dy = hy - ny * half  // interior-start
-  const sw = Math.max(wallW * 0.14, 0.7)
+  const glass = half * 0.22                       // half the gap between the two glass lines
+  const thin = Math.max(wallW * 0.07, 0.45)
+  // Point t along the opening, n across the wall (toward the interior normal).
+  const at = (t: number, n: number) => ({ x: hx + ux * t + nx * n, y: hy + uy * t + ny * n })
+  const seg = (t1: number, n1: number, t2: number, n2: number, sw: number, key: string) => {
+    const a = at(t1, n1), b = at(t2, n2)
+    return <line key={key} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke={color} strokeWidth={sw} strokeLinecap="square" />
+  }
+  const start = at(0, 0), end = at(w, 0)
   return (
     <g>
-      <line x1={hx} y1={hy} x2={ex} y2={ey} stroke="white" strokeWidth={wallW + 2} />
-      {/* Frame box across the wall thickness */}
-      <path d={`M ${ax} ${ay} L ${bx} ${by} L ${cx} ${cy} L ${dx} ${dy} Z`}
-        fill="white" stroke={GREEN} strokeWidth={sw} />
-      {/* Centre glass line */}
-      <line x1={hx} y1={hy} x2={ex} y2={ey} stroke={GREEN} strokeWidth={sw} />
+      {/* Break the wall open across the opening */}
+      <line x1={start.x} y1={start.y} x2={end.x} y2={end.y} stroke="white" strokeWidth={wallW + 1} />
+      {seg(0, -half, w, -half, thin, 'face-a')}
+      {seg(0, half, w, half, thin, 'face-b')}
+      {seg(0, -glass, w, -glass, thin * 0.85, 'glass-a')}
+      {seg(0, glass, w, glass, thin * 0.85, 'glass-b')}
+      {seg(0, -half, 0, half, thin * 1.4, 'jamb-a')}
+      {seg(w, -half, w, half, thin * 1.4, 'jamb-b')}
     </g>
   )
 }

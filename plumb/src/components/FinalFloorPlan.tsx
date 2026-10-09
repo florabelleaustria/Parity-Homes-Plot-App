@@ -5,6 +5,7 @@ import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
 import { packLabels } from '@/lib/dimLayout'
 import { buildWalls } from '@/lib/planUtils'
 import type { WallSeg } from '@/lib/planUtils'
+import { WindowSVG } from '@/components/FloorPlanSVG'
 
 const WALL_C    = '#333333'
 const FILL_C    = '#F7F2E8'
@@ -93,23 +94,7 @@ export function FinalFloorPlan({ survey, floorKey }: { survey: Survey; floorKey:
           </g>
         )
       } else {
-        const ex = hx+ux*w, ey = hy+uy*w
-        const half = wallW/2
-        const ax = hx+nx*half, ay = hy+ny*half
-        const bx = ex+nx*half, by = ey+ny*half
-        const cx = ex-nx*half, cy = ey-ny*half
-        const dx = hx-nx*half, dy = hy-ny*half
-        const wsw = Math.max(wallW*0.14, 0.7)
-        parts.push(
-          <g key={`w${i}`}>
-            <line x1={hx} y1={hy} x2={ex} y2={ey} stroke="white" strokeWidth={wallW+2} />
-            {/* Frame box across the wall thickness */}
-            <path d={`M ${ax} ${ay} L ${bx} ${by} L ${cx} ${cy} L ${dx} ${dy} Z`}
-              fill="white" stroke={WIN_C} strokeWidth={wsw} />
-            {/* Centre glass line */}
-            <line x1={hx} y1={hy} x2={ex} y2={ey} stroke={WIN_C} strokeWidth={wsw} />
-          </g>
-        )
+        parts.push(<WindowSVG key={`w${i}`} hx={hx} hy={hy} ux={ux} uy={uy} nx={nx} ny={ny} w={w} wallW={wallW} color={WIN_C} />)
       }
       pos = start + w
     })

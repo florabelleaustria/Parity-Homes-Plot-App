@@ -5,6 +5,7 @@ import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
 import { packLabels } from '@/lib/dimLayout'
 import { FtInInput } from '@/components/FtInInput'
 import { CadGrid } from '@/components/CadGrid'
+import { WindowSVG } from '@/components/FloorPlanSVG'
 import { X, Trash2, ZoomIn, ZoomOut, Maximize2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
@@ -85,28 +86,6 @@ function DoorSVG({ hx, hy, ux, uy, nx, ny, w, sweep, hingeRight, swingOut }: {
     <g>
       <line x1={ehx} y1={ehy} x2={tx} y2={ty} stroke={ACCENT} strokeWidth={Math.max(w * 0.04, 1.4)} strokeLinecap="round" />
       <path d={`M ${tx} ${ty} A ${w} ${w} 0 0 ${eSweep} ${ex} ${ey}`} fill="none" stroke={ACCENT} strokeWidth={Math.max(w * 0.03, 1)} />
-    </g>
-  )
-}
-
-function WindowSVG({ hx, hy, ux, uy, nx, ny, w, wallW }: {
-  hx: number; hy: number; ux: number; uy: number; nx: number; ny: number; w: number; wallW: number
-}) {
-  const ex = hx + ux * w, ey = hy + uy * w
-  const half = wallW / 2
-  const ax = hx + nx * half, ay = hy + ny * half
-  const bx = ex + nx * half, by = ey + ny * half
-  const cx = ex - nx * half, cy = ey - ny * half
-  const dx = hx - nx * half, dy = hy - ny * half
-  const sw = Math.max(wallW * 0.14, 0.7)
-  return (
-    <g>
-      <line x1={hx} y1={hy} x2={ex} y2={ey} stroke="white" strokeWidth={wallW + 2} />
-      {/* Frame box across the wall thickness */}
-      <path d={`M ${ax} ${ay} L ${bx} ${by} L ${cx} ${cy} L ${dx} ${dy} Z`}
-        fill="white" stroke={GREEN} strokeWidth={sw} />
-      {/* Centre glass line */}
-      <line x1={hx} y1={hy} x2={ex} y2={ey} stroke={GREEN} strokeWidth={sw} />
     </g>
   )
 }
