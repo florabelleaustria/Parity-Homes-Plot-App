@@ -40,153 +40,48 @@ export interface ChapElement {
   extra?: { label: string; showWhen: string }   // numeric follow-up when a work option is picked
 }
 
-const w = (label: string, spec: string): ChapWork => ({ label, spec })
+/**
+ * The same four work options on every element. `noun` is how the callout
+ * names it ("WINDOW SILLS"); the material, when asked, goes in front of it.
+ */
+const work = (label: string, noun: string): ChapWork[] => [
+  { label: 'To remain and be cleaned', spec: `EXISTING {m} ${noun} TO REMAIN AND BE CLEANED` },
+  { label: 'To remain, be cleaned and painted', spec: `EXISTING {m} ${noun} TO REMAIN, BE CLEANED AND PAINTED` },
+  { label: `To install new ${label.toLowerCase()}`, spec: `NEW {m} ${noun} TO BE INSTALLED` },
+  { label: 'To be repaired', spec: `EXISTING {m} ${noun} TO BE REPAIRED` },
+]
+
+/** One element whose label, callout noun and "Other" prefix all follow from `label`/`noun`. */
+const el = (id: string, label: string, elevation: Elevation, noun: string, rest: Partial<ChapElement> = {}): ChapElement =>
+  ({ id, label, elevation, otherPrefix: `${noun}:`, work: work(label, noun), ...rest })
 
 // Ordered as the callouts read on the drawings: top of the building down.
 export const CHAP_ELEMENTS: ChapElement[] = [
   // ── Front elevation ──────────────────────────────────────────────
-  { id: 'cornice', label: 'Cornice', elevation: 'front', otherPrefix: 'CORNICE:',
-    work: [
-      w('To remain and be cleaned', 'EXISTING CORNICE TO REMAIN AND BE CLEANED'),
-      w('To remain, be cleaned and painted', 'EXISTING CORNICE TO REMAIN, BE CLEANED AND PAINTED'),
-      w('To install a new cornice', 'NEW CORNICE TO BE INSTALLED'),
-    ] },
-  { id: 'upperWindows', label: 'Upper floor windows', elevation: 'front', otherPrefix: 'UPPER FLOOR WINDOWS:',
-    work: [
-      w('New double-hung wood windows with bullnose', 'NEW DOUBLE HUNG WOOD WINDOWS WITH BULLNOSE'),
-      w('Existing windows to remain', 'EXISTING WINDOWS TO REMAIN'),
-    ] },
-  { id: 'lintels', label: 'Window lintels', elevation: 'front', otherPrefix: 'LINTELS:',
-    material: ['Brick', 'White marble', 'Formstone', 'Concrete'],
-    work: [
-      w('To remain and be cleaned', 'EXISTING {m} LINTEL TO REMAIN AND BE CLEANED'),
-      w('To remain and be repainted', 'EXISTING {m} LINTEL TO REMAIN AND BE REPAINTED'),
-      w('To be repaired', 'EXISTING {m} LINTEL TO BE REPAIRED'),
-    ] },
-  { id: 'sills', label: 'Window sills', elevation: 'front', otherPrefix: 'WINDOW SILLS:',
-    material: ['White marble', 'Concrete', 'Brick', 'Formstone'],
-    work: [
-      w('To remain and be cleaned', 'EXISTING {m} WINDOW SILLS TO REMAIN AND BE CLEANED'),
-      w('To remain and be repainted', 'EXISTING {m} WINDOW SILLS TO REMAIN AND BE REPAINTED'),
-      w('To be repaired', 'EXISTING {m} WINDOW SILLS TO BE REPAIRED'),
-    ] },
-  { id: 'facade', label: 'Facade', elevation: 'front', multi: true, otherPrefix: 'FACADE:',
-    material: ['Brick', 'Formstone'],
-    work: [
-      w('To remain and be cleaned', 'EXISTING {m} FACADE TO REMAIN AND BE CLEANED'),
-      w('To remain, be cleaned and painted', 'EXISTING {m} FACADE TO REMAIN, BE CLEANED AND PAINTED'),
-      w('To be repointed', 'EXISTING {m} FACADE TO BE REPOINTED'),
-      w('To have paint removed and be cleaned', 'EXISTING {m} FACADE TO HAVE PAINT REMOVED AND BE CLEANED'),
-      w('Damaged units to be replaced to match', 'DAMAGED {m} UNITS TO BE REPLACED TO MATCH EXISTING'),
-    ] },
-  { id: 'doorSurround', label: 'Door surround', elevation: 'front', otherPrefix: 'DOOR SURROUND:',
-    work: [
-      w('To remain and be repaired', 'EXISTING DOOR SURROUND TO REMAIN AND BE REPAIRED'),
-      w('To remain and be cleaned', 'EXISTING DOOR SURROUND TO REMAIN AND BE CLEANED'),
-      w('To remain and be painted', 'EXISTING DOOR SURROUND TO REMAIN AND BE PAINTED'),
-      w('New, to match adjacent profile', 'NEW DOOR SURROUND TO MATCH ADJACENT PROFILE'),
-    ] },
-  { id: 'transomWindow', label: 'Transom window', elevation: 'front', otherPrefix: 'TRANSOM WINDOW:',
-    work: [
-      w('Punch glass transom window to remain', 'PUNCH GLASS TRANSOM WINDOW TO REMAIN'),
-      w('To be repaired', 'EXISTING TRANSOM WINDOW TO BE REPAIRED'),
-      w('New transom window', 'NEW TRANSOM WINDOW'),
-    ] },
-  { id: 'transomBars', label: 'Transom bars', elevation: 'front', otherPrefix: 'TRANSOM BARS:',
-    material: ['Wood', 'Metal'],
-    work: [
-      w('To remain', '{m} TRANSOM BARS TO REMAIN'),
-      w('To be repaired', 'EXISTING {m} TRANSOM BARS TO BE REPAIRED'),
-      w('New transom bars', 'NEW {m} TRANSOM BARS'),
-    ] },
-  { id: 'frontDoor', label: 'Front door', elevation: 'front', otherPrefix: 'FRONT DOOR:',
-    work: [
-      w('New 6-panel solid wood door', 'NEW 6-PANEL SOLID WOOD DOOR'),
-      w('Existing door to remain and be repaired', 'EXISTING DOOR TO REMAIN AND BE REPAIRED'),
-    ] },
-  { id: 'firstFloorWindows', label: 'First floor windows', elevation: 'front', multi: true, otherPrefix: 'FIRST FLOOR WINDOWS:',
-    work: [
-      w('New double-hung wood windows with bullnose', 'NEW DOUBLE HUNG WOOD WINDOWS WITH BULLNOSE'),
-      w('To revert to original openings', 'FIRST FLOOR WINDOWS TO REVERT TO ORIGINAL OPENINGS'),
-      w('Existing windows to remain', 'EXISTING FIRST FLOOR WINDOWS TO REMAIN'),
-    ] },
-  { id: 'handrail', label: 'Handrail', elevation: 'front', otherPrefix: 'HANDRAIL:',
-    material: ['Metal', 'Wood'],
-    work: [
-      w('To remain', '{m} HANDRAIL TO REMAIN'),
-      w('To remain and be painted', '{m} HANDRAIL TO REMAIN AND BE PAINTED'),
-      w('New handrail', 'NEW {m} HANDRAIL'),
-    ] },
-  { id: 'frontStairs', label: 'Front stairs', elevation: 'front', otherPrefix: 'FRONT STAIRS:',
-    material: ['White marble', 'Concrete'],
-    work: [
-      w('To remain, guard per code', 'EXISTING {m} STAIRS TO REMAIN, GUARD PER CODE'),
-      w('To remain and be cleaned', 'EXISTING {m} STAIRS TO REMAIN AND BE CLEANED'),
-      w('To be repaired', 'EXISTING {m} STAIRS TO BE REPAIRED'),
-      w('New stairs', 'NEW {m} STAIRS'),
-    ] },
-  { id: 'waterTable', label: 'Water table', elevation: 'front', otherPrefix: 'WATER TABLE:',
-    presenceQ: 'Is there a water table?',
-    material: ['White marble', 'Brick', 'Formstone', 'Concrete'],
-    work: [
-      w('To remain and be cleaned', 'EXISTING {m} WATER TABLE TO REMAIN AND BE CLEANED'),
-      w('To be repaired', 'EXISTING {m} WATER TABLE TO BE REPAIRED'),
-    ] },
-  { id: 'basementWindows', label: 'Basement windows', elevation: 'front', otherPrefix: 'BASEMENT WINDOWS:',
-    presenceQ: 'Are there basement windows?',
-    work: [
-      w('New fixed-pane wood windows with bullnose', 'NEW FIXED PANE BASEMENT WOOD WINDOWS WITH BULLNOSE'),
-      w('Existing windows to remain', 'EXISTING BASEMENT WINDOWS TO REMAIN'),
-      w('Openings to be infilled', 'BASEMENT WINDOW OPENINGS TO BE INFILLED'),
-    ] },
+  el('cornice', 'Cornice', 'front', 'CORNICE'),
+  el('lintels', 'Window lintels', 'front', 'LINTELS', { material: ['Brick', 'White marble', 'Formstone', 'Concrete'] }),
+  el('sills', 'Window sills', 'front', 'WINDOW SILLS', { material: ['White marble', 'Concrete', 'Brick', 'Formstone'] }),
+  el('facade', 'Facade', 'front', 'FACADE', { multi: true, material: ['Brick', 'Formstone'] }),
+  el('doorSurround', 'Door surround', 'front', 'DOOR SURROUND'),
+  el('transomWindow', 'Transom window', 'front', 'TRANSOM WINDOW'),
+  el('transomBars', 'Transom bars', 'front', 'TRANSOM BARS', { material: ['Wood', 'Metal'] }),
+  el('frontDoor', 'Front door', 'front', 'FRONT DOOR'),
+  el('firstFloorWindows', 'First floor windows', 'front', 'FIRST FLOOR WINDOWS', { multi: true }),
+  el('handrail', 'Handrail', 'front', 'HANDRAIL', { material: ['Metal', 'Wood'] }),
+  el('frontStairs', 'Front stairs', 'front', 'FRONT STAIRS', { material: ['White marble', 'Concrete'] }),
+  el('waterTable', 'Water table', 'front', 'WATER TABLE',
+    { presenceQ: 'Is there a water table?', material: ['White marble', 'Brick', 'Formstone', 'Concrete'] }),
+  el('basementWindows', 'Basement windows', 'front', 'BASEMENT WINDOWS', { presenceQ: 'Are there basement windows?' }),
 
   // ── Rear elevation ───────────────────────────────────────────────
-  { id: 'roofDeck', label: 'Roof deck', elevation: 'rear', otherPrefix: 'ROOF DECK:',
-    presenceQ: 'Is there a roof deck?',
-    work: [
-      w('New roof deck', 'NEW ROOF DECK'),
-      w('Existing roof deck to remain', 'EXISTING ROOF DECK TO REMAIN'),
-    ] },
-  { id: 'roofTerrace', label: '3rd floor roof terrace', elevation: 'rear', multi: true, otherPrefix: 'ROOF TERRACE:',
-    presenceQ: 'Is there a 3rd floor roof terrace?',
-    work: [
-      w('New 3rd floor roof terrace', '3RD FLOOR ROOF TERRACE'),
-      w('New stairs and railings', 'NEW STAIRS AND RAILINGS'),
-    ] },
-  { id: 'rearWindows', label: 'Rear windows', elevation: 'rear', otherPrefix: 'REAR WINDOWS:',
-    work: [
-      w('New double-hung vinyl windows', 'NEW DOUBLE HUNG VINYL WINDOWS'),
-      w('New double-hung wood windows', 'NEW DOUBLE HUNG WOOD WINDOWS'),
-      w('Existing windows to remain', 'EXISTING REAR WINDOWS TO REMAIN'),
-    ] },
-  { id: 'rearDoor', label: 'Rear doors', elevation: 'rear', otherPrefix: 'REAR DOOR:',
-    work: [
-      w('New 6-panel metal door', 'NEW 6-PANEL METAL DOOR'),
-      w('Existing door to remain', 'EXISTING REAR DOOR TO REMAIN'),
-    ] },
-  { id: 'rearWall', label: 'Rear wall', elevation: 'rear', otherPrefix: 'REAR WALL:',
-    material: ['Brick', 'Stucco'],
-    work: [
-      w('To be rebuilt on existing footprint, Hardie Plank siding',
-        'REAR WALL TO BE REBUILT ON EXISTING FOOTPRINT. FINISH EXTERIOR WITH HARDIE PLANK FIBER-CEMENT SIDING'),
-      w('To remain and be repointed', 'EXISTING {m} REAR WALL TO REMAIN AND BE REPOINTED'),
-      w('To remain, be reworked and refinished', 'EXISTING {m} REAR WALL TO REMAIN, BE REWORKED AND REFINISHED'),
-    ] },
-  { id: 'rearBumpout', label: 'Rear bump-out', elevation: 'rear', otherPrefix: 'REAR BUMP-OUT:',
-    presenceQ: 'Is there a rear bump-out?',
-    material: ['Brick', 'Stucco'],
-    work: [
-      w('To be demolished and rebuilt on existing footprint, Hardie Plank siding',
-        'EXISTING REAR WALL BUMP-OUT TO BE DEMOLISHED AND REBUILT ON EXISTING FOOTPRINT. FINISH EXTERIOR WITH HARDIE PLANK CEMENT SIDING'),
-      w('To remain and be repointed', 'EXISTING {m} REAR BUMP-OUT TO REMAIN AND BE REPOINTED'),
-      w('To be demolished', 'EXISTING REAR BUMP-OUT TO BE DEMOLISHED'),
-    ] },
-  { id: 'rearSteps', label: 'Rear steps', elevation: 'rear', otherPrefix: 'REAR STEPS:',
-    extra: { label: 'Number of steps', showWhen: 'New concrete steps' },
-    work: [
-      w('New concrete steps', 'NEW CONCRETE STEPS'),
-      w('Existing steps to remain', 'EXISTING REAR STEPS TO REMAIN'),
-    ] },
+  el('roofDeck', 'Roof deck', 'rear', 'ROOF DECK', { presenceQ: 'Is there a roof deck?' }),
+  el('roofTerrace', '3rd floor roof terrace', 'rear', '3RD FLOOR ROOF TERRACE',
+    { multi: true, presenceQ: 'Is there a 3rd floor roof terrace?' }),
+  el('rearWindows', 'Rear windows', 'rear', 'REAR WINDOWS'),
+  el('rearDoor', 'Rear doors', 'rear', 'REAR DOOR'),
+  el('rearWall', 'Rear wall', 'rear', 'REAR WALL', { material: ['Brick', 'Stucco'] }),
+  el('rearBumpout', 'Rear bump-out', 'rear', 'REAR BUMP-OUT', { presenceQ: 'Is there a rear bump-out?', material: ['Brick', 'Stucco'] }),
+  el('rearSteps', 'Rear steps', 'rear', 'REAR STEPS', { extra: { label: 'Number of steps', showWhen: 'To install new rear steps' } }),
 ]
 
 export const elevationElements = (elev: Elevation) => CHAP_ELEMENTS.filter(el => el.elevation === elev)
