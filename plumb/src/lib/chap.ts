@@ -105,14 +105,10 @@ export const CHAP_ELEMENTS: ChapElement[] = [
   ] }),
 
   // ── Rear elevation ───────────────────────────────────────────────
-  el('roofDeck', 'Roof deck', 'rear', 'ROOF DECK', { presenceQ: 'Is there a roof deck?' }),
-  el('roofTerrace', '3rd floor roof terrace', 'rear', '3RD FLOOR ROOF TERRACE',
-    { multi: true, presenceQ: 'Is there a 3rd floor roof terrace?' }),
-  el('rearWindows', 'Rear windows', 'rear', 'REAR WINDOWS'),
-  el('rearDoor', 'Rear doors', 'rear', 'REAR DOOR'),
   el('rearWall', 'Rear wall', 'rear', 'REAR WALL', { material: ['Brick', 'Stucco'], existing: WALL_CONDITION }),
   el('rearBumpout', 'Rear bump-out', 'rear', 'REAR BUMP-OUT',
     { presenceQ: 'Is there a rear bump-out?', material: ['Brick', 'Stucco'], existing: WALL_CONDITION }),
+  el('rearDoor', 'Rear doors', 'rear', 'REAR DOOR'),
   el('rearSteps', 'Rear steps', 'rear', 'REAR STEPS', { work: unpainted('Rear steps', 'REAR STEPS'), extra: { label: 'Number of steps', showWhen: 'To install new rear steps' } }),
 ]
 
