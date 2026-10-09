@@ -99,7 +99,10 @@ export const CHAP_ELEMENTS: ChapElement[] = [
     { label: 'To be repaired and repainted', spec: 'EXISTING {m} HANDRAIL TO BE REPAIRED AND REPAINTED' },
   ] }),
   el('frontStairs', 'Front steps', 'front', 'FRONT STEPS', { material: ['Concrete', 'Marble'], work: unpainted('Front steps', 'FRONT STEPS') }),
-  el('waterTable', 'Water table', 'front', 'WATER TABLE', { material: ['White marble', 'Brick', 'Formstone', 'Concrete'] }),
+  el('waterTable', 'Water table', 'front', 'WATER TABLE', { material: ['White marble', 'Brick', 'Formstone', 'Concrete'], work: [
+    ...work('Water table', 'WATER TABLE').filter(o => !o.label.startsWith('To install')),
+    { label: 'To be repaired and painted', spec: 'EXISTING {m} WATER TABLE TO BE REPAIRED AND PAINTED' },
+  ] }),
 
   // ── Rear elevation ───────────────────────────────────────────────
   el('roofDeck', 'Roof deck', 'rear', 'ROOF DECK', { presenceQ: 'Is there a roof deck?' }),
