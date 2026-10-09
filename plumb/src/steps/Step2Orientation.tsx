@@ -23,13 +23,12 @@ function OrientationPreview({ layout, mirrored }: { layout: string; mirrored: bo
       </svg>
     )
   }
-  // p-wall: full-depth spine wall + narrow rear wing (tick = wing depth / notch split)
+  // p-wall: full-depth spine wall + narrow rear wing + stepped side
   if (!mirrored) {
     // Standard: spine on the LEFT, steps on the right
     return (
       <svg viewBox="0 0 60 100" className="w-full h-full">
-        <path d="M5,5 L36,5 L36,46 L55,46 L55,95 L5,95 Z" fill="#E2E7D8" stroke="#4D5641" strokeWidth="2.5" />
-        <line x1="33" y1="30" x2="40" y2="30" stroke="#4D5641" strokeWidth="1.5" />
+        <path d="M5,5 L36,5 L36,30 L22,30 L22,46 L55,46 L55,95 L5,95 Z" fill="#E2E7D8" stroke="#4D5641" strokeWidth="2.5" />
         <text x="20" y="19" textAnchor="middle" fontSize="6" fill="#4D5641" fontWeight="600">REAR</text>
         <text x="30" y="99" textAnchor="middle" fontSize="5.5" fill="#A69C90">STREET</text>
       </svg>
@@ -38,8 +37,7 @@ function OrientationPreview({ layout, mirrored }: { layout: string; mirrored: bo
   // Mirrored: spine on the RIGHT, steps on the left
   return (
     <svg viewBox="0 0 60 100" className="w-full h-full">
-      <path d="M55,5 L24,5 L24,46 L5,46 L5,95 L55,95 Z" fill="#E2E7D8" stroke="#4D5641" strokeWidth="2.5" />
-      <line x1="20" y1="30" x2="27" y2="30" stroke="#4D5641" strokeWidth="1.5" />
+      <path d="M55,5 L24,5 L24,30 L38,30 L38,46 L5,46 L5,95 L55,95 Z" fill="#E2E7D8" stroke="#4D5641" strokeWidth="2.5" />
       <text x="40" y="19" textAnchor="middle" fontSize="6" fill="#4D5641" fontWeight="600">REAR</text>
       <text x="30" y="99" textAnchor="middle" fontSize="5.5" fill="#A69C90">STREET</text>
     </svg>

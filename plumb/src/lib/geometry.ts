@@ -23,17 +23,18 @@ export function pWallMetrics(outline: OutlineDimensions) {
   const L  = px(outline.length) > 0 ? px(outline.length) : 440
   const W2 = Math.max(px(outline.width2),  0)
   const L2 = Math.max(px(outline.length2), 0)
-  const N  = Math.max(px(outline.width3),  0)   // "Width 3" = notch height below the wing
+  const N  = Math.max(px(outline.width3),  0)   // "Width 3" = notch height (wing → step-out)
   const L3 = Math.max(px(outline.length3), 0)
   const wWing = W2 > 0 ? W2 : W * 0.62   // rear wing width
+  const wNeck = Math.min(W * 0.34, wWing * 0.6)   // neck width — not measured, drawn to proportion
   const dWing = L3 > 0 ? L3 : L * 0.28   // rear wing depth (from the rear)
   // Full-width front block depth (from the street). Length 2 wins; otherwise
-  // the wing depth + notch height, when entered, place the step-out. The 0.54
-  // heuristic is only for a fully-empty outline (pretty default before any
-  // measuring).
-  const frontBlock = L2 > 0 ? L2 : L3 > 0 ? L - dWing - N : L * 0.54
+  // the wing depth + notch height place the step-out (no notch height = the
+  // full width resumes right at the wing's inner edge). The 0.54 heuristic is
+  // only for a fully-empty outline (pretty default before any measuring).
+  const frontBlock = L2 > 0 ? L2 : (L3 > 0 ? L - dWing - N : L * 0.54)
   const dFull = Math.max(dWing, L - frontBlock)   // where the full width resumes, from the rear
-  return { W, L, wWing, dWing, dFull }
+  return { W, L, wWing, wNeck, dWing, dFull }
 }
 
 /**
@@ -129,32 +130,35 @@ export function getShapePoints(
       ]
     }
   } else {
-    // P-wall: one side wall (the "spine") runs the full depth rear→street. The
-    // REAR is a narrower wing of width W2; its inner wall runs straight down
-    // (no step-in) and is measured in two parts — L3 = wing depth, then W3 =
-    // the notch height below it — before stepping OUT to the full width W,
-    // which continues to the street as the front block (depth L2).
+    // P-wall (from reference PDF): one side wall (the "spine") runs the full depth
+    // rear→street. The REAR is a narrower wing of width W2. From the wing the
+    // boundary steps IN to a neck (width drawn to proportion), then steps OUT to
+    // the full width W at depth L2, which continues to the street.
     //   W  = total width (front)        L  = total depth (spine wall)
     //   W2 = rear wing width            L3 = rear wing depth
-    //   W3 = notch height under wing    L2 = full-width FRONT BLOCK depth
-    const { wWing, dFull } = pWallMetrics(outline)
+    //   W3 = notch height (wing → step-out)   L2 = full-width FRONT BLOCK depth
+    const { wWing, wNeck, dWing, dFull } = pWallMetrics(outline)
 
     if (!mirrored) {
-      // spine = LEFT wall (x = 0), wing/step on the right
+      // spine = LEFT wall (x = 0), wing/steps on the right
       points = [
         { x: 0,      y: 0      },  // rear-left (spine top)
         { x: wWing,  y: 0      },  // rear wing right end
-        { x: wWing,  y: dFull  },  // wing wall down to the step-out
+        { x: wWing,  y: dWing  },  // step down
+        { x: wNeck,  y: dWing  },  // step in to neck
+        { x: wNeck,  y: dFull  },  // neck down
         { x: W,      y: dFull  },  // step out to full width
         { x: W,      y: L      },  // front-right (street)
         { x: 0,      y: L      },  // front-left (street)
       ]
     } else {
-      // spine = RIGHT wall (x = W), wing/step on the left
+      // spine = RIGHT wall (x = W), wing/steps on the left
       points = [
         { x: W,          y: 0      },  // rear-right (spine top)
         { x: W - wWing,  y: 0      },  // rear wing left end
-        { x: W - wWing,  y: dFull  },  // wing wall down to the step-out
+        { x: W - wWing,  y: dWing  },  // step down
+        { x: W - wNeck,  y: dWing  },  // step in to neck
+        { x: W - wNeck,  y: dFull  },  // neck down
         { x: 0,          y: dFull  },  // step out to full width
         { x: 0,          y: L      },  // front-left (street)
         { x: W,          y: L      },  // front-right (street)
@@ -190,12 +194,14 @@ export function pointsToPath(pts: Point[]): string {
  */
 export function rearBumpoutRegion(layout: Layout, mirrored: boolean, outline: OutlineDimensions): Point[] | null {
   if (layout === 'p-wall') {
-    const { W, wWing, dFull } = pWallMetrics(outline)
+    const { W, wWing, wNeck, dWing, dFull } = pWallMetrics(outline)
     const mx = (x: number) => (mirrored ? W - x : x)
     return [
       { x: mx(0),     y: 0     },
       { x: mx(wWing), y: 0     },
-      { x: mx(wWing), y: dFull },
+      { x: mx(wWing), y: dWing },
+      { x: mx(wNeck), y: dWing },
+      { x: mx(wNeck), y: dFull },
       { x: mx(0),     y: dFull },
     ]
   }
@@ -295,13 +301,13 @@ export function getDimAnnotations(
       lx2: mx(wWing) + wingRightSign * P * 0.4, ly2: dWing,
       axis: 'v',
     })
-    // width3 — notch height: the rest of the wing wall below the wing depth,
-    // down to the step-out (vertical, chained under length3)
+    // width3 — notch height: from the wing's bottom down to the step-out,
+    // chained directly above length2 on the full-width side
     anns.push({
       key: 'width3', label: ftInLabel(outline.width3),
-      svgX: mx(wWing) + wingRightSign * P * 0.85, svgY: (dWing + dFull) / 2,
-      lx1: mx(wWing) + wingRightSign * P * 0.4, ly1: dWing,
-      lx2: mx(wWing) + wingRightSign * P * 0.4, ly2: dFull,
+      svgX: lengthOnLeft ? W + P * 0.9 : -P * 0.9, svgY: (dWing + dFull) / 2,
+      lx1: lengthOnLeft ? W + P * 0.45 : -P * 0.45, ly1: dWing,
+      lx2: lengthOnLeft ? W + P * 0.45 : -P * 0.45, ly2: dFull,
       axis: 'v',
     })
     // length2 — front block depth (vertical on the full-width side)
