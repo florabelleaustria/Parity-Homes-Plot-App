@@ -110,11 +110,33 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
       const s = offs.get(it.id) ?? 0
       return tapIn >= s - 6 && tapIn <= s + ftInToInches(it.width) + 6
     })
-    if (hit) { setSheet({ mode: 'edit', id: hit.id, draft: { type: hit.type, width: hit.width, height: hit.height, gap: hit.gap } }); return }
-    const before = onWall(wall.side).filter(it => (offs.get(it.id) ?? 0) < tapIn)
+    if (hit) { editSheet(hit); return }
+    // Anywhere else: drop a window centred on the tap, fitted between its
+    // neighbours. Only when there's no room does the panel open instead.
+    const list = onWall(wall.side)
+    const before = list.filter(it => (offs.get(it.id) ?? 0) < tapIn)
     const last = before[before.length - 1]
+    const next = list.find(it => (offs.get(it.id) ?? 0) >= tapIn)
     const prevEnd = last ? (offs.get(last.id) ?? 0) + ftInToInches(last.width) : 0
-    setSheet({ mode: 'new', wall: wall.side, tapIn, draft: { type: 'window', ...DEFAULT_SIZE.window, gap: inchesToFtIn(Math.max(Math.round(tapIn - prevEnd), 0)) } })
+    const nextStart = next ? (offs.get(next.id) ?? 0) : wall.len
+    const width = ftInToInches(DEFAULT_SIZE.window.width)
+    const start = Math.round(Math.min(Math.max(tapIn - width / 2, prevEnd), nextStart - width))
+    const draft: Draft = { type: 'window', ...DEFAULT_SIZE.window, gap: inchesToFtIn(Math.max(start - prevEnd, 0)) }
+    if (start < prevEnd) { setSheet({ mode: 'new', wall: wall.side, tapIn, draft }); return }
+    insert(wall.side, tapIn, draft)
+  }
+
+  // Insert in order along the wall; the next opening keeps its place, so its
+  // gap shrinks by what the new one now takes up.
+  const insert = (wallSide: string, tapIn: number, d: Draft) => {
+    const next = onWall(wallSide).find(it => (offs.get(it.id) ?? 0) >= tapIn)
+    const item: SideOpeningItem = { id: uid(), wall: wallSide, ...d }
+    const taken = ftInToInches(d.gap) + ftInToInches(d.width)
+    const list = items.map(it => it.id === next?.id
+      ? { ...it, gap: inchesToFtIn(Math.max(ftInToInches(it.gap) - taken, 0)) } : it)
+    const at = next ? list.findIndex(it => it.id === next.id) : list.length
+    list.splice(at, 0, item)
+    setSideOpeningItems(list)
   }
 
   const save = () => {
@@ -123,17 +145,7 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
     if (sheet.mode === 'edit') {
       setSideOpeningItems(items.map(it => it.id === sheet.id ? { ...it, ...d } : it))
     } else {
-      // Insert in order along the wall; the next opening keeps its place, so
-      // its gap shrinks by what the new one now takes up.
-      const sameWall = onWall(sheet.wall)
-      const next = sameWall.find(it => (offs.get(it.id) ?? 0) >= sheet.tapIn)
-      const item: SideOpeningItem = { id: uid(), wall: sheet.wall, ...d }
-      const taken = ftInToInches(d.gap) + ftInToInches(d.width)
-      const list = items.map(it => it.id === next?.id
-        ? { ...it, gap: inchesToFtIn(Math.max(ftInToInches(it.gap) - taken, 0)) } : it)
-      const at = next ? list.findIndex(it => it.id === next.id) : list.length
-      list.splice(at, 0, item)
-      setSideOpeningItems(list)
+      insert(sheet.wall, sheet.tapIn, d)
     }
     setSheet(null)
   }
@@ -170,8 +182,8 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
         <div>
           <h3 className="text-sm font-semibold text-neutral-900">Place the side openings</h3>
           <p className="text-xs text-neutral-500 mt-0.5">
-            Tap a highlighted side wall where a window or door is, then enter its size and gap.
-            Tap one again to change it. Pinch or use + / − to zoom.
+            Tap a highlighted side wall to drop a window there. Tap a window to make it a door or
+            change its size and gap; drag it to move it. Pinch or use + / − to zoom.
           </p>
         </div>
         {/* Party walls: rowhouse side walls are shared, so only the bump-out's
