@@ -27,11 +27,12 @@ type Sheet =
  * under the plan rather than as chips on it, so short walls never crowd.
  */
 export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
-  const { activeSurvey, setSideOpeningItems } = useSurveyStore()
+  const { activeSurvey, setSideOpeningItems, setOpenSideWalls } = useSurveyStore()
   const items = activeSurvey()?.sideOpeningItems ?? []
+  const openSides = activeSurvey()?.openSideWalls ?? []
   const [sheet, setSheet] = useState<Sheet | null>(null)
 
-  const walls = sideOpeningWalls(fd)
+  const walls = sideOpeningWalls(fd, openSides)
   const names = sideWallNames(walls)
   const offs = sideItemOffsets(items)
   const onWall = (side: string) => items.filter(it => it.wall === side)
@@ -104,10 +105,36 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
           <h3 className="text-sm font-semibold text-neutral-900">Place the side openings</h3>
           <p className="text-xs text-neutral-500 mt-0.5">
             Tap a highlighted side wall where a window or door is, then enter its size and gap.
-            Tap one again to change it.
+            Tap one again to change it. Pinch or use + / − to zoom.
           </p>
         </div>
-        <FloorPlanSVG fd={fd} fit onWallClick={openAt} clickableWalls={walls.map(w => w.side)}>
+        {/* Party walls: rowhouse side walls are shared, so only the bump-out's
+            sides take openings — unless a side is open (end of row, detached). */}
+        <div className="rounded-xl bg-neutral-50 border border-neutral-200 px-3 py-2.5 flex flex-col gap-2">
+          <p className="text-xs text-neutral-600">
+            Is a full side wall <span className="font-semibold">not</span> a party wall (end of row, detached, open lot)?
+            Turn it on to place openings along it too.
+          </p>
+          <div className="flex gap-2">
+            {(['left', 'right'] as const).map(side => {
+              const on = openSides.includes(side)
+              const n = items.filter(it => it.wall === side).length
+              return (
+                <button key={side}
+                  onClick={() => {
+                    if (on && n && !confirm(`Remove the ${n} opening${n > 1 ? 's' : ''} on the ${side} side wall?`)) return
+                    setOpenSideWalls(on ? openSides.filter(x => x !== side) : [...openSides, side])
+                  }}
+                  className={cn('flex-1 py-2 rounded-lg border text-sm font-semibold capitalize transition-all',
+                    on ? 'border-plot-500 bg-plot-50 text-plot-800' : 'border-neutral-200 bg-white text-neutral-600')}>
+                  {side} side open
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <FloorPlanSVG fd={fd} onWallClick={openAt} clickableWalls={walls.map(w => w.side)}>
           {({ wallList, wallW, textUnit }) => (
             <g pointerEvents="none">
               {/* Highlight the walls that take side openings */}

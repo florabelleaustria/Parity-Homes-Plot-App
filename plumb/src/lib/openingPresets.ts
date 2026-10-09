@@ -1,6 +1,6 @@
 import { uid } from '@/lib/utils'
-import type { Opening, OpeningSide, OpeningDims, OpeningDim, Survey, VestibuleData, FloorData, FloorKey, SideWindowDim, SideOpeningItem, WallSide } from '@/types/survey'
-import { ftInToInches, inchesToFtIn, defaultOpeningDims, defaultSideWindow, defaultBasementWindow, floorKeysFor, windowSillIn } from '@/types/survey'
+import type { Opening, OpeningSide, OpeningDims, OpeningDim, Survey, VestibuleData, FloorData, FloorKey, SideOpeningItem, OpenSide, WallSide } from '@/types/survey'
+import { ftInToInches, inchesToFtIn, defaultOpeningDims, defaultBasementWindow, floorKeysFor, windowSillIn } from '@/types/survey'
 import { getShapePoints } from '@/lib/geometry'
 import { buildWalls, type WallSeg } from '@/lib/planUtils'
 
@@ -289,10 +289,9 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
   const rearSet  = survey.rearDoorSet  ?? (survey.openings?.f1 ?? []).some(o => o.wall === 'rear')
   const f1Front = frontSet ? frontOpenings(W, frontSide, true, dims, vestW) : []
   const f1Rear  = rearSet ? rearOpenings(geom, rearSide, true, dims) : []
-  // Tapped side openings; older surveys without them keep the two auto windows.
-  const f1Side  = !survey.sideOpenings ? []
-    : survey.sideOpeningItems ? sideItemOpenings(geom, survey.sideOpeningItems)
-    : sideOpeningWindows(geom, survey.sideWindow ?? defaultSideWindow())
+  // Side openings are only what the surveyor tapped onto the side walls —
+  // none are drawn by default.
+  const f1Side  = survey.sideOpenings ? sideItemOpenings(geom, survey.sideOpeningItems ?? [], survey.openSideWalls ?? []) : []
   // Basement only mirrors the two front windows (never the front door position);
   // optionally two rear windows aligned to the F1 rear openings.
   // Basement front mirrors F1's front layout — an English basement keeps the
@@ -325,35 +324,27 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
 }
 
 /**
- * Side wall of the rear bump-out — the vertical step wall that touches the rear
- * (the outer side of the rear wing on a p-/l-wall plan). Two evenly-spaced
- * windows live here when the survey keeps its side openings.
+ * Every side wall a surveyor can put a side opening on: the bump-out's side
+ * walls (vertical step walls — on a p-wall the wing's side wall and the neck
+ * wall), plus the full left / right wall when that side isn't a party wall
+ * (end of row, detached, open lot beside it).
  */
-function bumpoutSideWall(walls: WallSeg[]): WallSeg | undefined {
-  return walls
-    .filter(w => w.side.startsWith('step') && Math.abs(w.ux) < 0.05)   // vertical step wall
-    .filter(w => Math.min(w.y1, w.y2) < 1)                             // touches the rear
-    .sort((a, b) => b.len - a.len)[0]
-}
-
-/**
- * Every side wall of the rear bump-out a surveyor can put a side opening on —
- * the vertical step walls (on a p-wall: the wing's side wall and the neck wall).
- */
-export function sideOpeningWalls(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outline'>): WallSeg[] {
-  if (fd.layout === 'flatback') return []
+export function sideOpeningWalls(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outline'>, openSides: OpenSide[] = []): WallSeg[] {
   return buildWalls(getShapePoints(fd.layout, fd.mirrored, fd.outline))
-    .filter(w => w.side.startsWith('step') && Math.abs(w.ux) < 0.05)
+    .filter(w => (w.side.startsWith('step') && Math.abs(w.ux) < 0.05) || openSides.includes(w.side as OpenSide))
 }
 
 /** Side walls rear-most first (p-wall: the wing's side wall, then the neck wall). */
 const byRear = (walls: WallSeg[]) => [...walls].sort((a, b) => Math.min(a.y1, a.y2) - Math.min(b.y1, b.y2))
 
-/** "Rear wing side wall" / "Neck side wall" on a p-wall; just "Side wall" when there's one. */
+/** "Rear wing side wall" / "Neck side wall" on a p-wall, "Left / Right side wall" when open. */
 export function sideWallNames(walls: WallSeg[]): Map<string, string> {
-  const sorted = byRear(walls)
-  return new Map(sorted.map((w, i) => [w.side,
-    sorted.length === 1 ? 'Side wall' : i === 0 ? 'Rear wing side wall' : i === 1 ? 'Neck side wall' : `Side wall ${i + 1}`]))
+  const steps = byRear(walls.filter(w => w.side.startsWith('step')))
+  const names = new Map(steps.map((w, i) => [w.side,
+    steps.length === 1 ? 'Bump-out side wall' : i === 0 ? 'Rear wing side wall' : i === 1 ? 'Neck side wall' : `Side wall ${i + 1}`]))
+  if (walls.some(w => w.side === 'left'))  names.set('left', 'Left side wall')
+  if (walls.some(w => w.side === 'right')) names.set('right', 'Right side wall')
+  return names
 }
 
 /** W1, W2… / D1… numbered rear-most wall first, in order along each wall. */
@@ -381,34 +372,9 @@ export function sideItemOffsets(items: SideOpeningItem[]): Map<string, number> {
   return offs
 }
 
-/**
- * The 1st floor's current side-wall openings as tap-to-place items (gaps
- * measured from the previous opening / the wall's start corner).
- */
-export function sideItemsFromOpenings(survey: Survey): SideOpeningItem[] {
-  const fd = { layout: survey.layout, mirrored: survey.mirrored, outline: survey.outline }
-  const items: SideOpeningItem[] = []
-  for (const wall of sideOpeningWalls(fd)) {
-    let end = 0
-    ;(survey.openings?.f1 ?? [])
-      .filter(o => o.wall === wall.side)
-      .sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
-      .forEach(o => {
-        const start = ftInToInches(o.offsetFromEdge)
-        items.push({
-          id: o.id, wall: wall.side, type: o.type, width: o.width,
-          height: toFI(Math.max(ftInToInches(o.headerHeight) - ftInToInches(o.sillHeight), 0)),
-          gap: toFI(Math.max(Math.round(start - end), 0)),
-        })
-        end = start + ftInToInches(o.width)
-      })
-  }
-  return items
-}
-
 /** The tapped side openings as plan openings (doors: sill 0, head = height). */
-function sideItemOpenings(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outline'>, items: SideOpeningItem[]): Opening[] {
-  const walls = new Set(sideOpeningWalls(fd).map(w => w.side))
+function sideItemOpenings(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outline'>, items: SideOpeningItem[], openSides: OpenSide[]): Opening[] {
+  const walls = new Set(sideOpeningWalls(fd, openSides).map(w => w.side))
   const offs = sideItemOffsets(items)
   return items.filter(it => walls.has(it.wall)).map(it => {
     const sill = it.type === 'door' ? 0 : WIN_SILL
@@ -418,33 +384,6 @@ function sideItemOpenings(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outline'>
       sillHeight: toFI(sill), headerHeight: toFI(sill + ftInToInches(it.height)),
     }
   })
-}
-
-/** The wall id (side) carrying the rear bump-out's side windows, if any. */
-export function sideOpeningWallSide(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outline'>): string | undefined {
-  return bumpoutSideWall(buildWalls(getShapePoints(fd.layout, fd.mirrored, fd.outline)))?.side
-}
-
-export function sideOpeningWindows(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outline'>, cfg: SideWindowDim): Opening[] {
-  const shape = getShapePoints(fd.layout, fd.mirrored, fd.outline)
-  const wall = bumpoutSideWall(buildWalls(shape))
-  if (!wall) return []
-  const L = wall.len
-  const winH = ftInToInches(cfg.height)
-  // Window width clamped so two always fit; if a corner gap is given, anchor the
-  // windows that far from each end, otherwise spread them evenly.
-  const w = Math.max(12, Math.min(ftInToInches(cfg.width), (L - 3 * GAP) / 2))
-  if (w < 12 || L < 2 * w) return []
-  const gap = ftInToInches(cfg.gap)
-  let off1: number, off2: number
-  if (gap > 0 && 2 * gap + 2 * w <= L) { off1 = gap; off2 = L - gap - w }
-  else { const g = (L - 2 * w) / 3; off1 = g; off2 = 2 * g + w }
-  const mk = (off: number): Opening => ({
-    id: mkId(), wall: wall.side, type: 'window',
-    offsetFromEdge: toFI(off), width: toFI(w),
-    sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + winH),
-  })
-  return [mk(off1), mk(off2)]
 }
 
 /** The horizontal indent (step) wall in the rear half of a p-/l-wall plan, if any. */

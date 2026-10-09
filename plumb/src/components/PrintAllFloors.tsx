@@ -81,7 +81,7 @@ function OutlinePlan({ fd, shape }: { fd: FloorData; shape: ReturnType<typeof ge
 function sideOpeningRows(survey: Survey, fd: FloorData): [string, string][] {
   const items = survey.sideOpeningItems ?? []
   if (!items.length) return [['Side openings', 'None placed']]
-  const walls = sideOpeningWalls(fd)
+  const walls = sideOpeningWalls(fd, survey.openSideWalls ?? [])
   const names = sideWallNames(walls), tags = sideOpeningTags(items, walls)
   return items.map((it, i) => {
     const prev = items.slice(0, i).filter(p => p.wall === it.wall).pop()
@@ -156,7 +156,6 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
 
   const frontTransom = survey.transoms?.frontDoor ? (survey.transomDims?.frontDoor ?? defaultTransomDim()) : null
   const rearTransom = survey.transoms?.rearDoor ? (survey.transomDims?.rearDoor ?? defaultTransomDim()) : null
-  const sw = survey.sideWindow
   const showSide = isF1 && fd.layout !== 'flatback' && survey.sideOpenings !== undefined
 
   return (
@@ -215,10 +214,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
 
         {showSide && <>
           <h3 className="print-section-label">Side openings</h3>
-          <SpecTable rows={survey.sideOpenings && survey.sideOpeningItems ? sideOpeningRows(survey, fd) : [[
-            'Side windows',
-            survey.sideOpenings && sw ? `${sizeLabel(sw.width, sw.height)} · ${ftInLabel(sw.gap)} from corner` : 'None',
-          ]]} />
+          <SpecTable rows={survey.sideOpenings ? sideOpeningRows(survey, fd) : [['Side openings', 'None']]} />
         </>}
       </> : <>
         {/* Upper floors: just this floor's front + rear window sizes (positions
