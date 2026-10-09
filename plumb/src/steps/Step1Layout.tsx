@@ -39,7 +39,7 @@ function BasementIcon({ type }: { type: BasementType | 'none' }) {
 const LAYOUTS: { id: Layout; label: string; desc: string }[] = [
   { id: 'flatback', label: 'Flatback', desc: 'Rectangular footprint, straight rear wall' },
   { id: 'l-wall', label: 'L-Wall', desc: 'One rear step-out, L-shaped footprint' },
-  { id: 'p-wall', label: 'P-Wall', desc: 'Two rear step-outs, complex rear wall' },
+  { id: 'p-wall', label: 'P-Wall', desc: 'Rear wing, side wall measured in two parts' },
 ]
 
 function LayoutIcon({ layout }: { layout: Layout }) {
@@ -63,10 +63,11 @@ function LayoutIcon({ layout }: { layout: Layout }) {
       </svg>
     )
   }
-  // p-wall: full-depth left spine, narrow rear wing, right side steps out to full width
+  // p-wall: full-depth left spine, narrow rear wing (tick = wing depth / notch split), then the full width
   return (
     <svg viewBox="0 0 60 100" className="w-full h-full">
-      <path d="M5,5 L36,5 L36,30 L22,30 L22,46 L55,46 L55,95 L5,95 Z" fill="#E2E7D8" stroke="#4D5641" strokeWidth="2.5" />
+      <path d="M5,5 L36,5 L36,46 L55,46 L55,95 L5,95 Z" fill="#E2E7D8" stroke="#4D5641" strokeWidth="2.5" />
+        <line x1="33" y1="30" x2="40" y2="30" stroke="#4D5641" strokeWidth="1.5" />
       <text x="20" y="20" textAnchor="middle" fontSize="6" fill="#4D5641" fontWeight="600">REAR</text>
       <text x="30" y="99" textAnchor="middle" fontSize="6" fill="#A69C90">STREET</text>
     </svg>
