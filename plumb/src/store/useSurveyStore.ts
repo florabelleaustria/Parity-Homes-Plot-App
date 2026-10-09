@@ -3,13 +3,13 @@ import { create } from 'zustand'
 import type {
   Survey, FloorKey, FloorData, Opening, OutlineDimensions, Layout, OpeningSide,
   ChimneyData, VestibuleData, StaircaseData, PartitionData, FloorInteriorFeatures, StepNote, FtIn,
-  OpeningDims, SideWindowDim, BasementRearDoor, BasementWindowDim, TransomFlags, ThirdFloorFootprint,
+  OpeningDims, SideWindowDim, SideOpeningItem, BasementRearDoor, BasementWindowDim, TransomFlags, ThirdFloorFootprint,
   TransomKey, OpeningDim, BasementType, HeightMode,
 } from '@/types/survey'
 import { createSurvey, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultSideWindow, defaultBasementWindow, defaultTransomDim } from '@/types/survey'
 import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
 import { resolveLWallOutline } from '@/lib/geometry'
-import { buildAllFloorOpenings, frontVestibule, openingDimsOf, upperWindowDimsFor } from '@/lib/openingPresets'
+import { buildAllFloorOpenings, frontVestibule, openingDimsOf, upperWindowDimsFor, sideItemsFromOpenings } from '@/lib/openingPresets'
 
 // ── Opening regeneration (shared by the door-side and dimension actions) ──
 // Rebuild every floor's openings from the current front/rear sides + dims so
@@ -88,6 +88,8 @@ interface SurveyStore {
   toggleRebuildWall: (side: string) => void
   setSideOpenings: (keep: boolean) => void
   setSideWindow: (patch: Partial<SideWindowDim>) => void
+  /** Replace the tapped side openings (in order along each wall). */
+  setSideOpeningItems: (items: SideOpeningItem[]) => void
   setBasementRearWindows: (keep: boolean) => void
   setBasementFrontDoor: (width: FtIn | undefined) => void
   setBasementFrontDoorHeight: (height: FtIn) => void
@@ -281,7 +283,15 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       return { ...s, rebuildWalls: cur.includes(side) ? cur.filter(w => w !== side) : [...cur, side] }
     }),
 
-    setSideOpenings: (keep) => mutate(s => regenAll({ ...s, sideOpenings: keep }, openingDimsOf(s))),
+    // Keeping side openings starts the tap-to-place list — seeded from the
+    // windows already on the side walls (older surveys' two auto windows), so
+    // nothing drawn is lost.
+    setSideOpenings: (keep) => mutate(s => regenAll({
+      ...s, sideOpenings: keep,
+      sideOpeningItems: keep ? (s.sideOpeningItems ?? sideItemsFromOpenings(s)) : s.sideOpeningItems,
+    }, openingDimsOf(s))),
+
+    setSideOpeningItems: (items) => mutate(s => regenAll({ ...s, sideOpeningItems: items }, openingDimsOf(s))),
 
     setSideWindow: (patch) => mutate(s => regenAll(
       { ...s, sideWindow: { ...defaultSideWindow(), ...s.sideWindow, ...patch } }, openingDimsOf(s))),

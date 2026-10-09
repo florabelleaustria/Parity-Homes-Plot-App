@@ -1,19 +1,18 @@
 import { useState } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
-import { OpeningGapPlan } from '@/components/OpeningGapPlan'
-import { FtInInput } from '@/components/FtInInput'
+import { SideOpeningsEditor } from '@/components/SideOpeningsEditor'
 import { PhotoStrip } from '@/components/PhotoStrip'
-import { sideOpeningWallSide } from '@/lib/openingPresets'
-import { defaultSideWindow, photoList } from '@/types/survey'
+import { photoList } from '@/types/survey'
 
 /**
  * Side openings on the rear bump-out (F1 only, before the chimney step).
  * Two questions — "are there side openings?" then "keep them?" — and if both
- * yes, two windows are placed evenly on the bump-out's side wall (reflected to
- * the upper floors). Answering no to either proceeds straight to the chimney.
+ * yes, the surveyor taps each window or door onto the bump-out's side walls
+ * with its size and gaps (reflected to the 2nd floor). Answering no to either
+ * proceeds straight to the chimney.
  */
 export function Step11SideOpenings() {
-  const { activeFloorData, activeSurvey, activeFloor, activeStep, setSideOpenings, setSideWindow, setStepNote } = useSurveyStore()
+  const { activeFloorData, activeSurvey, activeFloor, activeStep, setSideOpenings, setStepNote } = useSurveyStore()
   const fd = activeFloorData()
   const survey = activeSurvey()
 
@@ -103,8 +102,8 @@ export function Step11SideOpenings() {
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Side Openings</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          Two windows on the rear bump-out's side wall. They carry through to the
-          2nd floor.
+          Windows and doors on the rear bump-out's side walls. They carry through
+          to the 2nd floor.
         </p>
         <button onClick={() => setPhase('q1')}
           className="self-start text-xs text-neutral-400 underline mt-0.5">
@@ -112,35 +111,7 @@ export function Step11SideOpenings() {
         </button>
       </div>
 
-      {/* Side window dimensions */}
-      {(() => {
-        const sw = survey.sideWindow ?? defaultSideWindow()
-        return (
-          <div className="rounded-2xl border border-neutral-200 bg-white p-4 flex flex-col gap-3">
-            <h3 className="text-sm font-semibold text-neutral-900">Side window size</h3>
-            <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-              <FtInInput compact label="Width" value={sw.width} onChange={v => setSideWindow({ width: v })} />
-              <FtInInput compact label="Height" value={sw.height} onChange={v => setSideWindow({ height: v })} />
-            </div>
-          </div>
-        )
-      })()}
-
-      {/* Tap-to-record window gaps on the side wall (same as the front/rear steps) */}
-      {(() => {
-        const sideWall = sideOpeningWallSide(fd)
-        const sideOps = fd.openings.filter(o => o.wall === sideWall)
-        if (!sideOps.length) return null
-        return (
-          <div className="rounded-2xl border border-neutral-200 bg-white p-4">
-            <h3 className="text-sm font-semibold text-neutral-900">Window gaps</h3>
-            <p className="text-xs text-neutral-500 mt-0.5 mb-3">
-              Tap a chip to record the gap between the windows and out to each corner.
-            </p>
-            <OpeningGapPlan fd={fd} openings={sideOps} maxSegments={2} />
-          </div>
-        )
-      })()}
+      <SideOpeningsEditor fd={fd} />
 
       {/* On-site photos (any number) */}
       <div className="rounded-2xl border border-neutral-200 bg-white p-4">

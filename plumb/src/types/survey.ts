@@ -84,6 +84,20 @@ export function defaultSideWindow(): SideWindowDim {
   return { width: { ft: 3, in: 0 }, height: { ft: 4, in: 0 }, gap: { ft: 0, in: 0 } }
 }
 
+/**
+ * A window or door on a side wall of the rear bump-out. Placed by its gap from
+ * the previous opening on the same wall (or from the wall's start corner for
+ * the first one), so the surveyor enters exactly what they measure.
+ */
+export interface SideOpeningItem {
+  id: string
+  wall: WallSide
+  type: OpeningType
+  width: FtIn
+  height: FtIn
+  gap: FtIn
+}
+
 /** Basement window size (the front/rear basement window openings). */
 export interface BasementWindowDim { width: FtIn; height: FtIn }
 export function defaultBasementWindow(): BasementWindowDim {
@@ -276,8 +290,11 @@ export interface Survey {
   basementType?: BasementType     // when hasBasement: English vs standard
   thirdFloorFootprint?: ThirdFloorFootprint  // 3rd floor: same L/P footprint as 2nd, or a flat rectangle
   thirdFloorRoofDeck?: boolean    // (flat 3rd floor only) a rooftop deck over the rear
-  sideOpenings?: boolean          // keep the two side windows on the rear bump-out
-  sideWindow?: SideWindowDim      // their size + corner gap
+  sideOpenings?: boolean          // the rear bump-out keeps its side openings
+  sideWindow?: SideWindowDim      // (legacy) the two auto-placed side windows' size + corner gap
+  // Side openings tapped onto the bump-out's side walls, in order along each
+  // wall. Once set (even empty) these replace the legacy two auto windows.
+  sideOpeningItems?: SideOpeningItem[]
   basementRearWindows?: boolean       // two rear windows on the basement (aligned to F1)
   basementFrontDoor?: FtIn            // front door (its width); replaces the middle front window
   basementFrontDoorHeight?: FtIn      // front door height (English basement)

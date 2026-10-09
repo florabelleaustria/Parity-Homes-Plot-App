@@ -37,6 +37,8 @@ interface FloorPlanSVGProps {
   fd: FloorData
   hint?: string
   onWallClick?: (wall: WallSeg, offsetIn: number) => void
+  /** Only these walls (by side) take wall clicks — with a wider, finger-sized tap zone. */
+  clickableWalls?: string[]
   onPlanClick?: (xSvg: number, ySvg: number, W: number, H: number) => void
   svgCursor?: string
   /** Render as a static image — no zoom/pan, no controls. */
@@ -146,7 +148,7 @@ function renderWall(wall: WallSeg, openings: Opening[], wallW: number) {
   return <g key={`wall-${wall.side}`}>{parts}</g>
 }
 
-export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, staticView: staticViewProp, mini, focusWall, cropWall, fit, showDims, underlay, children }: FloorPlanSVGProps) {
+export function FloorPlanSVG({ fd, hint, onWallClick, clickableWalls, onPlanClick, svgCursor, staticView: staticViewProp, mini, focusWall, cropWall, fit, showDims, underlay, children }: FloorPlanSVGProps) {
   const staticView = staticViewProp || mini || !!cropWall || !!fit
   const [zoom, setZoom] = useState(1)
   const [pan, setPan] = useState({ x: 0, y: 0 })
@@ -319,7 +321,7 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
   }, [svgPoint, onWallClick])
 
   const renderZone = (w: WallSeg) => {
-    const t = wallW * 4
+    const t = wallW * (clickableWalls ? 9 : 4)
     const isH = Math.abs(w.y2 - w.y1) < 0.5
     const isV = Math.abs(w.x2 - w.x1) < 0.5
     if (isH) {
@@ -438,7 +440,7 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
           {children?.(ctx)}
 
           {/* Wall click zones (on top of children) */}
-          {onWallClick && wallList.map(w => renderZone(w))}
+          {onWallClick && wallList.filter(w => !clickableWalls || clickableWalls.includes(w.side)).map(w => renderZone(w))}
 
           {/* Cardinal labels */}
           {!mini && !cropWall && !ghost && <text x={W / 2} y={-shape.pad * 0.72} textAnchor="middle" fontSize={fs * 0.75} fill="#A69C90" fontFamily="system-ui,sans-serif" letterSpacing="0.12em">REAR WALL</text>}
@@ -471,7 +473,7 @@ export function FloorPlanSVG({ fd, hint, onWallClick, onPlanClick, svgCursor, st
             const txtColor = '#7A736B'
             const sw = scale * 0.005
             return (
-              <g key={a.key}>
+              <g key={a.key} pointerEvents="none">
                 <line x1={a.lx1} y1={a.ly1} x2={a.lx2} y2={a.ly2}
                   stroke={dimColor} strokeWidth={sw} strokeDasharray={`${scale*0.018} ${scale*0.011}`} />
                 {a.axis === 'h' ? (

@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { chapSpecNotes, ELEVATIONS } from '@/lib/chap'
 import type { Survey, FloorKey, FloorData, FtIn, Opening, OpeningDim } from '@/types/survey'
 import { FLOOR_LABEL, floorData, floorKeysFor, ftInLabel, photoList, defaultOpeningDims, defaultTransomDim, inchesToFtIn, windowSillIn, wallPhotoList } from '@/types/survey'
-import { upperWindowDimsFor } from '@/lib/openingPresets'
+import { upperWindowDimsFor, sideOpeningWalls, sideWallNames, sideOpeningTags, sideWallStartCorner } from '@/lib/openingPresets'
 import { mapsUrl } from '@/lib/maps'
 import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
 import { buildWalls } from '@/lib/planUtils'
@@ -77,6 +77,21 @@ function OutlinePlan({ fd, shape }: { fd: FloorData; shape: ReturnType<typeof ge
 }
 
 /** Two-column label/value table — the report's one table style. */
+/** One row per tapped side opening: "W1 · Rear wing side wall" → size + its gap. */
+function sideOpeningRows(survey: Survey, fd: FloorData): [string, string][] {
+  const items = survey.sideOpeningItems ?? []
+  if (!items.length) return [['Side openings', 'None placed']]
+  const walls = sideOpeningWalls(fd)
+  const names = sideWallNames(walls), tags = sideOpeningTags(items, walls)
+  return items.map((it, i) => {
+    const prev = items.slice(0, i).filter(p => p.wall === it.wall).pop()
+    const wall = walls.find(w => w.side === it.wall)
+    const from = prev ? tags.get(prev.id) : `the ${wall ? sideWallStartCorner(wall) : 'corner'}`
+    return [`${tags.get(it.id)} · ${names.get(it.wall) ?? 'Side wall'}`,
+      `${it.type === 'door' ? 'Door' : 'Window'} ${ftInLabel(it.width)} × ${ftInLabel(it.height)} · ${ftInLabel(it.gap)} from ${from}`]
+  })
+}
+
 function SpecTable({ rows }: { rows: [string, string][] }) {
   if (!rows.length) return null
   return (
@@ -200,7 +215,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
 
         {showSide && <>
           <h3 className="print-section-label">Side openings</h3>
-          <SpecTable rows={[[
+          <SpecTable rows={survey.sideOpenings && survey.sideOpeningItems ? sideOpeningRows(survey, fd) : [[
             'Side windows',
             survey.sideOpenings && sw ? `${sizeLabel(sw.width, sw.height)} · ${ftInLabel(sw.gap)} from corner` : 'None',
           ]]} />
