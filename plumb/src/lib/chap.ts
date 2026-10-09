@@ -68,7 +68,7 @@ export const CHAP_ELEMENTS: ChapElement[] = [
   el('lintels', 'Window lintels', 'front', 'LINTELS', { material: ['Brick', 'White marble', 'Formstone', 'Concrete'] }),
   el('sills', 'Window sills', 'front', 'WINDOW SILLS', { material: ['White marble', 'Concrete', 'Brick', 'Formstone'] }),
   el('facade', 'Facade', 'front', 'FACADE', { multi: true, material: ['Brick', 'Formstone'], existing: WALL_CONDITION }),
-  el('doorSurround', 'Door surround', 'front', 'DOOR SURROUND'),
+  el('doorSurround', 'Door surround', 'front', 'DOOR SURROUND', { material: ['Brick', 'Formstone', 'Wood'] }),
   el('transomWindow', 'Transom window', 'front', 'TRANSOM WINDOW'),
   el('transomBars', 'Transom bars', 'front', 'TRANSOM BARS', { material: ['Wood', 'Metal'] }),
   el('frontDoor', 'Front door', 'front', 'FRONT DOOR'),
