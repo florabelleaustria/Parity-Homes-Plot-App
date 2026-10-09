@@ -187,11 +187,23 @@ export function InteractiveFloorPlan({
       const boxAt = (x: number, y: number): Box => ({ x1: x - cw / 2 - gap / 2, y1: y - ch / 2 - gap / 2, x2: x + cw / 2 + gap / 2, y2: y + ch / 2 + gap / 2 })
       const clashes = (b: Box) => placed.some(p => hit(p, b)) || walls.some(w => hit(w, b))
       let moved = false
-      // An inside chip that doesn't fit on its line moves just outside the
-      // nearest side wall at the same height (short leader back to the line).
+      let ax = midX
+      // An inside chip that doesn't fit on its line (p-wall neck width) moves
+      // out through the line's INNER end — the neck wall — into the notch
+      // beside it, with a short leader from that end. Only other chips can push
+      // it on from there; a tight notch may let it overlap the notch walls.
+      let inNotch = false
       if (inside && clashes(boxAt(cx, cy))) {
-        dx = midX < W / 2 ? -1 : 1
-        cx = (dx < 0 ? 0 : W) + dx * (wallW + gap + cw / 2)
+        const innerEnd = [a.lx1, a.lx2].find(x => x > 0.5 && x < W - 0.5)
+        if (innerEnd !== undefined) {
+          dx = innerEnd > midX ? 1 : -1
+          cx = innerEnd + dx * (wallW + gap + cw / 2)
+          ax = innerEnd
+          inNotch = true
+        } else {
+          dx = midX < W / 2 ? -1 : 1
+          cx = (dx < 0 ? 0 : W) + dx * (wallW + gap + cw / 2)
+        }
         moved = true
       }
       // Still clashing: step outward — sideways for vertical lines and moved
@@ -199,13 +211,14 @@ export function InteractiveFloorPlan({
       const sideways = a.axis === 'v' || inside
       const stepX = sideways ? dx * (cw * 0.55 + gap) : 0
       const stepY = sideways ? 0 : dy * (ch + gap)
+      const blocked = (b: Box) => inNotch ? placed.some(p => hit(p, b)) : clashes(b)
       let box = boxAt(cx, cy)
-      for (let i = 0; i < 14 && clashes(box); i++) {
+      for (let i = 0; i < 14 && blocked(box); i++) {
         cx += stepX; cy += stepY
         box = boxAt(cx, cy); moved = true
       }
       placed.push(box)
-      return { key: a.key, label: a.label, txt, cx, cy, cw, ch, isEmpty, ax: midX, ay: midY, moved }
+      return { key: a.key, label: a.label, txt, cx, cy, cw, ch, isEmpty, ax, ay: midY, moved }
     })
     // Room label: middle of the full-width front block, stepped toward the
     // front if a chip landed there.
