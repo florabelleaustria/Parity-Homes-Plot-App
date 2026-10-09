@@ -47,10 +47,9 @@ export const CHAP_ELEMENTS: ChapElement[] = [
   // ── Front elevation ──────────────────────────────────────────────
   { id: 'cornice', label: 'Cornice', elevation: 'front', otherPrefix: 'CORNICE:',
     work: [
-      w('To remain', 'EXISTING CORNICE TO REMAIN'),
-      w('To remain, damaged pieces to be replaced', 'EXISTING CORNICE TO REMAIN. DAMAGED PIECES TO BE REPLACED'),
-      w('To remain and be repainted', 'EXISTING CORNICE TO REMAIN AND BE REPAINTED'),
-      w('New wood cornice', 'NEW WOOD CORNICE'),
+      w('To remain and be cleaned', 'EXISTING CORNICE TO REMAIN AND BE CLEANED'),
+      w('To remain, be cleaned and painted', 'EXISTING CORNICE TO REMAIN, BE CLEANED AND PAINTED'),
+      w('To install a new cornice', 'NEW CORNICE TO BE INSTALLED'),
     ] },
   { id: 'upperWindows', label: 'Upper floor windows', elevation: 'front', otherPrefix: 'UPPER FLOOR WINDOWS:',
     work: [
