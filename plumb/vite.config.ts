@@ -13,8 +13,8 @@ export default defineConfig({
       injectRegister: 'auto',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Parity Site Survey',
-        short_name: 'Parity Survey',
+        name: 'Plot by Parity',
+        short_name: 'Plot',
         description: 'Capture precise on-site measurements for rowhouses and export clean, dimensioned floor plans.',
         theme_color: '#333333',
         background_color: '#F7F3EE',

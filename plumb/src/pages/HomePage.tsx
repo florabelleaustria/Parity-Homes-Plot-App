@@ -122,7 +122,7 @@ export function HomePage() {
         : 'Everything in this backup is already here — nothing to restore.')
     } catch (err) {
       const full = err instanceof DOMException && err.name === 'QuotaExceededError'
-      setBackupMsg(full ? 'Not enough storage on this device to restore this backup.' : 'That file is not a Parity Site Survey backup.')
+      setBackupMsg(full ? 'Not enough storage on this device to restore this backup.' : 'That file is not a Plot backup.')
     }
   }
   const [menuFor, setMenuFor] = useState<Survey | null>(null)

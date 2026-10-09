@@ -5,15 +5,15 @@ interface LogoProps {
   className?: string
   /** Wordmark next to the mark; false shows the mark alone. */
   showText?: boolean
-  /** The small 'Site Survey' label after the wordmark (off in tight headers). */
+  /** The small 'by Parity' label after the wordmark (off in tight headers). */
   sub?: boolean
   /** 'light' flips the ink to cream for charcoal backgrounds. */
   tone?: 'dark' | 'light'
 }
 
 /**
- * Parity Site Survey — the PARITY wordmark (display face, wide tracking) with a
- * small "Site Survey" product label. Without text it falls back to the mark: a
+ * Plot by Parity — the PLOT wordmark (display face, wide tracking) with a small
+ * "by Parity" company label. Without text it falls back to the mark: a
  * forest tile holding a cream rowhouse elevation (cornice line over two windows
  * and a door). `tone="light"` is for charcoal surfaces.
  */
@@ -24,10 +24,10 @@ export function Logo({ size = 32, className, showText = true, sub = true, tone =
   return (
     <div className={cn('flex items-baseline gap-2.5 select-none whitespace-nowrap', className)} style={{ lineHeight: 1 }}>
       <span style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: size * 0.78, letterSpacing: '0.14em', color: ink }}>
-        PARITY
+        PLOT
       </span>
       {sub && <span style={{ fontFamily: 'var(--font-display)', fontWeight: 500, fontSize: Math.max(size * 0.36, 9.5), letterSpacing: '0.16em', color: subInk, textTransform: 'uppercase' }}>
-        Site Survey
+        by Parity
       </span>}
     </div>
   )

@@ -45,7 +45,7 @@ export function LandingPage() {
       <header className="bg-blueprint-dark text-neutral-100 px-6 pt-6 pb-10">
         <div className="max-w-xl mx-auto w-full">
           <div className="flex items-center justify-between">
-            <Logo size={24} tone="light" />
+            <Logo size={32} tone="light" />
             {surveys.length > 0 && (
               <button onClick={goDashboard}
                 className="text-xs font-semibold text-neutral-100/60 hover:text-neutral-100 transition-colors">

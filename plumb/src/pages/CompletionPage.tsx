@@ -30,7 +30,7 @@ function buildEmailBody(survey: Survey): string {
   }
   if (survey.notes) { lines.push(''); lines.push(`Notes: ${survey.notes}`) }
   lines.push('')
-  lines.push('(Tip: export the PDF from Parity Site Survey and attach it to this email.)')
+  lines.push('(Tip: export the PDF from Plot and attach it to this email.)')
   return lines.join('\n')
 }
 
