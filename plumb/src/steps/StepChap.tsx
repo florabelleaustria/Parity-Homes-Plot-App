@@ -129,14 +129,6 @@ function ElementCard({ el, n }: { el: ChapElement; n: number }) {
             other={answers[key('workOther')]} onToggle={toggle('work', !!el.multi)}
             onOther={t => setChapAnswer(key('workOther'), t)} />
         )}
-        {asked && el.extra && workPicks.includes(el.extra.showWhen) && (
-          <label className="flex items-center justify-between gap-3 rounded-lg bg-neutral-50 border border-neutral-200 px-3 py-2 text-sm text-neutral-700">
-            {el.extra.label}
-            <input type="text" inputMode="numeric" placeholder="0" value={answers[key('extra')] ?? ''}
-              onChange={e => setChapAnswer(key('extra'), e.target.value)}
-              className="w-20 text-right border border-neutral-300 rounded-md px-2 py-1 text-sm text-neutral-900 focus:outline-none focus:ring-2 focus:ring-plot-300 focus:border-plot-400 bg-white" />
-          </label>
-        )}
         <SpecNotes notes={elementSpecNotes(answers, el)} />
       </div>
     </section>

@@ -9,7 +9,6 @@
 //   `${id}.material` option | OTHER        (+ `${id}.materialOther` typed)
 //   `${id}.existing` option | OTHER        (+ `${id}.existingOther` typed)
 //   `${id}.work`     option(s) | OTHER     (several joined by MULTI_SEP on multi elements; + `${id}.workOther`)
-//   `${id}.extra`    a number               (elements with `extra`, e.g. step count)
 
 /** Appended to every question; picking it asks the surveyor to type the answer. */
 export const OTHER = 'Other'
@@ -40,7 +39,6 @@ export interface ChapElement {
   multi?: boolean                // several work options can apply (each becomes a note)
   /** Typed "Other" work becomes `${otherPrefix} ${text}` in the spec. */
   otherPrefix: string
-  extra?: { label: string; showWhen: string }   // numeric follow-up when a work option is picked
 }
 
 /**
@@ -122,7 +120,8 @@ export const CHAP_ELEMENTS: ChapElement[] = [
     { label: 'To install new 6-panel metal door', spec: 'NEW 6-PANEL METAL DOOR TO BE INSTALLED' },
     { label: 'To be repaired and painted', spec: 'EXISTING REAR DOOR TO BE REPAIRED AND PAINTED' },
   ] }),
-  el('rearSteps', 'Rear steps', 'rear', 'REAR STEPS', { work: unpainted('Rear steps', 'REAR STEPS'), extra: { label: 'Number of steps', showWhen: 'To install new rear steps' } }),
+  el('rearSteps', 'Rear steps', 'rear', 'REAR STEPS', { work: unpainted('Rear steps', 'REAR STEPS').map(o => o.label.startsWith('To install')
+    ? { ...o, spec: 'NEW {m} REAR STEPS TO BE INSTALLED AS REQUIRED PER REAR ELEVATION' } : o) }),
 ]
 
 export const elevationElements = (elev: Elevation) => CHAP_ELEMENTS.filter(el => el.elevation === elev)
@@ -158,7 +157,6 @@ export function elementSpecNotes(a: Answers, el: ChapElement): string[] {
   if (el.presentNote) return a[`${el.id}.present`] === 'Yes' ? [el.presentNote] : []
   const matPick = a[`${el.id}.material`]
   const mat = (matPick === OTHER ? a[`${el.id}.materialOther`]?.trim() ?? '' : matPick ?? '').toUpperCase()
-  const extra = a[`${el.id}.extra`]?.trim()
   return chapPicks(a, `${el.id}.work`).flatMap(pick => {
     if (pick === OTHER) {
       const typed = a[`${el.id}.workOther`]?.trim()
@@ -166,9 +164,7 @@ export function elementSpecNotes(a: Answers, el: ChapElement): string[] {
     }
     const opt = el.work.find(o => o.label === pick)
     if (!opt) return []
-    let note = opt.spec.replace('{m} ', mat ? `${mat} ` : '').replace(' {m}', mat ? ` ${mat}` : '')
-    if (el.extra && extra && pick === el.extra.showWhen) note += ` (${extra})`
-    return [note]
+    return [opt.spec.replace('{m} ', mat ? `${mat} ` : '').replace(' {m}', mat ? ` ${mat}` : '')]
   })
 }
 
