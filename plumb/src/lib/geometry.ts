@@ -26,7 +26,8 @@ export function pWallMetrics(outline: OutlineDimensions) {
   const N  = Math.max(px(outline.width3),  0)   // "Width 3" = notch height (wing → step-out)
   const L3 = Math.max(px(outline.length3), 0)
   const wWing = W2 > 0 ? W2 : W * 0.62   // rear wing width
-  const wNeck = Math.min(W * 0.34, wWing * 0.6)   // neck width — not measured, drawn to proportion
+  const NW = Math.max(px(outline.neckWidth ?? { ft: 0, in: 0 }), 0)
+  const wNeck = NW > 0 ? NW : Math.min(W * 0.34, wWing * 0.6)   // neck width (to proportion until measured)
   const dWing = L3 > 0 ? L3 : L * 0.28   // rear wing depth (from the rear)
   // Full-width front block depth (from the street). Length 2 wins; otherwise
   // the wing depth + notch height place the step-out (no notch height = the
@@ -132,11 +133,12 @@ export function getShapePoints(
   } else {
     // P-wall (from reference PDF): one side wall (the "spine") runs the full depth
     // rear→street. The REAR is a narrower wing of width W2. From the wing the
-    // boundary steps IN to a neck (width drawn to proportion), then steps OUT to
-    // the full width W at depth L2, which continues to the street.
+    // boundary steps IN to a neck, then steps OUT to the full width W at depth
+    // L2, which continues to the street.
     //   W  = total width (front)        L  = total depth (spine wall)
     //   W2 = rear wing width            L3 = rear wing depth
     //   W3 = notch height (wing → step-out)   L2 = full-width FRONT BLOCK depth
+    //   neckWidth = spine wall → neck wall
     const { wWing, wNeck, dWing, dFull } = pWallMetrics(outline)
 
     if (!mirrored) {
@@ -282,7 +284,7 @@ export function getDimAnnotations(
 
   if (layout === 'p-wall') {
     // Same metric fallbacks as the shape itself, so labels track the drawing.
-    const { wWing, dWing, dFull } = pWallMetrics(outline)
+    const { wWing, wNeck, dWing, dFull } = pWallMetrics(outline)
     const mx = (x: number) => mirrored ? W - x : x   // mirror helper
     const wingRightSign = mirrored ? -1 : 1
 
@@ -300,6 +302,14 @@ export function getDimAnnotations(
       lx1: mx(wWing) + wingRightSign * P * 0.4, ly1: 0,
       lx2: mx(wWing) + wingRightSign * P * 0.4, ly2: dWing,
       axis: 'v',
+    })
+    // neckWidth — across the neck, spine wall to neck wall (horizontal, in the
+    // middle of the neck band)
+    anns.push({
+      key: 'neckWidth', label: ftInLabel(outline.neckWidth ?? { ft: 0, in: 0 }),
+      svgX: mx(wNeck / 2), svgY: (dWing + dFull) / 2,
+      lx1: mx(0), ly1: (dWing + dFull) / 2, lx2: mx(wNeck), ly2: (dWing + dFull) / 2,
+      axis: 'h',
     })
     // width3 — notch height: from the wing's bottom down to the step-out,
     // chained directly above length2 on the full-width side

@@ -19,7 +19,7 @@ const FIELD_NAME: Record<string, string> = {
   width: 'Width', length: 'Length',
   width2: 'Width 2', length2: 'Length 2',
   width3: 'Width 3', length3: 'Length 3',
-  rearWidth: 'Rear width', sideLength: 'Side length',
+  rearWidth: 'Rear width', sideLength: 'Side length', neckWidth: 'Neck width',
 }
 
 function wallLabel(side: WallSide): string {

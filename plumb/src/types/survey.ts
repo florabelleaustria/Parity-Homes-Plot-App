@@ -47,6 +47,9 @@ export interface OutlineDimensions {
   // with the main fields: width = width2 + rearWidth, length = length2 + sideLength.
   rearWidth?: FtIn    // rear wall beside the notch
   sideLength?: FtIn   // side wall from the notch down to the front
+  // P-wall: width of the neck between the rear wing and the full-width block
+  // (spine wall to the neck wall). Width 3 is the notch height beside it.
+  neckWidth?: FtIn
 }
 
 // ── Opening dimensions (measured door/window sizes) ────────────────
