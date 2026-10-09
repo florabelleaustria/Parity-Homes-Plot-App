@@ -64,7 +64,12 @@ const el = (id: string, label: string, elevation: Elevation, noun: string, rest:
 // Ordered as the callouts read on the drawings: top of the building down.
 export const CHAP_ELEMENTS: ChapElement[] = [
   // ── Front elevation ──────────────────────────────────────────────
-  el('cornice', 'Cornice', 'front', 'CORNICE'),
+  el('cornice', 'Cornice', 'front', 'CORNICE', { work: [
+    { label: 'To remain and be cleaned', spec: 'EXISTING CORNICE TO REMAIN AND BE CLEANED' },
+    { label: 'To remain and be cleaned, damaged pieces to be replaced', spec: 'EXISTING CORNICE TO REMAIN AND BE CLEANED. DAMAGED PIECES TO BE REPLACED' },
+    { label: 'To remain, be cleaned and painted', spec: 'EXISTING CORNICE TO REMAIN, BE CLEANED AND PAINTED' },
+    { label: 'To install new cornice', spec: 'NEW CORNICE TO BE INSTALLED' },
+  ] }),
   el('lintels', 'Window lintels', 'front', 'LINTELS', { material: ['Brick', 'White marble', 'Formstone', 'Concrete'] }),
   el('sills', 'Window sills', 'front', 'WINDOW SILLS', { material: ['White marble', 'Concrete', 'Brick', 'Formstone'] }),
   el('facade', 'Facade', 'front', 'FACADE', { multi: true, material: ['Brick', 'Formstone'], existing: WALL_CONDITION }),
