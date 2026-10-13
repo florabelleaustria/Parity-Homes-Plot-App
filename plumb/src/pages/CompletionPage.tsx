@@ -2,12 +2,13 @@ import { useEffect } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { Logo } from '@/components/Logo'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
-import { Home, FileDown, Pencil, Mail, FileSpreadsheet, Eye, Download } from 'lucide-react'
+import { Home, FileDown, Pencil, Mail, FileSpreadsheet, Eye, Download, DraftingCompass } from 'lucide-react'
 import { downloadBackup } from '@/lib/backup'
 import { floorKeysFor, floorData, FLOOR_LABEL, ftInLabel } from '@/types/survey'
 import type { Survey } from '@/types/survey'
 import { surveySections } from '@/lib/sections'
 import { exportExcel } from '@/lib/measure'
+import { exportDxf } from '@/lib/dxf'
 import { mapsUrl } from '@/lib/maps'
 
 // Plain-text survey summary for the email body (no backend — mailto only).
@@ -145,6 +146,11 @@ export function CompletionPage() {
                 onClick={() => survey && exportExcel(survey)}
                 className="flex-1 flex items-center justify-center gap-1.5 border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 py-2.5 rounded-xl text-sm font-semibold transition-colors">
                 <FileSpreadsheet size={15} /> Excel
+              </button>
+              <button
+                onClick={() => survey && exportDxf(survey)}
+                className="flex-1 flex items-center justify-center gap-1.5 border border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 py-2.5 rounded-xl text-sm font-semibold transition-colors">
+                <DraftingCompass size={15} /> CAD
               </button>
               <button
                 onClick={emailSurvey}

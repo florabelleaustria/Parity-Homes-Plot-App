@@ -4,10 +4,11 @@ import { Logo } from '@/components/Logo'
 import { MiniPlanSVG } from '@/components/MiniPlanSVG'
 import {
   Plus, Trash2, MapPin, Calendar, MoreVertical, Pencil, Eye, FilePenLine, X, ChevronLeft,
-  CheckCircle2, Circle, ListChecks, LifeBuoy, Download, Upload, FileDown, FileSpreadsheet, Share2,
+  CheckCircle2, Circle, ListChecks, LifeBuoy, Download, Upload, FileDown, FileSpreadsheet, Share2, DraftingCompass,
 } from 'lucide-react'
 import { surveySections, isFinished } from '@/lib/sections'
 import { exportExcel } from '@/lib/measure'
+import { exportDxf } from '@/lib/dxf'
 import { mapsUrl } from '@/lib/maps'
 import { downloadBackup, parseBackup } from '@/lib/backup'
 import type { Survey } from '@/types/survey'
@@ -340,6 +341,8 @@ export function HomePage() {
                 onClick={() => { const s = exportFor; setExportFor(null); exportPdf(s.id) }} />
               <SheetAction icon={FileSpreadsheet} label="Excel spreadsheet" sub="All measurements, one sheet per section"
                 onClick={() => { const s = exportFor; setExportFor(null); exportExcel(s) }} />
+              <SheetAction icon={DraftingCompass} label="CAD drawing (.dxf)" sub="Floor plans with wall lengths — opens in AutoCAD, save as .dwg there"
+                onClick={() => { const s = exportFor; setExportFor(null); exportDxf(s) }} />
               <SheetAction icon={Download} label="Backup file" sub="Recovery copy of this project"
                 onClick={() => { const s = exportFor; setExportFor(null); downloadBackup([s], s.address) }} />
             </div>
