@@ -4,13 +4,14 @@ import { Logo } from '@/components/Logo'
 import { MiniPlanSVG } from '@/components/MiniPlanSVG'
 import {
   Plus, Trash2, MapPin, Calendar, MoreVertical, Pencil, Eye, FilePenLine, X, ChevronLeft,
-  CheckCircle2, Circle, ListChecks, LifeBuoy, Download, Upload, FileDown, FileSpreadsheet, Share2, DraftingCompass,
+  CheckCircle2, Circle, ListChecks, LifeBuoy, Download, Upload, FileDown, FileSpreadsheet, Share2, DraftingCompass, RotateCcw, ChevronRight,
 } from 'lucide-react'
 import { surveySections, isFinished } from '@/lib/sections'
 import { exportExcel } from '@/lib/measure'
 import { exportDxf } from '@/lib/dxf'
 import { mapsUrl } from '@/lib/maps'
 import { downloadBackup, parseBackup } from '@/lib/backup'
+import { TRASH_DAYS, trashDaysLeft } from '@/lib/storage'
 import type { Survey } from '@/types/survey'
 
 function formatDate(iso: string) {
@@ -105,7 +106,10 @@ function SheetAction({ icon: Icon, label, sub, onClick, danger }: {
 }
 
 export function HomePage() {
-  const { surveys, newSurvey, openSurvey, viewSurvey, editSurveyAt, exportPdf, renameSurvey, removeSurvey, removeSurveys, restoreSurveys, goLanding } = useSurveyStore()
+  const { surveys, newSurvey, openSurvey, viewSurvey, editSurveyAt, exportPdf, renameSurvey, removeSurvey, removeSurveys, restoreSurveys, goLanding,
+    trash, restoreFromTrash, deleteForever } = useSurveyStore()
+  const [binOpen, setBinOpen] = useState(false)
+  const noRoom = () => alert('Not enough storage on this device — download a backup first, then try again.')
   const [editFor, setEditFor] = useState<Survey | null>(null)
   const [exportFor, setExportFor] = useState<Survey | null>(null)
   const [backupOpen, setBackupOpen] = useState(false)
@@ -149,8 +153,8 @@ export function HomePage() {
   const deleteSelected = () => {
     const n = selected.size
     if (n === 0) return
-    if (confirm(`Delete ${n} project${n > 1 ? 's' : ''}? This cannot be undone.`)) {
-      removeSurveys([...selected])
+    if (confirm(`Delete ${n} project${n > 1 ? 's' : ''}? ${n > 1 ? 'They stay' : 'It stays'} in Recently deleted for ${TRASH_DAYS} days.`)) {
+      if (!removeSurveys([...selected])) return noRoom()
       exitSelect()
     }
   }
@@ -250,6 +254,16 @@ export function HomePage() {
             ))}
           </div>
         )}
+
+        {trash.length > 0 && !selectMode && (
+          <button onClick={() => setBinOpen(true)}
+            className="mt-5 w-full flex items-center gap-2.5 px-3.5 py-3 rounded-2xl border border-dashed border-neutral-300 text-neutral-600 hover:bg-white/70 hover:border-neutral-400 transition-colors">
+            <Trash2 size={16} className="text-neutral-400" />
+            <span className="flex-1 text-left text-sm font-semibold">Recently deleted</span>
+            <span className="text-xs font-medium text-neutral-400">{trash.length}</span>
+            <ChevronRight size={16} className="text-neutral-400" />
+          </button>
+        )}
       </main>
 
       {/* Batch-delete bar (selection mode) */}
@@ -291,8 +305,8 @@ export function HomePage() {
               <SheetAction icon={Pencil} label="Rename" sub="Change the address" onClick={() => startRename(menuFor)} />
               <SheetAction icon={Download} label="Download backup" sub="Save a recovery file of this project" onClick={() => { const s = menuFor; setMenuFor(null); downloadBackup([s], s.address) }} />
               <div className="my-1.5 h-px bg-neutral-100" />
-              <SheetAction icon={Trash2} label="Delete project" sub="Permanently remove" danger
-                onClick={() => { const s = menuFor; setMenuFor(null); if (confirm('Delete this project? This cannot be undone.')) removeSurvey(s.id) }} />
+              <SheetAction icon={Trash2} label="Delete project" sub={`Kept in Recently deleted for ${TRASH_DAYS} days`} danger
+                onClick={() => { const s = menuFor; setMenuFor(null); if (confirm(`Delete this project? It stays in Recently deleted for ${TRASH_DAYS} days.`) && !removeSurvey(s.id)) noRoom() }} />
             </div>
           </div>
         </>
@@ -368,8 +382,68 @@ export function HomePage() {
                 onClick={() => { if (surveys.length) downloadBackup(surveys) }} />
               <SheetAction icon={Upload} label="Restore from backup file" sub="Bring projects back from a .json backup"
                 onClick={() => restoreRef.current?.click()} />
+              {trash.length > 0 && (
+                <SheetAction icon={Trash2} label="Recently deleted" sub={`${trash.length} project${trash.length === 1 ? '' : 's'} — restore within ${TRASH_DAYS} days`}
+                  onClick={() => { setBackupOpen(false); setBinOpen(true) }} />
+              )}
               <input ref={restoreRef} type="file" accept="application/json,.json" className="hidden" onChange={onRestoreFile} />
               {backupMsg && <p className="mt-2 px-3 text-sm font-medium text-plot-700">{backupMsg}</p>}
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Recently deleted (bin) */}
+      {binOpen && (
+        <>
+          <div className="fixed inset-0 z-40 bg-black/30 animate-fade" onClick={() => setBinOpen(false)} />
+          <div className="fixed bottom-0 left-0 right-0 z-50 animate-rise">
+            <div className="max-w-xl mx-auto bg-white rounded-t-3xl shadow-lift border-t border-neutral-200 p-4 pb-6 max-h-[85vh] flex flex-col">
+              <div className="flex items-start justify-between gap-3 px-1 pb-3 mb-1 border-b border-neutral-100">
+                <div className="min-w-0">
+                  <h3 className="text-base font-bold text-neutral-900">Recently deleted</h3>
+                  <p className="text-xs text-neutral-400 mt-0.5">Projects are removed for good {TRASH_DAYS} days after they were deleted.</p>
+                </div>
+                <div className="flex items-center gap-1 flex-shrink-0">
+                  {trash.length > 0 && (
+                    <button onClick={() => { if (confirm(`Permanently delete all ${trash.length} project${trash.length === 1 ? '' : 's'} in Recently deleted? This cannot be undone.`)) deleteForever(trash.map(t => t.survey.id)) }}
+                      className="text-xs font-semibold text-red-600 hover:bg-red-50 px-2.5 py-1.5 rounded-lg transition-colors">
+                      Empty
+                    </button>
+                  )}
+                  <button onClick={() => setBinOpen(false)} className="text-neutral-400 hover:text-neutral-700 p-1"><X size={18} /></button>
+                </div>
+              </div>
+              {trash.length === 0 ? (
+                <p className="py-8 text-center text-sm text-neutral-400">Nothing here.</p>
+              ) : (
+                <div className="overflow-y-auto -mx-1 px-1">
+                  {trash.map(t => {
+                    const days = trashDaysLeft(t)
+                    return (
+                      <div key={t.survey.id} className="flex items-center gap-3 py-2.5 border-b border-neutral-100 last:border-0">
+                        <div className="w-11 h-11 flex-shrink-0 bg-neutral-50 rounded-lg flex items-center justify-center p-1.5 border border-neutral-100">
+                          <MiniPlanSVG layout={t.survey.layout} mirrored={t.survey.mirrored} outline={t.survey.outline} className="w-full h-full" />
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <div className="text-sm font-bold text-neutral-900 truncate">{t.survey.address || 'Untitled property'}</div>
+                          <div className={`text-xs ${days <= 3 ? 'text-red-500' : 'text-neutral-400'}`}>
+                            {days} day{days === 1 ? '' : 's'} left
+                          </div>
+                        </div>
+                        <button onClick={() => { if (!restoreFromTrash([t.survey.id])) noRoom() }}
+                          className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-plot-200 bg-plot-50 text-plot-700 hover:bg-plot-100 text-xs font-semibold transition-colors">
+                          <RotateCcw size={13} /> Restore
+                        </button>
+                        <button onClick={() => { if (confirm('Permanently delete this project? This cannot be undone.')) deleteForever([t.survey.id]) }}
+                          className="p-2 rounded-lg text-neutral-400 hover:text-red-600 hover:bg-red-50 transition-colors" aria-label="Delete forever">
+                          <Trash2 size={15} />
+                        </button>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </div>
           </div>
         </>

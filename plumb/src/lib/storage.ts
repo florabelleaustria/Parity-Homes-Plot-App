@@ -33,8 +33,38 @@ export function saveSurvey(survey: Survey, surveys: Survey[]): Survey[] {
   return next
 }
 
-export function deleteSurvey(id: string, surveys: Survey[]): Survey[] {
-  const next = surveys.filter(s => s.id !== id)
-  saveSurveys(next)
-  return next
+// ── Recently deleted ──
+// Deleting a project moves it here; it can be restored for TRASH_DAYS, then
+// it is purged the next time the app loads.
+const TRASH_KEY = 'plumb_trash_v1'
+export const TRASH_DAYS = 30
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export interface TrashedSurvey {
+  survey: Survey
+  deletedAt: string
+}
+
+/** Whole days left before a trashed project is purged (at least 1 while it's still kept). */
+export function trashDaysLeft(t: TrashedSurvey, now = Date.now()): number {
+  return Math.max(1, Math.ceil((Date.parse(t.deletedAt) + TRASH_DAYS * DAY_MS - now) / DAY_MS))
+}
+
+export function saveTrash(trash: TrashedSurvey[]): void {
+  localStorage.setItem(TRASH_KEY, JSON.stringify(trash))
+}
+
+/** Loads the bin, dropping anything past TRASH_DAYS (and saving the purge). */
+export function loadTrash(): TrashedSurvey[] {
+  try {
+    const raw = localStorage.getItem(TRASH_KEY)
+    if (!raw) return []
+    const parsed = JSON.parse(raw) as TrashedSurvey[]
+    const cutoff = Date.now() - TRASH_DAYS * DAY_MS
+    const kept = parsed.filter(t => t?.survey?.id && Date.parse(t.deletedAt) > cutoff)
+    if (kept.length !== parsed.length) saveTrash(kept)
+    return kept
+  } catch {
+    return []
+  }
 }

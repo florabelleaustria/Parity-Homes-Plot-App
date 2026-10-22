@@ -7,7 +7,8 @@ import type {
   TransomKey, OpeningDim, BasementType, HeightMode,
 } from '@/types/survey'
 import { createSurvey, ftInToInches, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultBasementWindow, defaultTransomDim } from '@/types/survey'
-import { loadSurveys, saveSurvey, deleteSurvey } from '@/lib/storage'
+import { loadSurveys, saveSurvey, saveSurveys, loadTrash, saveTrash } from '@/lib/storage'
+import type { TrashedSurvey } from '@/lib/storage'
 import { resolveLWallOutline } from '@/lib/geometry'
 import { buildAllFloorOpenings, frontVestibule, openingDimsOf, upperWindowDimsFor } from '@/lib/openingPresets'
 
@@ -68,6 +69,8 @@ function regenRear(survey: Survey, side: OpeningSide, dims: OpeningDims): Survey
 
 interface SurveyStore {
   surveys: Survey[]
+  /** Recently deleted projects, kept for TRASH_DAYS. */
+  trash: TrashedSurvey[]
   activeSurveyId: string | null
   activeFloor: FloorKey
   activeStep: number
@@ -85,8 +88,11 @@ interface SurveyStore {
   editSurveyAt: (id: string, floor: FloorKey, step: number) => void
   viewSurvey: (id: string) => void
   renameSurvey: (id: string, address: string) => void
-  removeSurvey: (id: string) => void
-  removeSurveys: (ids: string[]) => void
+  /** Move projects to Recently deleted. False if the device had no room to keep them. */
+  removeSurvey: (id: string) => boolean
+  removeSurveys: (ids: string[]) => boolean
+  restoreFromTrash: (ids: string[]) => boolean
+  deleteForever: (ids: string[]) => void
   restoreSurveys: (list: Survey[]) => { added: number; skipped: number }
   setStep: (step: number) => void
   setFloor: (floor: FloorKey) => void
@@ -211,6 +217,7 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
         }])
       ) as typeof s.interiorFeatures,
     })),
+    trash: loadTrash(),
     activeSurveyId: null,
     activeFloor: 'f1',
     activeStep: 1,
@@ -245,9 +252,9 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     },
 
     removeSurvey: (id) => {
-      const surveys = deleteSurvey(id, get().surveys)
-      const activeSurveyId = get().activeSurveyId === id ? null : get().activeSurveyId
-      set({ surveys, activeSurveyId, page: activeSurveyId ? 'survey' : 'dashboard' })
+      if (!get().removeSurveys([id])) return false
+      set({ page: get().activeSurveyId ? 'survey' : 'dashboard' })
+      return true
     },
 
     // Restore from a backup file. A survey still present unchanged is skipped;
@@ -269,12 +276,44 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       return { added, skipped }
     },
 
+    // Deleting moves projects to the bin. The project list is saved first so
+    // the space it frees is there for the bin; if the bin still won't fit,
+    // nothing is deleted.
     removeSurveys: (ids) => {
+      const st = get()
       const drop = new Set(ids)
-      let surveys = get().surveys
-      for (const id of ids) surveys = deleteSurvey(id, surveys)
-      const activeSurveyId = get().activeSurveyId && drop.has(get().activeSurveyId!) ? null : get().activeSurveyId
-      set({ surveys, activeSurveyId })
+      const deletedAt = new Date().toISOString()
+      const surveys = st.surveys.filter(s => !drop.has(s.id))
+      const trash = [...st.surveys.filter(s => drop.has(s.id)).map(survey => ({ survey, deletedAt })), ...st.trash]
+      saveSurveys(surveys)
+      try { saveTrash(trash) } catch { saveSurveys(st.surveys); return false }
+      const activeSurveyId = st.activeSurveyId && drop.has(st.activeSurveyId) ? null : st.activeSurveyId
+      set({ surveys, trash, activeSurveyId })
+      return true
+    },
+
+    // A restored project keeps its id unless a backup restore has since
+    // brought the same project back — then it returns as a separate copy.
+    restoreFromTrash: (ids) => {
+      const st = get()
+      const pick = new Set(ids)
+      const trash = st.trash.filter(t => !pick.has(t.survey.id))
+      let surveys = st.surveys
+      for (const { survey } of st.trash.filter(t => pick.has(t.survey.id))) {
+        const s = surveys.some(e => e.id === survey.id) ? { ...survey, id: uid() } : survey
+        surveys = [s, ...surveys]
+      }
+      saveTrash(trash)
+      try { saveSurveys(surveys) } catch { saveTrash(st.trash); return false }
+      set({ surveys, trash })
+      return true
+    },
+
+    deleteForever: (ids) => {
+      const drop = new Set(ids)
+      const trash = get().trash.filter(t => !drop.has(t.survey.id))
+      saveTrash(trash)
+      set({ trash })
     },
 
     setStep: (step) => set({ activeStep: step }),
