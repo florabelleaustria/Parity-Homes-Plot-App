@@ -174,6 +174,15 @@ export function Step10Partitions() {
     setSelId('__last__')
   }
 
+  // The button: a wall-to-wall wall at the first open spot down the plan.
+  const placeWall = () => {
+    const g = geomRef.current; if (!g) return
+    const taken = partitions.filter(p => p.orientation === 'h').map(p => p.yPct * g.H)
+    const y = [0.5, 0.33, 0.67, 0.2, 0.8, 0.42, 0.58].map(f => snapG(f * g.H))
+      .find(y => taken.every(t => Math.abs(t - y) > 18)) ?? snapG(g.H / 2)
+    handlePlanClick(g.W / 2, y, g.W, g.H)
+  }
+
   // Quarter turn about its centre: a wall-to-wall wall stays wall to wall
   // the other way; a partial wall keeps its length (fitted to the room).
   const rotate = (p: PartitionData) => {
@@ -227,13 +236,18 @@ export function Step10Partitions() {
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Interior Partitions</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          Tap the plan where a wall is — it's drawn wall to wall. Tap Rotate to turn it, change its length if it's shorter, or drag it to move it.
+          Tap Place an interior wall (or tap the plan where the wall is) — it's drawn wall to wall. Tap Rotate to turn it, change its length if it's shorter, or drag it into place.
         </p>
         <button onClick={() => setPhase('question')}
           className="self-start text-xs text-neutral-400 underline mt-0.5">
           Change answer
         </button>
       </div>
+
+      <button onClick={placeWall}
+        className="flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-plot-500 hover:bg-plot-600 text-white text-sm font-semibold transition-colors active:scale-[0.98]">
+        <Plus size={16} /> Place an interior wall
+      </button>
 
       {/* Plan — tap to add a wall; tap a wall to pick it, drag to move it */}
       <FloorPlanSVG fd={fd} onPlanClick={handlePlanClick}

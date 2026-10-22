@@ -6,7 +6,7 @@ import type {
   OpeningDims, SideOpeningItem, BasementRearDoor, BasementWindowDim, TransomFlags, ThirdFloorFootprint,
   TransomKey, OpeningDim, BasementType, HeightMode,
 } from '@/types/survey'
-import { createSurvey, ftInToInches, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultBasementWindow, defaultTransomDim } from '@/types/survey'
+import { createSurvey, sideItemsFor, ftInToInches, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultBasementWindow, defaultTransomDim } from '@/types/survey'
 import { loadSurveys, saveSurvey, saveSurveys, loadTrash, saveTrash } from '@/lib/storage'
 import type { TrashedSurvey } from '@/lib/storage'
 import { resolveLWallOutline } from '@/lib/geometry'
@@ -25,7 +25,7 @@ function regenAll(survey: Survey, dims: OpeningDims): Survey {
  * survive a rebuild. Tapped side openings keep their own ids.
  */
 function keepOpeningIds(survey: Survey, next: Record<FloorKey, Opening[]>): Record<FloorKey, Opening[]> {
-  const sideIds = new Set((survey.sideOpeningItems ?? []).map(it => it.id))
+  const sideIds = new Set((Object.keys(next) as FloorKey[]).flatMap(k => sideItemsFor(survey, k).map(it => it.id)))
   const along = (list: Opening[], wall: string) => list
     .filter(o => o.wall === wall)
     .sort((a, b) => ftInToInches(a.offsetFromEdge) - ftInToInches(b.offsetFromEdge))
@@ -354,14 +354,22 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       return { ...s, rebuildWalls: cur.includes(side) ? cur.filter(w => w !== side) : [...cur, side] }
     }),
 
-    // Keeping side openings starts an empty tap-to-place list — nothing is
-    // drawn until the surveyor places it.
-    setSideOpenings: (keep) => mutate(s => regenAll({
-      ...s, sideOpenings: keep,
-      sideOpeningItems: keep ? (s.sideOpeningItems ?? []) : s.sideOpeningItems,
-    }, openingDimsOf(s))),
+    // Side openings are per floor (the 1st floor keeps its original fields).
+    // Keeping them starts an empty tap-to-place list — nothing is drawn until
+    // the surveyor places it.
+    setSideOpenings: (keep) => {
+      const floor = get().activeFloor
+      mutate(s => regenAll(floor === 'f1'
+        ? { ...s, sideOpenings: keep }
+        : { ...s, floorSideOpenings: { ...s.floorSideOpenings, [floor]: keep } }, openingDimsOf(s)))
+    },
 
-    setSideOpeningItems: (items) => mutate(s => regenAll({ ...s, sideOpeningItems: items }, openingDimsOf(s))),
+    setSideOpeningItems: (items) => {
+      const floor = get().activeFloor
+      mutate(s => regenAll(floor === 'f1'
+        ? { ...s, sideOpeningItems: items }
+        : { ...s, floorSideOpeningItems: { ...s.floorSideOpeningItems, [floor]: items } }, openingDimsOf(s)))
+    },
 
     setBasementRearWindows: (keep) => mutate(s => regenAll({ ...s, basementRearWindows: keep }, openingDimsOf(s))),
     setBasementFrontDoor: (width) => mutate(s => regenAll({ ...s, basementFrontDoor: width }, openingDimsOf(s))),

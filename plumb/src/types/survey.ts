@@ -297,6 +297,10 @@ export interface Survey {
   // Side openings tapped onto the bump-out's side walls, in order along each
   // wall. Once set (even empty) these replace the legacy two auto windows.
   sideOpeningItems?: SideOpeningItem[]
+  // 2nd / 3rd floor side openings — asked on each floor, never carried up from
+  // the 1st (the 1st floor uses sideOpenings / sideOpeningItems above).
+  floorSideOpenings?: Partial<Record<FloorKey, boolean>>
+  floorSideOpeningItems?: Partial<Record<FloorKey, SideOpeningItem[]>>
   basementRearWindows?: boolean       // two rear windows on the basement (aligned to F1)
   basementFrontDoor?: FtIn            // front door (its width); replaces the middle front window
   basementFrontDoorHeight?: FtIn      // front door height (English basement)
@@ -410,6 +414,16 @@ export function flatRoofGhost(survey: Survey): FloorData['ghost'] {
 /** True when the 3rd floor is configured as a flat (rectangular) footprint. */
 export function isFlatThirdFloor(survey: Survey, key: FloorKey): boolean {
   return key === 'f3' && survey.thirdFloorFootprint === 'flat'
+}
+
+/** This floor's side-openings answer (undefined = not asked yet). */
+export function sideOpeningsAnswer(survey: Survey, key: FloorKey): boolean | undefined {
+  return key === 'f1' ? survey.sideOpenings : survey.floorSideOpenings?.[key]
+}
+
+/** The side openings placed on this floor. */
+export function sideItemsFor(survey: Survey, key: FloorKey): SideOpeningItem[] {
+  return (key === 'f1' ? survey.sideOpeningItems : survey.floorSideOpeningItems?.[key]) ?? []
 }
 
 export function floorData(survey: Survey, key: FloorKey): FloorData {

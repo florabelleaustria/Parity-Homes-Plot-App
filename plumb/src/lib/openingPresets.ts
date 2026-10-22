@@ -1,6 +1,6 @@
 import { uid } from '@/lib/utils'
 import type { Opening, OpeningSide, OpeningDims, OpeningDim, Survey, VestibuleData, FloorData, FloorKey, SideOpeningItem, WallSide } from '@/types/survey'
-import { ftInToInches, inchesToFtIn, defaultOpeningDims, defaultBasementWindow, floorKeysFor, windowSillIn, floorData } from '@/types/survey'
+import { ftInToInches, inchesToFtIn, defaultOpeningDims, defaultBasementWindow, floorKeysFor, windowSillIn, floorData, sideOpeningsAnswer, sideItemsFor } from '@/types/survey'
 import { getShapePoints } from '@/lib/geometry'
 import { buildWalls, type WallSeg } from '@/lib/planUtils'
 
@@ -244,13 +244,12 @@ function evenSpaced(windows: Opening[], wallLen: number): Opening[] {
 }
 
 /**
- * Upper-floor windows (F2/F3): the F1 openings carried up as windows, but with
- * the front and rear walls re-spaced to equal gaps (the side/step-wall windows
- * keep their configured spacing). `includeSide` carries the bump-out side
- * windows up to the 2nd floor only.
+ * Upper-floor windows (F2/F3): the F1 front/rear openings carried up as
+ * windows, re-spaced to equal gaps (the step-wall window keeps its spacing).
+ * Side openings aren't carried up — each floor places its own.
  */
 function upperFloorOpenings(
-  f1Front: Opening[], f1Rear: Opening[], f1Side: Opening[], walls: WallSeg[], includeSide: boolean,
+  f1Front: Opening[], f1Rear: Opening[], walls: WallSeg[],
   win: { front: OpeningDim; rear: OpeningDim },
 ): Opening[] {
   const frontLen = walls.find(w => w.side === 'front')?.len
@@ -265,7 +264,7 @@ function upperFloorOpenings(
   const rearStep = rearWins.filter(o => o.wall !== 'rear')   // indent (step-wall) window — leave it
   const rear = rearLen ? [...evenSpaced(rearMain, rearLen), ...rearStep] : rearWins
 
-  return includeSide ? [...front, ...rear, ...toWindows(f1Side)] : [...front, ...rear]
+  return [...front, ...rear]
 }
 
 /**
@@ -289,9 +288,14 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
   const rearSet  = survey.rearDoorSet  ?? (survey.openings?.f1 ?? []).some(o => o.wall === 'rear')
   const f1Front = frontSet ? frontOpenings(W, frontSide, true, dims, vestW) : []
   const f1Rear  = rearSet ? rearOpenings(geom, rearSide, true, dims) : []
-  // Side openings are only what the surveyor tapped onto the side walls —
-  // none are drawn by default.
-  const f1Side  = survey.sideOpenings ? sideItemOpenings(geom, survey.sideOpeningItems ?? []) : []
+  // Side openings are only what the surveyor tapped onto each floor's side
+  // walls — none are drawn by default, and none carry up between floors.
+  const sideOf = (key: FloorKey) => {
+    if (!sideOpeningsAnswer(survey, key)) return []
+    const fd = floorData(survey, key)
+    return sideItemOpenings(fd, sideItemsFor(survey, key))
+  }
+  const f1Side  = sideOf('f1')
   // Basement only mirrors the two front windows (never the front door position);
   // optionally two rear windows aligned to the F1 rear openings.
   // Basement front mirrors F1's front layout — an English basement keeps the
@@ -307,46 +311,18 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
   for (const key of floorKeysFor(survey)) {
     if (key === 'f1')            result[key] = [...f1Front, ...f1Rear, ...f1Side]
     else if (key === 'basement') result[key] = basementOps
-    // Side openings sit on the rear bump-out (a 2-storey ell) — carry them to
-    // the 2nd floor only, not the 3rd.
-    else if (key === 'f2')       result[key] = upperFloorOpenings(f1Front, f1Rear, f1Side, walls, true, upperWindowDimsFor(survey, 'f2'))
+    else if (key === 'f2')       result[key] = [...upperFloorOpenings(f1Front, f1Rear, walls, upperWindowDimsFor(survey, 'f2')), ...sideOf('f2')]
     else if (survey.thirdFloorFootprint === 'flat') {
       // Flat 3rd floor: a plain full-width rectangle. The front windows carry up,
       // and the rear gets the same windows aligned directly opposite the front.
       const win = upperWindowDimsFor(survey, 'f3')
       const flatFront = evenSpaced(toWindows(f1Front).map(o => sized(o, win.front)), W)
       const flatRear  = flatFront.map(o => sized({ ...o, id: mkId(), wall: 'rear' as const }, win.rear))
-      result[key] = [...flatFront, ...flatRear, ...fullSideWindows(f1Side, walls, survey)]
+      result[key] = [...flatFront, ...flatRear, ...sideOf('f3')]
     }
-    else result[key] = [...upperFloorOpenings(f1Front, f1Rear, f1Side, walls, false, upperWindowDimsFor(survey, 'f3')),
-      ...fullSideWindows(f1Side, walls, survey)]
+    else result[key] = [...upperFloorOpenings(f1Front, f1Rear, walls, upperWindowDimsFor(survey, 'f3')), ...sideOf('f3')]
   }
   return result
-}
-
-/**
- * Windows on a full left / right side wall (end of row, detached) go up the
- * whole height, so the 3rd floor gets them too — moved onto that floor's own
- * side wall (a flat 3rd floor's is shorter, and starts behind the bump-out),
- * dropping any that fall past its end.
- */
-function fullSideWindows(f1Side: Opening[], f1Walls: WallSeg[], survey: Survey): Opening[] {
-  const full = f1Side.filter(o => o.wall === 'left' || o.wall === 'right')
-  if (!full.length) return []
-  const f3 = floorData(survey, 'f3')
-  const f3Walls = buildWalls(getShapePoints(f3.layout, f3.mirrored, f3.outline))
-  // A flat 3rd floor is drawn with y=0 at its own rear wall (the bump-out cut off).
-  const shiftY = f3.ghost ? getShapePoints(survey.layout, survey.mirrored, survey.outline).height - getShapePoints(f3.layout, f3.mirrored, f3.outline).height : 0
-  return toWindows(full).flatMap(o => {
-    const a = f1Walls.find(w => w.side === o.wall), b = f3Walls.find(w => w.side === o.wall)
-    if (!a || !b) return []
-    const w = ftInToInches(o.width)
-    const mid = ftInToInches(o.offsetFromEdge) + w / 2
-    const x = a.x1 + a.ux * mid, y = a.y1 + a.uy * mid - shiftY
-    const t = (x - b.x1) * b.ux + (y - b.y1) * b.uy
-    if (t - w / 2 < 0 || t + w / 2 > b.len) return []
-    return [{ ...o, offsetFromEdge: toFI(t - w / 2) }]
-  })
 }
 
 /**

@@ -63,7 +63,7 @@ const rearWallWork = (noun: string): ChapWork[] => [
 ]
 
 /** Existing-condition options — walls get their own. */
-const CONDITION = ['Good condition', 'Damaged', 'Missing']
+const CONDITION = ['Good condition', 'Damaged — repairable', 'Damaged — beyond repair', 'Missing']
 const WALL_CONDITION = ['Good condition', 'Deteriorated mortar joints', 'Cracked or damaged', 'Collapsed or structurally unsound']
 
 /** One element whose label, callout noun and "Other" prefix all follow from `label`/`noun`. */
@@ -79,19 +79,22 @@ export const CHAP_ELEMENTS: ChapElement[] = [
     { label: 'To remain, be cleaned and painted', spec: 'EXISTING CORNICE TO REMAIN, BE CLEANED AND PAINTED' },
     { label: 'To install new cornice', spec: 'NEW CORNICE TO BE INSTALLED' },
   ] }),
-  el('lintels', 'Window lintels', 'front', 'LINTELS', { material: ['Brick', 'White marble', 'Formstone', 'Concrete'] }),
-  el('sills', 'Window sills', 'front', 'WINDOW SILLS', { material: ['White marble', 'Concrete', 'Brick', 'Formstone'] }),
+  el('lintels', 'Window lintels', 'front', 'LINTELS', { material: ['Brick', 'Marble', 'Formstone', 'Concrete'] }),
+  el('sills', 'Window sills', 'front', 'WINDOW SILLS', { material: ['Marble', 'Concrete', 'Brick', 'Formstone'] }),
   el('facade', 'Facade', 'front', 'FACADE', { multi: true, material: ['Brick', 'Formstone'], existing: WALL_CONDITION }),
   el('doorSurround', 'Door surround', 'front', 'DOOR SURROUND', { material: ['Brick', 'Formstone', 'Wood'] }),
   el('transomBar', 'Transom bar', 'front', 'TRANSOM BAR', { work: [
-    { label: 'Decorative transom bar to be retained', spec: 'THE DECORATIVE TRANSOM BAR WILL BE RETAINED' },
-    ...work('Transom bar', 'TRANSOM BAR'),
+    { label: 'Decorative transom bar to be retained and cleaned', spec: 'THE DECORATIVE TRANSOM BAR WILL BE RETAINED AND CLEANED' },
+    { label: 'Decorative transom bar to remain, be cleaned and painted', spec: 'EXISTING DECORATIVE TRANSOM BAR TO REMAIN, BE CLEANED AND PAINTED' },
+    { label: 'Decorative transom bar to be repaired and painted', spec: 'EXISTING DECORATIVE TRANSOM BAR TO BE REPAIRED AND PAINTED' },
+    { label: 'To install new decorative transom bar', spec: 'NEW DECORATIVE TRANSOM BAR TO BE INSTALLED' },
   ] }),
+  // Same four as the transom bar, as punched glass (not always arched).
   el('transomWindow', 'Transom window', 'front', 'TRANSOM WINDOW', { work: [
-    { label: 'Punched glass arched transom to be installed above the transom bar',
-      spec: 'A PUNCHED GLASS ARCHED TRANSOM WILL BE INSTALLED ABOVE THE TRANSOM BAR' },
-    // The arched transom above is the install option, so no generic "install new".
-    ...work('Transom window', 'TRANSOM WINDOW').filter(o => !o.label.startsWith('To install')),
+    { label: 'Punched glass transom to be retained and cleaned', spec: 'THE PUNCHED GLASS TRANSOM WILL BE RETAINED AND CLEANED' },
+    { label: 'Punched glass transom to remain, be cleaned and painted', spec: 'EXISTING PUNCHED GLASS TRANSOM TO REMAIN, BE CLEANED AND PAINTED' },
+    { label: 'Punched glass transom to be repaired and painted', spec: 'EXISTING PUNCHED GLASS TRANSOM TO BE REPAIRED AND PAINTED' },
+    { label: 'Punched glass transom to be installed above the transom bar', spec: 'A PUNCHED GLASS TRANSOM WILL BE INSTALLED ABOVE THE TRANSOM BAR' },
   ] }),
   // The door isn't cleaned: new, or the existing one repaired and repainted.
   el('frontDoor', 'Front door', 'front', 'FRONT DOOR', { work: [
@@ -105,7 +108,7 @@ export const CHAP_ELEMENTS: ChapElement[] = [
     { label: 'To be repaired and repainted', spec: 'EXISTING {m} HANDRAIL TO BE REPAIRED AND REPAINTED' },
   ] }),
   el('frontStairs', 'Front steps', 'front', 'FRONT STEPS', { material: ['Concrete', 'Marble'], work: unpainted('Front steps', 'FRONT STEPS') }),
-  el('waterTable', 'Water table', 'front', 'WATER TABLE', { material: ['White marble', 'Brick', 'Formstone', 'Concrete'], work: [
+  el('waterTable', 'Water table', 'front', 'WATER TABLE', { material: ['Marble', 'Brick', 'Formstone', 'Concrete'], work: [
     ...work('Water table', 'WATER TABLE').filter(o => !o.label.startsWith('To install')),
     { label: 'To be repaired and painted', spec: 'EXISTING {m} WATER TABLE TO BE REPAIRED AND PAINTED' },
   ] }),

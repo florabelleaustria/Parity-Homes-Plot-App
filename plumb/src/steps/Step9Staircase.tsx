@@ -6,8 +6,8 @@ import { FtInInput } from '@/components/FtInInput'
 import { PhotoStrip } from '@/components/PhotoStrip'
 import { TransomToggle } from '@/components/TransomToggle'
 import { ftInToInches, inchesToFtIn, ftInLabel, photoList } from '@/types/survey'
-import type { StaircaseData, StaircaseType } from '@/types/survey'
-import { Trash2, ChevronLeft, Plus, RotateCw, FlipHorizontal2 } from 'lucide-react'
+import type { FtIn, StaircaseData, StaircaseType } from '@/types/survey'
+import { Trash2, ChevronLeft, Plus, RotateCw, FlipHorizontal2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const STAIR_C = '#4D5641'
@@ -189,10 +189,12 @@ export function fitStairCentre(sc: StaircaseData, cx: number, cy: number, pts: P
 /**
  * Gap above / below drawn on the plan: a dimension line from the staircase out
  * to the wall it's measured to, so the surveyor sees exactly which gap each
- * number is. Plan (inch) coords; (cx, cy) is the staircase centre.
+ * number is. Plan (inch) coords; (cx, cy) is the staircase centre. With
+ * `onEdit`, tapping a gap chip asks for that gap.
  */
-export function StairGapLines({ sc, cx, cy, points, fs: planFs, showEmpty = false }: {
+export function StairGapLines({ sc, cx, cy, points, fs: planFs, showEmpty = false, onEdit }: {
   sc: StaircaseData; cx: number; cy: number; points: Pt[]; fs: number; showEmpty?: boolean
+  onEdit?: (field: 'gapAbove' | 'gapBelow') => void
 }) {
   const { halfX, halfY } = halfExtents(sc)
   const fs = planFs * 0.72
@@ -206,11 +208,11 @@ export function StairGapLines({ sc, cx, cy, points, fs: planFs, showEmpty = fals
   const above = ys.filter(y => y <= top + 0.5)
   const below = ys.filter(y => y >= bot - 0.5)
   const items = [
-    { key: 'above', v: sc.gapAbove, from: top, to: above.length ? Math.max(...above) : null, arrow: '↑', name: 'Gap above' },
-    { key: 'below', v: sc.gapBelow, from: bot, to: below.length ? Math.min(...below) : null, arrow: '↓', name: 'Gap below' },
+    { key: 'gapAbove' as const, v: sc.gapAbove, from: top, to: above.length ? Math.max(...above) : null, arrow: '↑', name: 'Gap above' },
+    { key: 'gapBelow' as const, v: sc.gapBelow, from: bot, to: below.length ? Math.min(...below) : null, arrow: '↓', name: 'Gap below' },
   ]
   return (
-    <g pointerEvents="none">
+    <g pointerEvents={onEdit ? undefined : 'none'}>
       {items.map(({ key, v, from, to, arrow, name }) => {
         const set = !!v && ftInToInches(v) > 0
         // Nothing to show when it's unmeasured and the staircase is hard against the wall.
@@ -228,11 +230,16 @@ export function StairGapLines({ sc, cx, cy, points, fs: planFs, showEmpty = fals
               strokeDasharray={`${fs * 0.45} ${fs * 0.3}`} />
             <line x1={gx - tick} y1={from} x2={gx + tick} y2={from} stroke="#7A736B" strokeWidth={sw} />
             <line x1={gx - tick} y1={to} x2={gx + tick} y2={to} stroke="#7A736B" strokeWidth={sw} />
-            <rect x={chx - tw / 2} y={chy - th / 2} width={tw} height={th} rx={th / 2}
-              fill="white" stroke={set ? '#7A736B' : '#C9BFB2'} strokeWidth={sw}
-              strokeDasharray={set ? undefined : `${fs * 0.3} ${fs * 0.2}`} />
-            <text x={chx} y={chy} textAnchor="middle" dominantBaseline="central"
-              fontSize={fs} fontWeight="600" fill={set ? '#5E5850' : '#A69C90'} fontFamily="system-ui,sans-serif">{label}</text>
+            <g style={onEdit ? { cursor: 'pointer' } : undefined}
+              onMouseDown={onEdit ? e => e.stopPropagation() : undefined}
+              onTouchStart={onEdit ? e => e.stopPropagation() : undefined}
+              onClick={onEdit ? e => { e.stopPropagation(); onEdit(key) } : undefined}>
+              <rect x={chx - tw / 2} y={chy - th / 2} width={tw} height={th} rx={th / 2}
+                fill="white" stroke={set ? '#7A736B' : '#C9BFB2'} strokeWidth={sw}
+                strokeDasharray={set ? undefined : `${fs * 0.3} ${fs * 0.2}`} />
+              <text x={chx} y={chy} textAnchor="middle" dominantBaseline="central"
+                fontSize={fs} fontWeight="600" fill={set ? '#5E5850' : '#A69C90'} fontFamily="system-ui,sans-serif">{label}</text>
+            </g>
           </g>
         )
       })}
@@ -348,6 +355,8 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
     return (feat?.noStaircases !== undefined || stairs.length > 0) ? 'list' : 'question'
   })
   const [activeId, setActiveId] = useState<string|null>(null)
+  // A gap chip tapped on the plan — typed in a sheet.
+  const [gapEdit, setGapEdit] = useState<{ field: 'gapAbove' | 'gapBelow'; val: FtIn } | null>(null)
   // Plan geometry from the last render — keeps the staircase inside the footprint.
   const planRef = useRef<{ W: number; H: number; points: Pt[]; inset: number }|null>(null)
   const keepCtx = (ctx: PlanCtx) => { planRef.current = { W: ctx.W, H: ctx.H, points: ctx.shape.points as Pt[], inset: ctx.wallW / 2 } }
@@ -491,7 +500,8 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
                   const { halfX, halfY } = halfExtents(sc)
                   return (
                     <g key={sc.id}>
-                      {isActive && <StairGapLines sc={sc} cx={sc.xPct*ctx.W} cy={sc.yPct*ctx.H} points={ctx.shape.points} fs={fs} showEmpty />}
+                      {isActive && <StairGapLines sc={sc} cx={sc.xPct*ctx.W} cy={sc.yPct*ctx.H} points={ctx.shape.points} fs={fs} showEmpty
+                        onEdit={field => setGapEdit({ field, val: sc[field] ?? { ft: 0, in: 0 } })} />}
                       <g opacity={isActive ? 1 : 0.35} transform={`translate(${sc.xPct*ctx.W} ${sc.yPct*ctx.H})`}>
                         <StairShape sc={sc} wallW={ctx.wallW} />
                         {isActive && (
@@ -533,7 +543,7 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
         {/* Gaps from the wall — same as the chimney */}
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-neutral-700">Gap measurements</h3>
-          <p className="text-xs text-neutral-400 -mt-1">From the staircase to the wall — the dashed lines on the plan show where.</p>
+          <p className="text-xs text-neutral-400 -mt-1">From the staircase to the wall — the dashed lines on the plan show where. Tap a gap on the plan or type it here.</p>
           <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
             <FtInInput compact label="Gap above" value={active.gapAbove ?? { ft: 0, in: 0 }} onChange={v => patch({ gapAbove: v })} />
             <FtInInput compact label="Gap below" value={active.gapBelow ?? { ft: 0, in: 0 }} onChange={v => patch({ gapBelow: v })} />
@@ -558,6 +568,28 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
             Done
           </button>
         </div>
+
+        {gapEdit && (
+          <>
+            <div className="fixed inset-0 z-30 bg-black/25" onClick={() => setGapEdit(null)} />
+            <div className="fixed bottom-0 left-0 right-0 z-40">
+              <div className="bg-white rounded-t-2xl shadow-2xl border-t border-neutral-200 p-4 max-w-2xl mx-auto flex flex-col gap-4">
+                <div className="flex items-center justify-between">
+                  <span className="text-sm font-semibold text-neutral-900">
+                    {gapEdit.field === 'gapAbove' ? 'Gap above' : 'Gap below'}
+                    <span className="font-normal text-neutral-500"> · staircase to the wall</span>
+                  </span>
+                  <button onClick={() => setGapEdit(null)} aria-label="Close"><X size={16} className="text-neutral-400" /></button>
+                </div>
+                <FtInInput label="Measured gap" value={gapEdit.val} onChange={v => setGapEdit(g => g ? { ...g, val: v } : g)} />
+                <button onClick={() => { patch({ [gapEdit.field]: gapEdit.val }); setGapEdit(null) }}
+                  className="w-full bg-plot-500 hover:bg-plot-600 text-white py-2.5 rounded-xl text-sm font-semibold transition-colors">
+                  Done
+                </button>
+              </div>
+            </div>
+          </>
+        )}
       </div>
     )
   }

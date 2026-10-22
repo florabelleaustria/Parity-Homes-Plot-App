@@ -74,6 +74,28 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
 
   if (!fd) return null
 
+  // ── Not answered yet — ask first, like the staircase ───────────────
+  if (fd.interiorFeatures.noChimneys === undefined && chimneys.length === 0) {
+    return (
+      <div className="flex flex-col gap-5">
+        <div>
+          <h2 className="text-lg font-semibold text-neutral-900">Chimney</h2>
+          <p className="text-sm text-neutral-500 mt-0.5">Is there an existing chimney on this floor?</p>
+        </div>
+        <div className="flex gap-3">
+          <button onClick={() => setNoChimneys(false)}
+            className="flex-1 py-4 rounded-2xl text-base font-semibold border-2 border-neutral-200 bg-white text-neutral-700 hover:border-plot-400 hover:bg-plot-50 hover:text-plot-700 transition-all">
+            Yes
+          </button>
+          <button onClick={() => { setNoChimneys(true); onAnsweredNo?.() }}
+            className="flex-1 py-4 rounded-2xl text-base font-semibold border-2 border-neutral-200 bg-white text-neutral-700 hover:border-plot-400 hover:bg-plot-50 hover:text-plot-700 transition-all">
+            No
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   // ── Answered "No" — nothing more to place; just a confirmation + Next ─
   if (fd.interiorFeatures.noChimneys && chimneys.length === 0) {
     return (

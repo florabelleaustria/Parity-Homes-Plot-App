@@ -18,7 +18,7 @@ import { StepFinal } from '@/steps/StepFinal'
 import { StepChap } from '@/steps/StepChap'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
 import { ArrowLeft, ArrowRight, LogOut } from 'lucide-react'
-import { floorKeysFor, FLOOR_LABEL, ftInToInches, emptyFtIn, defaultBasementWindow } from '@/types/survey'
+import { floorKeysFor, FLOOR_LABEL, ftInToInches, emptyFtIn, defaultBasementWindow, sideOpeningsAnswer } from '@/types/survey'
 import type { FloorKey } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
@@ -38,6 +38,7 @@ const PARTITION_STEP = 9
 const HEIGHT_STEP    = 10   // floor-to-floor height — its own screen, per floor
 const FINAL_STEP     = 11
 const CHAP_STEP      = 12   // survey-wide, shown after the last floor and before Final
+const UPPER_SIDE_STEP = 13  // 2nd/3rd floor Side Openings — between the plan overview (6) and Chimney (7)
 
 function StepContent({ step, layout, onAnsweredNo }: { step: number; layout: string; onAnsweredNo: () => void }) {
   if (step === 1)               return <Step1Layout />
@@ -115,8 +116,8 @@ export function SurveyPage() {
     incompleteMessage = !survey.rearDoorSet ? 'Choose the rear door side to continue'
       : survey.rearWallStable === undefined ? 'Answer the rear wall condition to continue'
       : 'Tap the walls to be rebuilt to continue'
-  } else if (isF1 && activeStep === SIDEOPEN_STEP) {
-    stepIncomplete = survey.sideOpenings === undefined
+  } else if ((isF1 && activeStep === SIDEOPEN_STEP) || (!isF1 && activeStep === UPPER_SIDE_STEP)) {
+    stepIncomplete = sideOpeningsAnswer(survey, activeFloor) === undefined
     incompleteMessage = 'Answer the side openings question to continue'
   } else if (activeStep === FLOORINTRO_STEP && activeFloor === 'f3' && layout !== 'flatback') {
     stepIncomplete = survey.thirdFloorFootprint === undefined
@@ -182,6 +183,10 @@ export function SurveyPage() {
 
     if (isF1) {
       if (layout === 'flatback' && activeStep === 1) { setStep(3); return }
+    } else {
+      // Upper floors: plan overview → Side Openings → Chimney
+      if (activeStep === FLOORINTRO_STEP) { setStep(UPPER_SIDE_STEP); return }
+      if (activeStep === UPPER_SIDE_STEP) { setStep(CHIMNEY_STEP); return }
     }
     // Chimney → Staircase → Partitions → Floor-to-floor height, then next floor
     // or CHAP Site Verification → Final (every floor).
@@ -213,6 +218,8 @@ export function SurveyPage() {
       if (layout === 'flatback' && activeStep === 3) { setStep(1); return }
       prevStep()
     } else {
+      if (activeStep === UPPER_SIDE_STEP) { setStep(FLOORINTRO_STEP); return }
+      if (activeStep === CHIMNEY_STEP) { setStep(UPPER_SIDE_STEP); return }
       if (activeStep > FLOORINTRO_STEP) { prevStep(); return }
       // At the plan overview on non-F1 → back to previous floor
       const prev = keys[floorIdx - 1]
@@ -293,6 +300,7 @@ export function SurveyPage() {
                 {FLOOR_LABEL[activeFloor]} shares the same footprint as Floor 1.
               </p>
             )}
+            {activeStep === UPPER_SIDE_STEP && <Step11SideOpenings key={activeFloor} />}
             {activeStep === CHIMNEY_STEP   && <Step8Chimney onAnsweredNo={advance} />}
             {activeStep === STAIRCASE_STEP && <Step9Staircase onAnsweredNo={advance} />}
             {activeStep === PARTITION_STEP && <Step10Partitions />}

@@ -1,7 +1,7 @@
 import { useMemo } from 'react'
 import { chapSpecNotes, ELEVATIONS } from '@/lib/chap'
 import type { Survey, FloorKey, FloorData, FtIn, Opening, OpeningDim } from '@/types/survey'
-import { FLOOR_LABEL, floorData, floorKeysFor, ftInLabel, photoList, defaultOpeningDims, defaultTransomDim, inchesToFtIn, windowSillIn, wallPhotoList } from '@/types/survey'
+import { FLOOR_LABEL, floorData, floorKeysFor, ftInLabel, photoList, defaultOpeningDims, defaultTransomDim, inchesToFtIn, windowSillIn, wallPhotoList, sideItemsFor, sideOpeningsAnswer } from '@/types/survey'
 import { upperWindowDimsFor, sideOpeningWalls, sideWallNames, sideOpeningTags, sideWallStartCorner } from '@/lib/openingPresets'
 import { mapsUrl } from '@/lib/maps'
 import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
@@ -78,8 +78,8 @@ function OutlinePlan({ fd, shape }: { fd: FloorData; shape: ReturnType<typeof ge
 
 /** Two-column label/value table — the report's one table style. */
 /** One row per tapped side opening: "W1 · Rear wing side wall" → size + its gap. */
-function sideOpeningRows(survey: Survey, fd: FloorData): [string, string][] {
-  const items = survey.sideOpeningItems ?? []
+function sideOpeningRows(survey: Survey, fd: FloorData, key: FloorKey): [string, string][] {
+  const items = sideItemsFor(survey, key)
   if (!items.length) return [['Side openings', 'None placed']]
   const walls = sideOpeningWalls(fd)
   const names = sideWallNames(walls), tags = sideOpeningTags(items, walls)
@@ -156,7 +156,12 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
 
   const frontTransom = survey.transoms?.frontDoor ? (survey.transomDims?.frontDoor ?? defaultTransomDim()) : null
   const rearTransom = survey.transoms?.rearDoor ? (survey.transomDims?.rearDoor ?? defaultTransomDim()) : null
-  const showSide = isF1 && survey.sideOpenings !== undefined
+  const sideAnswer = sideOpeningsAnswer(survey, floorKey)
+  const showSide = floorKey !== 'basement' && sideAnswer !== undefined
+  const sideSection = showSide && <>
+    <h3 className="print-section-label">Side openings</h3>
+    <SpecTable rows={sideAnswer ? sideOpeningRows(survey, fd, floorKey) : [['Side openings', 'None']]} />
+  </>
 
   return (
     <section className="print-page">
@@ -212,10 +217,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
           <WallGapStrip fd={fd} shape={shape} wallSide="rear" />
         </div>
 
-        {showSide && <>
-          <h3 className="print-section-label">Side openings</h3>
-          <SpecTable rows={survey.sideOpenings ? sideOpeningRows(survey, fd) : [['Side openings', 'None']]} />
-        </>}
+        {sideSection}
       </> : <>
         {/* Upper floors: just this floor's front + rear window sizes (positions
             follow the 1st floor). Basement keeps its per-wall list (it has doors). */}
@@ -240,6 +242,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
             <WallGapStrip fd={fd} shape={shape} wallSide={w} dims={dims} />
           </div>
         ))}
+        {sideSection}
       </>}
 
       {/* Interior features — one small plan each, in app order */}

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { SideOpeningsEditor } from '@/components/SideOpeningsEditor'
 import { PhotoStrip } from '@/components/PhotoStrip'
-import { photoList } from '@/types/survey'
+import { photoList, sideOpeningsAnswer } from '@/types/survey'
 
 /**
  * Side openings on the rear bump-out (F1 only, before the chimney step).
@@ -16,14 +16,12 @@ export function Step11SideOpenings() {
   const fd = activeFloorData()
   const survey = activeSurvey()
 
+  const answer = survey ? sideOpeningsAnswer(survey, activeFloor) : undefined
   const [phase, setPhase] = useState<'q1' | 'q2' | 'show' | 'no'>(
-    survey?.sideOpenings === true ? 'show' : survey?.sideOpenings === false ? 'no' : 'q1'
+    answer === true ? 'show' : answer === false ? 'no' : 'q1'
   )
 
   if (!fd || !survey) return null
-  // Flatback has no bump-out — its only side openings are on a full side wall
-  // that isn't shared (end of row, detached).
-  const flat = survey.layout === 'flatback'
   const noteKey = `${activeFloor}-${activeStep}`
   const stepNote = survey.stepNotes?.[noteKey] ?? { note: '' }
   const note = stepNote.note
@@ -48,7 +46,7 @@ export function Step11SideOpenings() {
         <div>
           <h2 className="text-lg font-semibold text-neutral-900">Side Openings</h2>
           <p className="text-sm text-neutral-500 mt-0.5">
-            Are there any existing side openings — windows or doors on a side wall?
+            Are there any existing side openings on this floor — windows or doors on a side wall?
           </p>
         </div>
         <YesNo
@@ -105,9 +103,7 @@ export function Step11SideOpenings() {
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Side Openings</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          {flat
-            ? 'Tap the side wall that has the window or door. Openings on a side wall carry up to every floor.'
-            : "Tap the side wall that has the window or door. Bump-out side openings carry up to the 2nd floor; ones on a full side wall carry up to every floor."}
+          Tap the side wall that has the window or door. Each floor records its own side openings.
         </p>
         <button onClick={() => setPhase('q1')}
           className="self-start text-xs text-neutral-400 underline mt-0.5">

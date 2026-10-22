@@ -4,7 +4,7 @@ import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { FtInInput } from '@/components/FtInInput'
 import { sideOpeningWalls, sideItemOffsets, sideWallNames, sideOpeningTags, sideWallStartCorner } from '@/lib/openingPresets'
-import { ftInToInches, ftInLabel, inchesToFtIn } from '@/types/survey'
+import { ftInToInches, ftInLabel, inchesToFtIn, sideItemsFor } from '@/types/survey'
 import type { FloorData, FtIn, OpeningType, SideOpeningItem } from '@/types/survey'
 import type { WallSeg } from '@/lib/planUtils'
 import { uid, cn } from '@/lib/utils'
@@ -35,8 +35,9 @@ type Sheet =
  * gap types it in (the openings move to match). Tapping an opening edits it.
  */
 export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
-  const { activeSurvey, setSideOpeningItems } = useSurveyStore()
-  const items = activeSurvey()?.sideOpeningItems ?? []
+  const { activeSurvey, activeFloor, setSideOpeningItems } = useSurveyStore()
+  const survey = activeSurvey()
+  const items = survey ? sideItemsFor(survey, activeFloor) : []
   const [sheet, setSheet] = useState<Sheet | null>(null)
   // A gap from the chain being typed: the gap before opening `id`, or (toEnd)
   // the gap from that last opening out to the far corner.
