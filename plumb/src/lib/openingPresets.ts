@@ -181,8 +181,9 @@ function basementOpenings(
     for (const c of cols) out.push(mkWin('front', c, winW))
   }
 
-  // REAR — windows aligned to F1 (incl. the indent/step-wall window); a back
-  // door replaces the rear-wall window on its side, or sits clear of the corner.
+  // REAR — windows aligned to F1 (incl. the indent/step-wall window). A back
+  // door takes the 1st-floor opening on its side; every other 1st-floor rear
+  // opening keeps a window — so a flatback reads door + 2 windows, lined up.
   const rearWallWins = bRear.filter(o => o.wall === 'rear')
   const indentWins   = bRear.filter(o => o.wall !== 'rear')   // step-wall (indent) windows
   const rearCenters = rearWallWins.map(centerOf).sort((a, b) => a - b)
@@ -191,14 +192,11 @@ function basementOpenings(
     const dW = ftInToInches(rd.width)
     const dH = ftInToInches(rd.height ?? { ft: 6, in: 8 })
     if (rearCenters.length >= 2) {
-      const leftC = rearCenters[0], rightC = rearCenters[rearCenters.length - 1]
-      if (rd.side === 'left') {
-        out.push(bDoorOpening('rear', Math.max(6, leftC - dW / 2), dW, false, dH))   // back-left
-        out.push(mkWin('rear', rightC, rearW))                                        // window stays right
-      } else {
-        out.push(bDoorOpening('rear', Math.min(rearLen - dW - 6, rightC - dW / 2), dW, true, dH))  // back-right swings the other way
-        out.push(mkWin('rear', leftC, rearW))                                         // window stays left
-      }
+      const doorC = rd.side === 'left' ? rearCenters[0] : rearCenters[rearCenters.length - 1]
+      out.push(rd.side === 'left'
+        ? bDoorOpening('rear', Math.max(6, doorC - dW / 2), dW, false, dH)                   // back-left
+        : bDoorOpening('rear', Math.min(rearLen - dW - 6, doorC - dW / 2), dW, true, dH))    // back-right swings the other way
+      for (const c of rearCenters) if (c !== doorC) out.push(mkWin('rear', c, rearW))
     } else if (rearCenters.length === 1) {
       // Only one rear-wall window position — keep it, put the door clear on the chosen side.
       const c = rearCenters[0]
