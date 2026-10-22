@@ -372,9 +372,9 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
               ) : (
                 <ul className="divide-y divide-neutral-100">
                   {list.map(it => (
-                    <li key={it.id}>
+                    <li key={it.id} className="flex items-center">
                       <button onClick={() => setSheet({ mode: 'edit', id: it.id, draft: { type: it.type, width: it.width, height: it.height, gap: it.gap } })}
-                        className="w-full flex items-center gap-3 px-3 py-2.5 text-left hover:bg-neutral-50">
+                        className="flex-1 min-w-0 flex items-center gap-3 px-3 py-2.5 text-left hover:bg-neutral-50">
                         <span className={cn('shrink-0 min-w-8 text-center text-[11px] font-bold text-white rounded-full px-2 py-0.5',
                           it.type === 'door' ? 'bg-neutral-700' : 'bg-blue-500')}>{tagOf.get(it.id)}</span>
                         <span className="flex-1 min-w-0">
@@ -383,6 +383,11 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
                           </span>
                           <span className="block text-xs text-neutral-500">{gapFrom(w.side, { id: it.id })}: {gapLabel(ftInToInches(it.gap))}</span>
                         </span>
+                      </button>
+                      {/* Delete right here — the next opening keeps its place */}
+                      <button onClick={() => remove(it.id)} aria-label={`Delete ${tagOf.get(it.id) ?? 'opening'}`}
+                        className="shrink-0 mr-1.5 p-2.5 rounded-lg text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors">
+                        <Trash2 size={16} />
                       </button>
                     </li>
                   ))}
