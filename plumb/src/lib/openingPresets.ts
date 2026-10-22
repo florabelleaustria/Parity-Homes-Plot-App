@@ -183,10 +183,12 @@ function basementOpenings(
 
   // REAR — windows aligned to F1 (incl. the indent/step-wall window). A back
   // door takes the 1st-floor opening on its side; every other 1st-floor rear
-  // opening keeps a window — so a flatback reads door + 2 windows, lined up.
+  // opening keeps a window — so a flatback / p-wall reads door + 2 windows, lined up.
   const rearWallWins = bRear.filter(o => o.wall === 'rear')
   const indentWins   = bRear.filter(o => o.wall !== 'rear')   // step-wall (indent) windows
   const rearCenters = rearWallWins.map(centerOf).sort((a, b) => a - b)
+  // Never wider than the 1st-floor opening above it, so a tight wall can't overlap.
+  const widthAt = (c: number) => Math.min(rearW, ...rearWallWins.filter(o => centerOf(o) === c).map(o => ftInToInches(o.width)))
   const rd = survey.basementRearDoor
   if (rd) {
     const dW = ftInToInches(rd.width)
@@ -196,19 +198,19 @@ function basementOpenings(
       out.push(rd.side === 'left'
         ? bDoorOpening('rear', Math.max(6, doorC - dW / 2), dW, false, dH)                   // back-left
         : bDoorOpening('rear', Math.min(rearLen - dW - 6, doorC - dW / 2), dW, true, dH))    // back-right swings the other way
-      for (const c of rearCenters) if (c !== doorC) out.push(mkWin('rear', c, rearW))
+      for (const c of rearCenters) if (c !== doorC) out.push(mkWin('rear', c, widthAt(c)))
     } else if (rearCenters.length === 1) {
       // Only one rear-wall window position — keep it, put the door clear on the chosen side.
       const c = rearCenters[0]
       const off = rd.side === 'left' ? 6 : Math.max(0, rearLen - dW - 6)
       out.push(bDoorOpening('rear', off, dW, rd.side === 'right', dH))
-      out.push(mkWin('rear', c, rearW))
+      out.push(mkWin('rear', c, widthAt(c)))
     } else {
       const off = rd.side === 'left' ? 6 : Math.max(0, rearLen - dW - 6)         // corner margin, no overlap
       out.push(bDoorOpening('rear', off, dW, rd.side === 'right', dH))
     }
   } else {
-    for (const c of rearCenters) out.push(mkWin('rear', c, rearW))
+    for (const c of rearCenters) out.push(mkWin('rear', c, widthAt(c)))
   }
   // The indent (step) wall mirrors F1's indent window when rear windows are kept.
   for (const iw of indentWins) out.push(mkWin(iw.wall, centerOf(iw), rearW))
@@ -401,7 +403,7 @@ function rearIndentWall(walls: WallSeg[], H: number): WallSeg | undefined {
 
 /**
  * Rear wall preset: a door on the chosen side with one window beside it (two
- * on a flatback), plus — for p-/l-wall plans — windows on the indented (step)
+ * on a flatback or p-wall), plus — for p-/l-wall plans — windows on the indented (step)
  * wall (one on an l-wall, two on a p-wall). No vestibule.
  * Doors only on F1.
  */
@@ -421,9 +423,11 @@ export function rearOpenings(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outlin
 
   const out: Opening[] = []
 
-  // Window(s) on the rear wall beside the door: one, or two on a flatback
-  // (the full-width rear wall has room for a pair).
-  const nWin = fd.layout === 'flatback' ? 2 : 1
+  // Window(s) on the rear wall beside the door: one on an l-wall, two on a
+  // flatback or p-wall — unless a narrow p-wall wing can't fit the door and
+  // two 18" windows, then one.
+  const fitsTwo = L >= margin * 2 + doorW + 18 * 2 + GAP * 3
+  const nWin = fd.layout === 'l-wall' || !fitsTwo ? 1 : 2
   const ww = nWin === 2
     ? Math.min(winW, Math.max(18, (L - margin * 2 - doorW - GAP * 3) / 2))
     : Math.min(winW, Math.max(L * 0.3, 24))

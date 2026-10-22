@@ -101,7 +101,9 @@ export function Step5RearDoor() {
       </div>
 
       <p className="text-xs text-neutral-400 text-center -mt-1">
-        {survey?.layout === 'flatback' ? 'Rear door + 2 windows' : 'Rear door + window + indent window'} · shown on the 1st floor plan
+        {survey?.layout === 'flatback' ? 'Rear door + 2 windows'
+          : survey?.layout === 'p-wall' ? 'Rear door + 2 windows + indent windows'
+          : 'Rear door + window + indent window'} · shown on the 1st floor plan
       </p>
 
       {/* Rear wall condition — stable as is, or tap the walls to be rebuilt */}
@@ -192,7 +194,7 @@ export function Step5RearDoor() {
         <div className="pt-2 border-t border-neutral-100">
           <h3 className="text-sm font-semibold text-neutral-900">Door &amp; window gaps</h3>
           <p className="text-xs text-neutral-500 mt-0.5 mb-3">
-            {survey?.layout === 'flatback'
+            {survey?.layout !== 'l-wall'
               ? 'Tap a chip to record two gaps: door to W1, and W1 to W2.'
               : 'Tap the chip to record the gap from the door to the window.'}
           </p>
