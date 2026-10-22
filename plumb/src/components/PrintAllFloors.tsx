@@ -88,7 +88,8 @@ function sideOpeningRows(survey: Survey, fd: FloorData, key: FloorKey): [string,
     const wall = walls.find(w => w.side === it.wall)
     const from = prev ? tags.get(prev.id) : `the ${wall ? sideWallStartCorner(wall) : 'corner'}`
     return [`${tags.get(it.id)} · ${names.get(it.wall) ?? 'Side wall'}`,
-      `${it.type === 'door' ? 'Door' : 'Window'} ${ftInLabel(it.width)} × ${ftInLabel(it.height)} · ${ftInLabel(it.gap)} from ${from}`]
+      // Doors aren't located by a gap (to or from them), same as on screen.
+      `${it.type === 'door' ? 'Door' : 'Window'} ${ftInLabel(it.width)} × ${ftInLabel(it.height)}${it.type === 'door' || prev?.type === 'door' ? '' : ` · ${ftInLabel(it.gap)} from ${from}`}`]
   })
 }
 

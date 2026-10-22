@@ -155,6 +155,19 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
     setSheet(null)
   }
 
+  // Size typed straight into the list. A width change is taken from the next
+  // opening's gap so that one stays where it is.
+  const resize = (id: string, patch: Partial<Pick<SideOpeningItem, 'width' | 'height'>>) => {
+    const it = items.find(x => x.id === id)
+    if (!it) return
+    const delta = patch.width ? ftInToInches(patch.width) - ftInToInches(it.width) : 0
+    const list = onWall(it.wall), next = list[list.findIndex(x => x.id === id) + 1]
+    setSideOpeningItems(items.map(x =>
+      x.id === id ? { ...x, ...patch }
+      : x.id === next?.id && delta ? { ...x, gap: inchesToFtIn(Math.max(ftInToInches(x.gap) - delta, 0)) }
+      : x))
+  }
+
   const remove = (id: string) => {
     // The next opening on the wall stays where it is.
     const gone = items.find(it => it.id === id)
@@ -263,14 +276,16 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
                 const fs = textUnit * 0.8, th = fs * 1.5, sw = fs * 0.1, tick = fs * 0.4
                 const lineD = wallW * 1.5 + fs * 0.5          // into the room, clear of the wall
                 const pt = (t: number, d: number) => ({ x: ws.x1 + ws.ux * t + ws.nx * d, y: ws.y1 + ws.uy * t + ws.ny * d })
+                // Doors aren't located by a gap — only window ↔ window / corner gaps show.
                 const segs: { key: string; a: number; b: number; id: string; toEnd: boolean }[] = []
-                let prevEnd = 0
+                let prevEnd = 0, prevDoor = false
                 for (const it of list) {
                   const s = liveOffs.get(it.id) ?? 0
-                  segs.push({ key: it.id, a: prevEnd, b: s, id: it.id, toEnd: false })
+                  if (!prevDoor && it.type !== 'door') segs.push({ key: it.id, a: prevEnd, b: s, id: it.id, toEnd: false })
                   prevEnd = s + ftInToInches(it.width)
+                  prevDoor = it.type === 'door'
                 }
-                segs.push({ key: `${w.side}:end`, a: prevEnd, b: ws.len, id: list[list.length - 1].id, toEnd: true })
+                if (!prevDoor) segs.push({ key: `${w.side}:end`, a: prevEnd, b: ws.len, id: list[list.length - 1].id, toEnd: true })
                 return (
                   <g key={`chain-${w.side}`}>
                     {segs.map(sg => {
@@ -372,30 +387,38 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
               ) : (
                 <ul className="divide-y divide-neutral-100">
                   {list.map(it => (
-                    <li key={it.id} className="flex items-center">
-                      <button onClick={() => setSheet({ mode: 'edit', id: it.id, draft: { type: it.type, width: it.width, height: it.height, gap: it.gap } })}
-                        className="flex-1 min-w-0 flex items-center gap-3 px-3 py-2.5 text-left hover:bg-neutral-50">
-                        <span className={cn('shrink-0 min-w-8 text-center text-[11px] font-bold text-white rounded-full px-2 py-0.5',
-                          it.type === 'door' ? 'bg-neutral-700' : 'bg-blue-500')}>{tagOf.get(it.id)}</span>
-                        <span className="flex-1 min-w-0">
-                          <span className="block text-sm font-medium text-neutral-800 capitalize">
-                            {it.type} · {ftInLabel(it.width)} × {ftInLabel(it.height)}
+                    <li key={it.id} className="px-3 py-2.5 flex flex-col gap-2">
+                      <div className="flex items-center gap-3">
+                        <button onClick={() => setSheet({ mode: 'edit', id: it.id, draft: { type: it.type, width: it.width, height: it.height, gap: it.gap } })}
+                          className="flex-1 min-w-0 flex items-center gap-3 text-left">
+                          <span className={cn('shrink-0 min-w-8 text-center text-[11px] font-bold text-white rounded-full px-2 py-0.5',
+                            it.type === 'door' ? 'bg-neutral-700' : 'bg-blue-500')}>{tagOf.get(it.id)}</span>
+                          <span className="flex-1 min-w-0">
+                            <span className="block text-sm font-medium text-neutral-800 capitalize">{it.type}</span>
+                            {/* Doors aren't located by a gap — to or from them */}
+                            {it.type !== 'door' && list[list.indexOf(it) - 1]?.type !== 'door' && (
+                              <span className="block text-xs text-neutral-500">{gapFrom(w.side, { id: it.id })}: {gapLabel(ftInToInches(it.gap))}</span>
+                            )}
                           </span>
-                          <span className="block text-xs text-neutral-500">{gapFrom(w.side, { id: it.id })}: {gapLabel(ftInToInches(it.gap))}</span>
-                        </span>
-                      </button>
-                      {/* Delete right here — the next opening keeps its place */}
-                      <button onClick={() => remove(it.id)} aria-label={`Delete ${tagOf.get(it.id) ?? 'opening'}`}
-                        className="shrink-0 mr-1.5 p-2.5 rounded-lg text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors">
-                        <Trash2 size={16} />
-                      </button>
+                        </button>
+                        {/* Delete right here — the next opening keeps its place */}
+                        <button onClick={() => remove(it.id)} aria-label={`Delete ${tagOf.get(it.id) ?? 'opening'}`}
+                          className="shrink-0 p-2.5 -mr-1.5 rounded-lg text-red-400 hover:text-red-600 hover:bg-red-50 transition-colors">
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                      {/* Size right in the list — no sheet needed */}
+                      <div className="flex flex-wrap items-end gap-x-4 gap-y-2 pl-11">
+                        <FtInInput compact label="Width" value={it.width} onChange={v => resize(it.id, { width: v })} />
+                        <FtInInput compact label="Height" value={it.height} onChange={v => resize(it.id, { height: v })} />
+                      </div>
                     </li>
                   ))}
-                  <li className={cn('px-3 py-2 text-xs', rest < 0 ? 'text-red-600 font-semibold' : 'text-neutral-500')}>
+                  {(rest < 0 || list[list.length - 1].type !== 'door') && <li className={cn('px-3 py-2 text-xs', rest < 0 ? 'text-red-600 font-semibold' : 'text-neutral-500')}>
                     {rest < 0
                       ? `Openings run ${ftInLabel(inchesToFtIn(-rest))} past the wall — check the gaps.`
                       : `To the ${w.y1 < w.y2 ? 'front' : 'rear'} corner: ${ftInLabel(inchesToFtIn(rest))}`}
-                  </li>
+                  </li>}
                 </ul>
               )}
             </div>
@@ -453,8 +476,10 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
                 <FtInInput compact label="Width" value={sheet.draft.width} onChange={v => setDraft({ width: v })} />
                 <FtInInput compact label="Height" value={sheet.draft.height} onChange={v => setDraft({ height: v })} />
               </div>
-              <FtInInput compact label={gapFrom(sheetWall, sheet.mode === 'edit' ? { id: sheet.id } : { tapIn: sheet.tapIn })}
-                value={sheet.draft.gap} onChange={v => setDraft({ gap: v })} />
+              {sheet.draft.type !== 'door' && (
+                <FtInInput compact label={gapFrom(sheetWall, sheet.mode === 'edit' ? { id: sheet.id } : { tapIn: sheet.tapIn })}
+                  value={sheet.draft.gap} onChange={v => setDraft({ gap: v })} />
+              )}
 
               <div className="flex gap-2">
                 {sheet.mode === 'edit' && (
