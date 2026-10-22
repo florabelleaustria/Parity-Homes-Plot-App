@@ -39,6 +39,8 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
   const survey = activeSurvey()
   const items = survey ? sideItemsFor(survey, activeFloor) : []
   const [sheet, setSheet] = useState<Sheet | null>(null)
+  // What a tap on a side wall drops — picked first, above the plan.
+  const [placeType, setPlaceType] = useState<OpeningType>('window')
   // A gap from the chain being typed: the gap before opening `id`, or (toEnd)
   // the gap from that last opening out to the far corner.
   const [gapEdit, setGapEdit] = useState<{ id: string; toEnd: boolean; val: FtIn } | null>(null)
@@ -122,9 +124,9 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
     const next = list.find(it => (offs.get(it.id) ?? 0) >= tapIn)
     const prevEnd = last ? (offs.get(last.id) ?? 0) + ftInToInches(last.width) : 0
     const nextStart = next ? (offs.get(next.id) ?? 0) : wall.len
-    const width = ftInToInches(DEFAULT_SIZE.window.width)
+    const width = ftInToInches(DEFAULT_SIZE[placeType].width)
     const start = Math.round(Math.min(Math.max(tapIn - width / 2, prevEnd), nextStart - width))
-    const draft: Draft = { type: 'window', ...DEFAULT_SIZE.window, gap: inchesToFtIn(Math.max(start - prevEnd, 0)) }
+    const draft: Draft = { type: placeType, ...DEFAULT_SIZE[placeType], gap: inchesToFtIn(Math.max(start - prevEnd, 0)) }
     if (start < prevEnd) { setSheet({ mode: 'new', wall: wall.side, tapIn, draft }); return }
     insert(wall.side, tapIn, draft)
   }
@@ -210,10 +212,25 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
         <div>
           <h3 className="text-sm font-semibold text-neutral-900">Place the side openings</h3>
           <p className="text-xs text-neutral-500 mt-0.5">
-            Tap the side wall that has the opening — a window drops where you tap. Then tap each gap on the
-            plan (from the corner, then between openings) to type its measurement; the windows move to scale.
-            Tap a window to make it a door or change its size. Pinch or use + / − to zoom.
+            Pick window or door, then tap the side wall where it is. Then tap each gap on the plan (from the
+            corner, then between openings) to type its measurement; the openings move to scale. Tap an
+            opening to change its size. Pinch or use + / − to zoom.
           </p>
+        </div>
+
+        {/* 1) what to place  2) tap the wall */}
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs font-semibold text-neutral-500">What are you placing?</span>
+          <div className="flex bg-neutral-100 rounded-xl p-1 gap-1">
+            {(['window', 'door'] as const).map(t => (
+              <button key={t} onClick={() => setPlaceType(t)}
+                className={cn('flex-1 py-2.5 rounded-lg text-sm font-semibold capitalize transition-all',
+                  placeType === t ? 'bg-white text-plot-600 shadow-card' : 'text-neutral-500')}>
+                {t}
+              </button>
+            ))}
+          </div>
+          <p className="text-xs text-plot-700">Now tap a side wall on the plan to place a {placeType}.</p>
         </div>
 
         <FloorPlanSVG fd={fdView} onWallClick={openAt} clickableWalls={walls.map(w => w.side)}
