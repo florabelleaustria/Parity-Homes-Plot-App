@@ -7,7 +7,7 @@ import { PhotoStrip } from '@/components/PhotoStrip'
 import { TransomToggle } from '@/components/TransomToggle'
 import { ftInToInches, inchesToFtIn, ftInLabel, photoList } from '@/types/survey'
 import type { StaircaseData, StaircaseType } from '@/types/survey'
-import { Trash2, ChevronLeft, Plus } from 'lucide-react'
+import { Trash2, ChevronLeft, Plus, RotateCw, FlipHorizontal2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const STAIR_C = '#4D5641'
@@ -16,12 +16,6 @@ const TYPES: { key: StaircaseType; label: string; desc: string }[] = [
   { key: 'straight', label: 'Straight', desc: 'Single run' },
   { key: 'l-shaped', label: 'L-Shape',  desc: '90° turn'  },
   { key: 'u-shaped', label: 'U-Shape',  desc: 'U-turn'    },
-]
-const DIRECTIONS = [
-  { label: '↑', rotation: 0   as const },
-  { label: '→', rotation: 90  as const },
-  { label: '↓', rotation: 180 as const },
-  { label: '←', rotation: 270 as const },
 ]
 const TYPE_DEFAULTS: Record<StaircaseType, { w: number; l: number; l2?: number }> = {
   'straight': { w: 36, l: 120 },
@@ -142,30 +136,107 @@ export function StairShape({ sc, wallW }: { sc: StaircaseData; wallW: number }) 
   )
 }
 
-// Gap-from-wall labels (↑ gap above / ↓ gap below), same idea as the chimney's.
-// Stacked on the LEFT of the stair — DimChips uses the right, top and bottom.
-export function StairGapChips({ sc, halfX, halfY, fs: planFs }: { sc: StaircaseData; halfX: number; halfY: number; fs: number }) {
-  const fs = planFs * 0.7
-  const th = fs * 1.4
-  const items = ([['↑', sc.gapAbove, -1], ['↓', sc.gapBelow, 1]] as const)
-    .filter(([, v]) => v && ftInToInches(v) > 0)
-  if (!items.length) return null
+// ── Keeping the staircase inside the footprint ──
+type Pt = { x: number; y: number }
+
+function insidePoly(pts: Pt[], x: number, y: number): boolean {
+  let inside = false
+  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+    const a = pts[i], b = pts[j]
+    if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) inside = !inside
+  }
+  return inside
+}
+
+// The box (centre ± half extents) lies wholly inside the footprint: its corners
+// are inside and no footprint corner (an L/P notch) pokes into it.
+function boxFits(pts: Pt[], cx: number, cy: number, hx: number, hy: number): boolean {
+  const e = 0.5
+  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]])
+    if (!insidePoly(pts, cx + sx * (hx - e), cy + sy * (hy - e))) return false
+  return !pts.some(p => p.x > cx - hx + e && p.x < cx + hx - e && p.y > cy - hy + e && p.y < cy + hy - e)
+}
+
+/**
+ * The nearest centre to (cx, cy), in plan inches, that keeps the whole
+ * staircase inside the footprint (inset by `inset`, e.g. half a wall).
+ */
+export function fitStairCentre(sc: StaircaseData, cx: number, cy: number, pts: Pt[], inset = 0): Pt {
+  const { halfX, halfY } = halfExtents(sc)
+  const hx = halfX + inset, hy = halfY + inset
+  const xs = pts.map(p => p.x), ys = pts.map(p => p.y)
+  const lo = { x: Math.min(...xs) + hx, y: Math.min(...ys) + hy }
+  const hi = { x: Math.max(...xs) - hx, y: Math.max(...ys) - hy }
+  const clamp = (v: number, a: number, b: number) => a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v))
+  const x0 = clamp(cx, lo.x, hi.x), y0 = clamp(cy, lo.y, hi.y)
+  if (boxFits(pts, x0, y0, hx, hy)) return { x: x0, y: y0 }
+  // Blocked by a notch: try a grid plus every position snug against a corner.
+  const cands = (a: number, b: number, v: number, cs: number[], h: number) => {
+    const out = [v]
+    for (let t = a; t <= b; t += 6) out.push(t)
+    for (const c of cs) out.push(c - h, c + h)
+    return out.filter(t => t >= a - 0.01 && t <= b + 0.01)
+  }
+  let best: Pt | null = null, bestD = Infinity
+  for (const x of cands(lo.x, hi.x, x0, xs, hx))
+    for (const y of cands(lo.y, hi.y, y0, ys, hy)) {
+      const d = (x - cx) ** 2 + (y - cy) ** 2
+      if (d < bestD && boxFits(pts, x, y, hx, hy)) { best = { x, y }; bestD = d }
+    }
+  return best ?? { x: x0, y: y0 }   // too big to fit anywhere — keep it centred
+}
+
+/**
+ * Gap above / below drawn on the plan: a dimension line from the staircase out
+ * to the wall it's measured to, so the surveyor sees exactly which gap each
+ * number is. Plan (inch) coords; (cx, cy) is the staircase centre.
+ */
+export function StairGapLines({ sc, cx, cy, points, fs: planFs, showEmpty = false }: {
+  sc: StaircaseData; cx: number; cy: number; points: Pt[]; fs: number; showEmpty?: boolean
+}) {
+  const { halfX, halfY } = halfExtents(sc)
+  const fs = planFs * 0.72
+  const sw = fs * 0.12
+  const gx = cx - halfX * 0.5   // left half — the size chips sit centre / right
+  const ys = points.flatMap((a, i) => {
+    const b = points[(i + 1) % points.length]
+    return Math.abs(a.y - b.y) < 0.5 && gx >= Math.min(a.x, b.x) - 0.5 && gx <= Math.max(a.x, b.x) + 0.5 ? [a.y] : []
+  })
+  const top = cy - halfY, bot = cy + halfY
+  const above = ys.filter(y => y <= top + 0.5)
+  const below = ys.filter(y => y >= bot - 0.5)
+  const items = [
+    { key: 'above', v: sc.gapAbove, from: top, to: above.length ? Math.max(...above) : null, arrow: '↑', name: 'Gap above' },
+    { key: 'below', v: sc.gapBelow, from: bot, to: below.length ? Math.min(...below) : null, arrow: '↓', name: 'Gap below' },
+  ]
   return (
-    <>
-      {items.map(([arrow, v, dir]) => {
-        const label = `${arrow} ${ftInLabel(v!)}`
-        const w = label.length * fs * 0.6 + fs * 0.9
-        const cx = -halfX - fs * 0.6 - w / 2
-        const cy = dir * Math.min(halfY * 0.5, halfY - th / 2)
+    <g pointerEvents="none">
+      {items.map(({ key, v, from, to, arrow, name }) => {
+        const set = !!v && ftInToInches(v) > 0
+        // Nothing to show when it's unmeasured and the staircase is hard against the wall.
+        if (to == null || (!set && (!showEmpty || Math.abs(to - from) < 2))) return null
+        const label = set ? `${arrow} ${ftInLabel(v!)}` : name
+        const tw = label.length * fs * 0.58 + fs * 0.9, th = fs * 1.4
+        const tick = fs * 0.45
+        // Chip on the line when there's room, else beside it.
+        const onLine = Math.abs(to - from) > th * 1.2
+        const chx = onLine ? gx : gx - tw / 2 - fs * 0.4
+        const chy = (from + to) / 2
         return (
-          <g key={arrow}>
-            <rect x={cx - w / 2} y={cy - th / 2} width={w} height={th} rx={th / 2} fill="white" stroke="#A69C90" strokeWidth={fs * 0.1} />
-            <text x={cx} y={cy} textAnchor="middle" dominantBaseline="central"
-              fontSize={fs} fontWeight="600" fill="#7A736B" fontFamily="system-ui,sans-serif">{label}</text>
+          <g key={key}>
+            <line x1={gx} y1={from} x2={gx} y2={to} stroke="#7A736B" strokeWidth={sw}
+              strokeDasharray={`${fs * 0.45} ${fs * 0.3}`} />
+            <line x1={gx - tick} y1={from} x2={gx + tick} y2={from} stroke="#7A736B" strokeWidth={sw} />
+            <line x1={gx - tick} y1={to} x2={gx + tick} y2={to} stroke="#7A736B" strokeWidth={sw} />
+            <rect x={chx - tw / 2} y={chy - th / 2} width={tw} height={th} rx={th / 2}
+              fill="white" stroke={set ? '#7A736B' : '#C9BFB2'} strokeWidth={sw}
+              strokeDasharray={set ? undefined : `${fs * 0.3} ${fs * 0.2}`} />
+            <text x={chx} y={chy} textAnchor="middle" dominantBaseline="central"
+              fontSize={fs} fontWeight="600" fill={set ? '#5E5850' : '#A69C90'} fontFamily="system-ui,sans-serif">{label}</text>
           </g>
         )
       })}
-    </>
+    </g>
   )
 }
 
@@ -277,7 +348,16 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
     return (feat?.noStaircases !== undefined || stairs.length > 0) ? 'list' : 'question'
   })
   const [activeId, setActiveId] = useState<string|null>(null)
-  const planDimsRef = useRef<{ W: number; H: number }|null>(null)
+  // Plan geometry from the last render — keeps the staircase inside the footprint.
+  const planRef = useRef<{ W: number; H: number; points: Pt[]; inset: number }|null>(null)
+  const keepCtx = (ctx: PlanCtx) => { planRef.current = { W: ctx.W, H: ctx.H, points: ctx.shape.points as Pt[], inset: ctx.wallW / 2 } }
+  // Centre fractions for a staircase at (x, y) in plan inches, nudged inside the footprint.
+  const fitPct = (sc: StaircaseData, x: number, y: number) => {
+    const g = planRef.current
+    if (!g) return {}
+    const c = fitStairCentre(sc, x, y, g.points, g.inset)
+    return { xPct: c.x / g.W, yPct: c.y / g.H }
+  }
 
   if (!fd) return null
   const staircases = fd.interiorFeatures.staircases ?? []
@@ -296,7 +376,13 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
     setActiveId('__last__')
     setPhase('edit')
   }
-  const patch = (p: Partial<Omit<StaircaseData,'id'>>) => { if (active) updateStaircase(active.id, p) }
+  // Any change that resizes or turns the staircase re-fits it inside the plan.
+  const patch = (p: Partial<Omit<StaircaseData,'id'>>) => {
+    if (!active) return
+    const next = { ...active, ...p }
+    const g = planRef.current
+    updateStaircase(active.id, g ? { ...p, ...fitPct(next, next.xPct * g.W, next.yPct * g.H) } : p)
+  }
   // Switch type, resetting to that type's typical dimensions.
   const setType = (type: StaircaseType) => {
     const d = TYPE_DEFAULTS[type]
@@ -304,19 +390,15 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
   }
 
   // Tap the plan to move the active staircase there.
-  const handlePlanClick = (xSvg: number, ySvg: number, W: number, H: number) => {
-    planDimsRef.current = { W, H }
-    if (active) updateStaircase(active.id, {
-      xPct: Math.max(0.06, Math.min(0.94, xSvg/W)),
-      yPct: Math.max(0.06, Math.min(0.94, ySvg/H)),
-    })
+  const handlePlanClick = (xSvg: number, ySvg: number) => {
+    if (active) updateStaircase(active.id, fitPct(active, xSvg, ySvg))
   }
 
   // Drag the active staircase.
   const startDrag = useCallback((e: React.MouseEvent|React.TouchEvent, ctx: PlanCtx, sc: StaircaseData) => {
     e.stopPropagation()
     const svgEl = ctx.svgRef.current; const W=ctx.W, H=ctx.H
-    planDimsRef.current = {W,H}
+    const points = ctx.shape.points as Pt[], inset = ctx.wallW / 2
     const getP = (ev: MouseEvent|TouchEvent) => {
       const cl = 'touches' in ev ? ev.touches[0] : ev
       return svgPointOf(svgEl, cl.clientX, cl.clientY)
@@ -326,10 +408,8 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
     const dx = sp0.x - sc.xPct*W, dy = sp0.y - sc.yPct*H
     const onMove = (ev: MouseEvent|TouchEvent) => {
       const sp = getP(ev); if (!sp) return
-      updateStaircase(sc.id, {
-        xPct: Math.max(0.05, Math.min(0.95, (sp.x-dx)/W)),
-        yPct: Math.max(0.05, Math.min(0.95, (sp.y-dy)/H)),
-      })
+      const c = fitStairCentre(sc, sp.x-dx, sp.y-dy, points, inset)
+      updateStaircase(sc.id, { xPct: c.x/W, yPct: c.y/H })
     }
     const onUp = () => {
       window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp)
@@ -387,26 +467,22 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
           ))}
         </div>
 
-        {/* Direction + flip */}
+        {/* Turn a quarter at a time / mirror it */}
         <div className="flex gap-2">
-          {DIRECTIONS.map(d => (
-            <button key={d.rotation} onClick={() => patch({ rotation: d.rotation })}
-              className={cn('flex-1 py-2 text-base rounded-xl border-2 font-semibold transition-all',
-                active.rotation === d.rotation ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-500 hover:border-plot-300')}>
-              {d.label}
-            </button>
-          ))}
+          <button onClick={() => patch({ rotation: ((active.rotation + 90) % 360) as StaircaseData['rotation'] })}
+            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-neutral-200 bg-white text-sm font-semibold text-neutral-700 hover:border-plot-300 active:scale-[0.98] transition-all">
+            <RotateCw size={17} /> Rotate
+          </button>
           <button onClick={() => patch({ flipped: !active.flipped })}
-            className={cn('px-3 py-2 rounded-xl border-2 text-sm font-semibold transition-all',
-              active.flipped ? 'border-plot-500 bg-plot-50 text-plot-700' : 'border-neutral-200 bg-white text-neutral-500 hover:border-plot-300')}>
-            ⇄
+            className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl border-2 border-neutral-200 bg-white text-sm font-semibold text-neutral-700 hover:border-plot-300 active:scale-[0.98] transition-all">
+            <FlipHorizontal2 size={17} /> Flip
           </button>
         </div>
 
         {/* Floor plan — drag or tap to position */}
         <FloorPlanSVG fd={fd} onPlanClick={handlePlanClick} hint="Drag the staircase or tap the plan to position it">
           {(ctx) => {
-            planDimsRef.current = { W: ctx.W, H: ctx.H }
+            keepCtx(ctx)
             const fs = ctx.scale*0.03
             return (
               <>
@@ -414,19 +490,21 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
                   const isActive = sc.id === resolvedId
                   const { halfX, halfY } = halfExtents(sc)
                   return (
-                    <g key={sc.id} opacity={isActive ? 1 : 0.35} transform={`translate(${sc.xPct*ctx.W} ${sc.yPct*ctx.H})`}>
-                      <StairShape sc={sc} wallW={ctx.wallW} />
-                      {isActive && (
-                        <>
-                          <rect x={-halfX} y={-halfY} width={halfX*2} height={halfY*2}
-                            fill="transparent" style={{ cursor:'grab' }}
-                            onMouseDown={e => startDrag(e, ctx, sc)}
-                            onTouchStart={e => startDrag(e, ctx, sc)}
-                            onClick={e => e.stopPropagation()} />
-                          <DimChips sc={sc} halfX={halfX} halfY={halfY} fs={fs} />
-                          <StairGapChips sc={sc} halfX={halfX} halfY={halfY} fs={fs} />
-                        </>
-                      )}
+                    <g key={sc.id}>
+                      {isActive && <StairGapLines sc={sc} cx={sc.xPct*ctx.W} cy={sc.yPct*ctx.H} points={ctx.shape.points} fs={fs} showEmpty />}
+                      <g opacity={isActive ? 1 : 0.35} transform={`translate(${sc.xPct*ctx.W} ${sc.yPct*ctx.H})`}>
+                        <StairShape sc={sc} wallW={ctx.wallW} />
+                        {isActive && (
+                          <>
+                            <rect x={-halfX} y={-halfY} width={halfX*2} height={halfY*2}
+                              fill="transparent" style={{ cursor:'grab' }}
+                              onMouseDown={e => startDrag(e, ctx, sc)}
+                              onTouchStart={e => startDrag(e, ctx, sc)}
+                              onClick={e => e.stopPropagation()} />
+                            <DimChips sc={sc} halfX={halfX} halfY={halfY} fs={fs} />
+                          </>
+                        )}
+                      </g>
                     </g>
                   )
                 })}
@@ -455,6 +533,7 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
         {/* Gaps from the wall — same as the chimney */}
         <div className="flex flex-col gap-2">
           <h3 className="text-sm font-semibold text-neutral-700">Gap measurements</h3>
+          <p className="text-xs text-neutral-400 -mt-1">From the staircase to the wall — the dashed lines on the plan show where.</p>
           <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
             <FtInInput compact label="Gap above" value={active.gapAbove ?? { ft: 0, in: 0 }} onChange={v => patch({ gapAbove: v })} />
             <FtInInput compact label="Gap below" value={active.gapBelow ?? { ft: 0, in: 0 }} onChange={v => patch({ gapBelow: v })} />
@@ -519,17 +598,19 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
       {/* Plan — read-only overview */}
       <FloorPlanSVG fd={fd}>
         {(ctx) => {
-          planDimsRef.current = { W: ctx.W, H: ctx.H }
+          keepCtx(ctx)
           const fs = ctx.scale*0.03
           return (
             <>
               {staircases.map(sc => {
                 const { halfX, halfY } = halfExtents(sc)
                 return (
-                  <g key={sc.id} transform={`translate(${sc.xPct*ctx.W} ${sc.yPct*ctx.H})`}>
-                    <StairShape sc={sc} wallW={ctx.wallW} />
-                    <DimChips sc={sc} halfX={halfX} halfY={halfY} fs={fs} />
-                    <StairGapChips sc={sc} halfX={halfX} halfY={halfY} fs={fs} />
+                  <g key={sc.id}>
+                    <StairGapLines sc={sc} cx={sc.xPct*ctx.W} cy={sc.yPct*ctx.H} points={ctx.shape.points} fs={fs} />
+                    <g transform={`translate(${sc.xPct*ctx.W} ${sc.yPct*ctx.H})`}>
+                      <StairShape sc={sc} wallW={ctx.wallW} />
+                      <DimChips sc={sc} halfX={halfX} halfY={halfY} fs={fs} />
+                    </g>
                   </g>
                 )
               })}
