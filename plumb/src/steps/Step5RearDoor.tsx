@@ -193,14 +193,15 @@ export function Step5RearDoor() {
           <h3 className="text-sm font-semibold text-neutral-900">Door &amp; window gaps</h3>
           <p className="text-xs text-neutral-500 mt-0.5 mb-3">
             {survey?.layout === 'flatback'
-              ? 'Tap a chip to record the gaps: door to W1, W1 to W2, and W2 out to the corner.'
-              : 'Tap a chip to record the gap from the door to the window and out to the corner.'}
+              ? 'Tap a chip to record two gaps: door to W1, and W1 to W2.'
+              : 'Tap the chip to record the gap from the door to the window.'}
           </p>
           <OpeningGapPlan
             fd={floor}
             openings={floor.openings.filter(o => o.wall === 'rear')}
             cropWall="rear"
             includeDoorGaps
+            cornerGaps={false}
             underlay={({ W, H, wallW, scale }) =>
               floor.interiorFeatures.vestibule ? (
                 <VestibuleLayer

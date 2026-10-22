@@ -98,14 +98,14 @@ function fullViewBox(fd: FloorData, shape: Shape): string {
 
 /**
  * Zoomed strip of one wall showing just the gaps the surveyor measured
- * (door↔W1, W1↔W2, W2↔side wall on the rear…) — same segments and W-numbers as the app.
+ * (door↔W1, W1↔W2…) — same segments and W-numbers as the app.
  */
 export function WallGapStrip({ fd, shape, wallSide, dims }: { fd: FloorData; shape: Shape; wallSide: 'front' | 'rear'; dims?: OpeningDims }) {
   const walls = buildWalls(shape)
   const wall = walls.find(w => w.side === wallSide)
   const ops = fd.openings.filter(o => o.wall === wallSide)
   if (!wall || !ops.length) return null
-  const segs = wallSegments(ops, walls, true, wallSide !== 'front')
+  const segs = wallSegments(ops, walls, true, false)
   if (!segs.length) return null
 
   const W = shape.width, H = shape.height

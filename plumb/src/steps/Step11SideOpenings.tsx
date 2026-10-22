@@ -48,9 +48,7 @@ export function Step11SideOpenings() {
         <div>
           <h2 className="text-lg font-semibold text-neutral-900">Side Openings</h2>
           <p className="text-sm text-neutral-500 mt-0.5">
-            {flat
-              ? 'Are there any existing side openings — windows or doors on a side wall (end of row, detached)?'
-              : 'Are there any existing side openings on the rear bump-out?'}
+            Are there any existing side openings — windows or doors on a side wall?
           </p>
         </div>
         <YesNo
@@ -108,8 +106,8 @@ export function Step11SideOpenings() {
         <h2 className="text-lg font-semibold text-neutral-900">Side Openings</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
           {flat
-            ? 'Windows and doors on a full side wall. Turn on the side that has them, then place them. They carry up to every floor.'
-            : "Windows and doors on the rear bump-out's side walls (they carry up to the 2nd floor) or on a full side wall (carries up to every floor)."}
+            ? 'Tap the side wall that has the window or door. Openings on a side wall carry up to every floor.'
+            : "Tap the side wall that has the window or door. Bump-out side openings carry up to the 2nd floor; ones on a full side wall carry up to every floor."}
         </p>
         <button onClick={() => setPhase('q1')}
           className="self-start text-xs text-neutral-400 underline mt-0.5">

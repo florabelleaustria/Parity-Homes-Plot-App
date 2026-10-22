@@ -81,7 +81,7 @@ function OutlinePlan({ fd, shape }: { fd: FloorData; shape: ReturnType<typeof ge
 function sideOpeningRows(survey: Survey, fd: FloorData): [string, string][] {
   const items = survey.sideOpeningItems ?? []
   if (!items.length) return [['Side openings', 'None placed']]
-  const walls = sideOpeningWalls(fd, survey.openSideWalls ?? [])
+  const walls = sideOpeningWalls(fd)
   const names = sideWallNames(walls), tags = sideOpeningTags(items, walls)
   return items.map((it, i) => {
     const prev = items.slice(0, i).filter(p => p.wall === it.wall).pop()

@@ -3,7 +3,7 @@ import { create } from 'zustand'
 import type {
   Survey, FloorKey, FloorData, Opening, OutlineDimensions, Layout, OpeningSide,
   ChimneyData, VestibuleData, StaircaseData, PartitionData, FloorInteriorFeatures, StepNote, FtIn,
-  OpeningDims, SideOpeningItem, OpenSide, BasementRearDoor, BasementWindowDim, TransomFlags, ThirdFloorFootprint,
+  OpeningDims, SideOpeningItem, BasementRearDoor, BasementWindowDim, TransomFlags, ThirdFloorFootprint,
   TransomKey, OpeningDim, BasementType, HeightMode,
 } from '@/types/survey'
 import { createSurvey, ftInToInches, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultBasementWindow, defaultTransomDim } from '@/types/survey'
@@ -119,7 +119,6 @@ interface SurveyStore {
   /** Replace the tapped side openings (in order along each wall). */
   setSideOpeningItems: (items: SideOpeningItem[]) => void
   /** Which full side walls are open (not party walls) for side openings. */
-  setOpenSideWalls: (sides: OpenSide[]) => void
   setBasementRearWindows: (keep: boolean) => void
   setBasementFrontDoor: (width: FtIn | undefined) => void
   setBasementFrontDoorHeight: (height: FtIn) => void
@@ -363,12 +362,6 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     }, openingDimsOf(s))),
 
     setSideOpeningItems: (items) => mutate(s => regenAll({ ...s, sideOpeningItems: items }, openingDimsOf(s))),
-
-    // Closing a side wall again drops the openings placed on it.
-    setOpenSideWalls: (sides) => mutate(s => regenAll({
-      ...s, openSideWalls: sides,
-      sideOpeningItems: s.sideOpeningItems?.filter(it => !(it.wall === 'left' || it.wall === 'right') || sides.includes(it.wall)),
-    }, openingDimsOf(s))),
 
     setBasementRearWindows: (keep) => mutate(s => regenAll({ ...s, basementRearWindows: keep }, openingDimsOf(s))),
     setBasementFrontDoor: (width) => mutate(s => regenAll({ ...s, basementFrontDoor: width }, openingDimsOf(s))),

@@ -90,7 +90,6 @@ export function defaultSideWindow(): SideWindowDim {
  * the first one), so the surveyor enters exactly what they measure.
  */
 /** A full side wall of the plan (as drawn, street at the bottom). */
-export type OpenSide = 'left' | 'right'
 
 export interface SideOpeningItem {
   id: string
@@ -298,9 +297,6 @@ export interface Survey {
   // Side openings tapped onto the bump-out's side walls, in order along each
   // wall. Once set (even empty) these replace the legacy two auto windows.
   sideOpeningItems?: SideOpeningItem[]
-  // Full side walls that aren't party walls (end of row / detached), so they
-  // can take side openings too. Unset = party walls on both sides.
-  openSideWalls?: OpenSide[]
   basementRearWindows?: boolean       // two rear windows on the basement (aligned to F1)
   basementFrontDoor?: FtIn            // front door (its width); replaces the middle front window
   basementFrontDoorHeight?: FtIn      // front door height (English basement)
