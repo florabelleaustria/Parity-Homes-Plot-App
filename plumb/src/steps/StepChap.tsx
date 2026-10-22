@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Check, Copy, FileText } from 'lucide-react'
+import { ArrowRight, Check, Copy, FileText } from 'lucide-react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import {
   OTHER, MULTI_SEP, ELEVATIONS, elevationElements, chapPicks, chapAbsent,
@@ -175,7 +175,9 @@ function ElevationNotes({ label, notes }: { label: string; notes: string[] }) {
 
 export function StepChap() {
   const answers = useSurveyStore(s => s.activeSurvey()?.chapAnswers) ?? {}
-  const [elev, setElev] = useState<Elevation>('front')
+  // Shared with the footer: Next on the front elevation goes to the rear one.
+  const elev = useSurveyStore(s => s.chapElevation)
+  const setElev = useSurveyStore(s => s.setChapElevation)
   const count = (e: Elevation) => {
     const els = elevationElements(e)
     return { total: els.length, answered: els.filter(el => done(answers, el)).length }
@@ -227,8 +229,8 @@ export function StepChap() {
 
       {elev === 'front' && (
         <button onClick={() => switchTo('rear')}
-          className="self-end text-sm font-semibold text-plot-600 hover:text-plot-700 px-3 py-2">
-          Continue to Rear Elevation →
+          className="w-full flex items-center justify-center gap-2 py-3.5 rounded-xl bg-plot-500 hover:bg-plot-600 text-white text-sm font-semibold transition-colors active:scale-[0.98]">
+          Continue to Rear Elevation <ArrowRight size={16} />
         </button>
       )}
     </div>

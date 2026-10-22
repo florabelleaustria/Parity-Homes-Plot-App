@@ -59,6 +59,7 @@ export function SurveyPage() {
   const {
     activeSurvey, activeFloorData, activeStep, activeFloor,
     goHome, nextStep, prevStep, setFloor, setStep, completeSurvey, setFloorLocked,
+    chapElevation, setChapElevation,
   } = useSurveyStore()
 
   const survey = activeSurvey()
@@ -173,12 +174,16 @@ export function SurveyPage() {
   // IS completing the step, so there's nothing to gate and nothing more to show).
   const advance = () => {
     if (onFinal) { completeSurvey(); return }
-    if (onChap) { setStep(FINAL_STEP); return }
+    // CHAP is answered in two halves: front elevation → rear elevation → Final.
+    if (onChap) {
+      if (chapElevation === 'front') { setChapElevation('rear'); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
+      setStep(FINAL_STEP); return
+    }
     // Basement is a single step — leaving it marks it done, same as any other floor.
     if (onBasement) {
       setFloorLocked('basement', true)
       const next = keys[floorIdx + 1]
-      if (next) setFloor(next); else setStep(CHAP_STEP)
+      if (next) setFloor(next); else { setChapElevation('front'); setStep(CHAP_STEP) }
       return
     }
 
@@ -198,7 +203,7 @@ export function SurveyPage() {
     setFloorLocked(activeFloor, true)
     const next = keys[floorIdx + 1]
     if (next) setFloor(next)
-    else setStep(CHAP_STEP)
+    else { setChapElevation('front'); setStep(CHAP_STEP) }
   }
 
   const handleNext = () => {
@@ -208,6 +213,7 @@ export function SurveyPage() {
 
   const handlePrev = () => {
     if (onFinal) { setStep(CHAP_STEP); return }
+    if (onChap && chapElevation === 'rear') { setChapElevation('front'); window.scrollTo({ top: 0, behavior: 'smooth' }); return }
     if (onChap) {
       // Go back to the last floor's height step (its final per-floor screen)
       setFloor(keys[keys.length - 1])
@@ -231,7 +237,7 @@ export function SurveyPage() {
   const nextLabel = onFinal
     ? 'Finish Survey'
     : onChap
-      ? 'Final Details'
+      ? (chapElevation === 'front' ? 'Rear Elevation' : 'Final Details')
     : onBasement
       ? 'Finish Basement'
       : isLastFloor && activeStep === HEIGHT_STEP

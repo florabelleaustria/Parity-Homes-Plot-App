@@ -79,6 +79,9 @@ interface SurveyStore {
   pendingPrint: boolean
   exportPdf: (id: string) => void
   clearPendingPrint: () => void
+  /** Which half of CHAP Site Verification is showing (screen state, not saved). */
+  chapElevation: 'front' | 'rear'
+  setChapElevation: (e: 'front' | 'rear') => void
 
   goLanding: () => void
   goDashboard: () => void
@@ -233,6 +236,8 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     pendingPrint: false,
     exportPdf: (id) => set({ surveys: refreshed(id), activeSurveyId: id, page: 'complete', pendingPrint: true }),
     clearPendingPrint: () => set({ pendingPrint: false }),
+    chapElevation: 'front',
+    setChapElevation: (chapElevation) => set({ chapElevation }),
 
     newSurvey: () => {
       const survey = createSurvey()
