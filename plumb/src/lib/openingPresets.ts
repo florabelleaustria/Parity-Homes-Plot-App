@@ -1,6 +1,6 @@
 import { uid } from '@/lib/utils'
 import type { Opening, OpeningSide, OpeningDims, OpeningDim, Survey, VestibuleData, FloorData, FloorKey, SideOpeningItem, WallSide } from '@/types/survey'
-import { ftInToInches, inchesToFtIn, defaultOpeningDims, defaultBasementWindow, floorKeysFor, windowSillIn, floorData, sideOpeningsAnswer, sideItemsFor } from '@/types/survey'
+import { ftInToInches, inchesToFtIn, defaultOpeningDims, basementWindowsFor, floorKeysFor, windowSillIn, floorData, sideOpeningsAnswer, sideItemsFor } from '@/types/survey'
 import { getShapePoints } from '@/lib/geometry'
 import { buildWalls, type WallSeg } from '@/lib/planUtils'
 
@@ -37,7 +37,10 @@ export { dimsOf as openingDimsOf }
 export function upperWindowDimsFor(survey: Survey, key: 'f2' | 'f3'): { front: OpeningDim; rear: OpeningDim } {
   const d = dimsOf(survey)
   const u = survey.upperWindowDims?.[key]
-  return { front: u?.front ?? d.frontWindow, rear: u?.rear ?? d.rearWindow }
+  // The width stays the 1st floor's unless this floor typed its own.
+  const pick = (own: OpeningDim | undefined, base: OpeningDim, custom?: boolean): OpeningDim =>
+    ({ ...(own ?? base), width: custom && own ? own.width : base.width })
+  return { front: pick(u?.front, d.frontWindow, u?.customWidth?.front), rear: pick(u?.rear, d.rearWindow, u?.customWidth?.rear) }
 }
 
 /** Resize a window to a measured size, keeping its centre where it was. */
@@ -134,15 +137,17 @@ function bDoorOpening(wall: WallSide, offIn: number, widthIn: number, hingeRight
 function basementOpenings(
   survey: Survey, _dims: OpeningDims, W: number, bFront: Opening[], bRear: Opening[],
 ): Opening[] {
-  const bw = survey.basementWindow ?? defaultBasementWindow()
-  const winW = ftInToInches(bw.width), winH = ftInToInches(bw.height)
+  const bw = basementWindowsFor(survey)
+  const size = (wall: WallSide) => wall === 'front' ? bw.front : bw.rear
+  const winW = ftInToInches(bw.front.width)
+  const rearW = ftInToInches(bw.rear.width)
   const walls = buildWalls(getShapePoints(survey.layout, survey.mirrored, survey.outline))
   const rearLen = walls.find(w => w.side === 'rear')?.len ?? W
   const centerOf = (o: Opening) => ftInToInches(o.offsetFromEdge) + ftInToInches(o.width) / 2
   const mkWin = (wall: WallSide, center: number, w: number): Opening => ({
     id: mkId(), wall, type: 'window',
     offsetFromEdge: toFI(Math.max(0, center - w / 2)), width: toFI(w),
-    sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + winH),
+    sillHeight: toFI(WIN_SILL), headerHeight: toFI(WIN_SILL + ftInToInches(size(wall).height)),
   })
 
   const out: Opening[] = []
@@ -189,26 +194,26 @@ function basementOpenings(
       const leftC = rearCenters[0], rightC = rearCenters[rearCenters.length - 1]
       if (rd.side === 'left') {
         out.push(bDoorOpening('rear', Math.max(6, leftC - dW / 2), dW, false, dH))   // back-left
-        out.push(mkWin('rear', rightC, winW))                                        // window stays right
+        out.push(mkWin('rear', rightC, rearW))                                        // window stays right
       } else {
         out.push(bDoorOpening('rear', Math.min(rearLen - dW - 6, rightC - dW / 2), dW, true, dH))  // back-right swings the other way
-        out.push(mkWin('rear', leftC, winW))                                         // window stays left
+        out.push(mkWin('rear', leftC, rearW))                                         // window stays left
       }
     } else if (rearCenters.length === 1) {
       // Only one rear-wall window position — keep it, put the door clear on the chosen side.
       const c = rearCenters[0]
       const off = rd.side === 'left' ? 6 : Math.max(0, rearLen - dW - 6)
       out.push(bDoorOpening('rear', off, dW, rd.side === 'right', dH))
-      out.push(mkWin('rear', c, winW))
+      out.push(mkWin('rear', c, rearW))
     } else {
       const off = rd.side === 'left' ? 6 : Math.max(0, rearLen - dW - 6)         // corner margin, no overlap
       out.push(bDoorOpening('rear', off, dW, rd.side === 'right', dH))
     }
   } else {
-    for (const c of rearCenters) out.push(mkWin('rear', c, winW))
+    for (const c of rearCenters) out.push(mkWin('rear', c, rearW))
   }
   // The indent (step) wall mirrors F1's indent window when rear windows are kept.
-  for (const iw of indentWins) out.push(mkWin(iw.wall, centerOf(iw), winW))
+  for (const iw of indentWins) out.push(mkWin(iw.wall, centerOf(iw), rearW))
   return out
 }
 

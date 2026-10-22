@@ -62,7 +62,11 @@ export function windowSillIn(d: OpeningDim): number {
   return d.sill ? ftInToInches(d.sill) : 36
 }
 /** Window sizes for one upper floor — unset walls follow the 1st floor. */
-export interface UpperWindowDims { front?: OpeningDim; rear?: OpeningDim }
+export interface UpperWindowDims {
+  front?: OpeningDim; rear?: OpeningDim
+  /** Width typed for this floor; otherwise (the default) it's the 1st floor's. */
+  customWidth?: { front?: boolean; rear?: boolean }
+}
 export interface OpeningDims {
   frontDoor: OpeningDim
   frontWindow: OpeningDim
@@ -105,6 +109,21 @@ export interface BasementWindowDim { width: FtIn; height: FtIn }
 export function defaultBasementWindow(): BasementWindowDim {
   return { width: { ft: 3, in: 0 }, height: { ft: 2, in: 0 } }
 }
+/**
+ * Basement front / rear window sizes: each width is the 1st floor's window
+ * width on that wall unless the surveyor typed one; the heights are typed.
+ */
+export function basementWindowsFor(survey: Survey): { front: BasementWindowDim; rear: BasementWindowDim } {
+  const d = survey.openingDims ?? defaultOpeningDims()
+  const f = survey.basementWindow ?? defaultBasementWindow()
+  const r = survey.basementRearWindow ?? f
+  const custom = survey.basementCustomWidth ?? {}
+  return {
+    front: { ...f, width: custom.front ? f.width : d.frontWindow.width },
+    rear: { ...r, width: custom.rear ? r.width : d.rearWindow.width },
+  }
+}
+
 /** Optional basement back door — on the rear wall, left or right. */
 export interface BasementRearDoor { side: 'left' | 'right'; width: FtIn; height?: FtIn }
 
@@ -305,7 +324,10 @@ export interface Survey {
   basementFrontDoor?: FtIn            // front door (its width); replaces the middle front window
   basementFrontDoorHeight?: FtIn      // front door height (English basement)
   basementRearDoor?: BasementRearDoor // back door, left or right
-  basementWindow?: BasementWindowDim  // basement window size
+  basementWindow?: BasementWindowDim  // basement FRONT window size
+  basementRearWindow?: BasementWindowDim  // basement rear window size (when it has rear windows)
+  // Basement window widths follow the 1st floor's front / rear windows unless typed.
+  basementCustomWidth?: { front?: boolean; rear?: boolean }
   floorCount: 2 | 3
   hasBasement: boolean
   openings: Record<FloorKey, Opening[]>

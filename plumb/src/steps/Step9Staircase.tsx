@@ -5,7 +5,8 @@ import type { PlanCtx } from '@/components/FloorPlanSVG'
 import { FtInInput } from '@/components/FtInInput'
 import { PhotoStrip } from '@/components/PhotoStrip'
 import { TransomToggle } from '@/components/TransomToggle'
-import { ftInToInches, inchesToFtIn, ftInLabel, photoList } from '@/types/survey'
+import { ftInToInches, inchesToFtIn, ftInLabel, photoList, floorData, FLOOR_LABEL } from '@/types/survey'
+import { getShapePoints } from '@/lib/geometry'
 import type { FtIn, StaircaseData, StaircaseType } from '@/types/survey'
 import { Trash2, ChevronLeft, Plus, RotateCw, FlipHorizontal2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -428,6 +429,28 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
     window.addEventListener('touchmove', onMove, {passive:false}); window.addEventListener('touchend', onUp)
   }, [updateStaircase])
 
+  // Upper floors can copy the floor below's staircases (2nd ← 1st; 3rd ← 2nd,
+  // or the 1st when the 2nd has none) — same size, type and spot, refitted to
+  // this floor's footprint. Photos aren't copied.
+  const survey = activeSurvey()
+  const belowKey = activeFloor === 'f2' ? 'f1'
+    : activeFloor === 'f3' ? ((survey?.interiorFeatures?.f2?.staircases ?? []).length ? 'f2' : 'f1') : null
+  const below = survey && belowKey ? survey.interiorFeatures?.[belowKey]?.staircases ?? [] : []
+  const copyBelow = () => {
+    if (!survey || !belowKey) return
+    const from = floorData(survey, belowKey)
+    const a = getShapePoints(from.layout, from.mirrored, from.outline)
+    const b = getShapePoints(fd.layout, fd.mirrored, fd.outline)
+    const shift = a.height - b.height   // a flat 3rd floor is drawn from its own rear wall
+    setNoStaircases(false)
+    for (const sc of below) {
+      const { id: _id, photoUrl: _photo, photoUrls: _photos, ...rest } = sc
+      const c = fitStairCentre(sc, sc.xPct * a.width, sc.yPct * a.height - shift, b.points as Pt[], 4)
+      addStaircase({ ...rest, xPct: c.x / b.width, yPct: c.y / b.height })
+    }
+    setPhase('list')
+  }
+
   // ── PHASE: QUESTION ───────────────────────────────────────────────
   if (phase === 'question') {
     return (
@@ -450,6 +473,13 @@ export function Step9Staircase({ onAnsweredNo }: { onAnsweredNo?: () => void }) 
             No
           </button>
         </div>
+        {below.length > 0 && belowKey && (
+          <button onClick={copyBelow}
+            className="w-full py-3.5 rounded-2xl border-2 border-dashed border-plot-300 bg-plot-50 text-sm font-semibold text-plot-700 hover:bg-plot-100 transition-colors">
+            Same staircase as the {FLOOR_LABEL[belowKey]}
+            <span className="block text-xs font-normal text-plot-700/70">Copies its size, type and position — adjust after if needed</span>
+          </button>
+        )}
       </div>
     )
   }

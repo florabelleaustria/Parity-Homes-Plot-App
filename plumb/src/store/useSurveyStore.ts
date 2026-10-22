@@ -6,7 +6,7 @@ import type {
   OpeningDims, SideOpeningItem, BasementRearDoor, BasementWindowDim, TransomFlags, ThirdFloorFootprint,
   TransomKey, OpeningDim, BasementType, HeightMode,
 } from '@/types/survey'
-import { createSurvey, sideItemsFor, ftInToInches, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultBasementWindow, defaultTransomDim } from '@/types/survey'
+import { createSurvey, sideItemsFor, basementWindowsFor, ftInToInches, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultBasementWindow, defaultTransomDim } from '@/types/survey'
 import { loadSurveys, saveSurvey, saveSurveys, loadTrash, saveTrash } from '@/lib/storage'
 import type { TrashedSurvey } from '@/lib/storage'
 import { resolveLWallOutline } from '@/lib/geometry'
@@ -127,6 +127,11 @@ interface SurveyStore {
   setBasementFrontDoorHeight: (height: FtIn) => void
   setBasementRearDoor: (door: BasementRearDoor | undefined) => void
   setBasementWindow: (patch: Partial<BasementWindowDim>) => void
+  setBasementRearWindow: (patch: Partial<BasementWindowDim>) => void
+  /** Basement window width: follow the 1st floor (same) or type it. */
+  setBasementSameWidth: (wall: 'front' | 'rear', same: boolean) => void
+  /** 2nd / 3rd floor window width: follow the 1st floor (same) or type it. */
+  setUpperSameWidth: (floor: 'f2' | 'f3', wall: 'front' | 'rear', same: boolean) => void
   setOpeningDim: (kind: keyof OpeningDims, field: 'width' | 'height' | 'sill', value: FtIn) => void
   setUpperWindowDim: (floor: 'f2' | 'f3', wall: 'front' | 'rear', field: 'width' | 'height' | 'sill', value: FtIn) => void
   setVestibuleDim: (field: 'width' | 'depth', value: FtIn) => void
@@ -382,6 +387,20 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
     setBasementRearDoor: (door) => mutate(s => regenAll({ ...s, basementRearDoor: door }, openingDimsOf(s))),
     setBasementWindow: (patch) => mutate(s => regenAll(
       { ...s, basementWindow: { ...defaultBasementWindow(), ...s.basementWindow, ...patch } }, openingDimsOf(s))),
+    setBasementRearWindow: (patch) => mutate(s => regenAll(
+      { ...s, basementRearWindow: { ...basementWindowsFor(s).rear, ...s.basementRearWindow, ...patch } }, openingDimsOf(s))),
+    // Typing a width starts from the 1st floor's, so nothing jumps.
+    setBasementSameWidth: (wall, same) => mutate(s => {
+      const cur = basementWindowsFor(s)[wall]
+      const key = wall === 'front' ? 'basementWindow' : 'basementRearWindow'
+      return regenAll({ ...s, [key]: { ...cur }, basementCustomWidth: { ...s.basementCustomWidth, [wall]: !same } }, openingDimsOf(s))
+    }),
+    setUpperSameWidth: (floor, wall, same) => mutate(s => {
+      const cur = upperWindowDimsFor(s, floor)[wall]
+      const u = s.upperWindowDims?.[floor]
+      const upper = { ...s.upperWindowDims, [floor]: { ...u, [wall]: { ...cur }, customWidth: { ...u?.customWidth, [wall]: !same } } }
+      return regenAll({ ...s, upperWindowDims: upper }, openingDimsOf(s))
+    }),
 
     setOpeningDim: (kind, field, value) => mutate(s => {
       const dims: OpeningDims = { ...(s.openingDims ?? defaultOpeningDims()) }

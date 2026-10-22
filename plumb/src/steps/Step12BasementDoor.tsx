@@ -3,7 +3,8 @@ import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { FtInInput } from '@/components/FtInInput'
 import { HeightFields } from '@/components/HeightFields'
 import { FloorPhotos } from '@/components/FloorPhotos'
-import { defaultBasementWindow } from '@/types/survey'
+import { SameWidthToggle } from '@/components/SameWidthToggle'
+import { basementWindowsFor } from '@/types/survey'
 import type { FtIn } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
@@ -12,13 +13,15 @@ const DEFAULT_DOOR: FtIn = { ft: 3, in: 0 }
 /**
  * Basement step (no chimney/staircase/partitions). The front wall is decided by
  * the basement type chosen on the General tab (English = door + a window;
- * Standard = two windows), so here we only ask about the back: an optional
- * back-door access, optional rear windows, and the basement window size.
+ * Standard = two windows), so here we ask its window height (width follows
+ * the 1st floor), then the back: an optional back-door access and optional
+ * rear windows (their size only shows when there are some).
  */
 export function Step12BasementDoor() {
   const {
     activeFloorData, activeSurvey, activeFloor, activeStep,
-    setBasementRearWindows, setBasementFrontDoor, setBasementFrontDoorHeight, setBasementRearDoor, setBasementWindow, setStepNote,
+    setBasementRearWindows, setBasementFrontDoor, setBasementFrontDoorHeight, setBasementRearDoor, setBasementWindow,
+    setBasementRearWindow, setBasementSameWidth, setStepNote,
   } = useSurveyStore()
   const fd = activeFloorData()
   const survey = activeSurvey()
@@ -26,7 +29,23 @@ export function Step12BasementDoor() {
 
   const noteKey = `${activeFloor}-${activeStep}`
   const note = survey.stepNotes?.[noteKey]?.note ?? ''
-  const win = survey.basementWindow ?? defaultBasementWindow()
+  const win = basementWindowsFor(survey)
+  const custom = survey.basementCustomWidth ?? {}
+  // Height first; the width follows the 1st floor unless unticked.
+  const windowSize = (wall: 'front' | 'rear') => {
+    const w = win[wall], same = !custom[wall]
+    const set = wall === 'front' ? setBasementWindow : setBasementRearWindow
+    return (
+      <div className="flex flex-col gap-2">
+        <span className="text-sm font-semibold text-neutral-700">{wall === 'front' ? 'Front windows' : 'Rear windows'}</span>
+        <SameWidthToggle same={same} width={w.width} onChange={v => setBasementSameWidth(wall, v)} />
+        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
+          <FtInInput compact label="Height" value={w.height} onChange={v => set({ height: v })} />
+          {!same && <FtInInput compact label="Width" value={w.width} onChange={v => set({ width: v })} />}
+        </div>
+      </div>
+    )
+  }
   const rearDoor = survey.basementRearDoor
 
   const frontInfo = survey.basementType === 'english'
@@ -66,6 +85,7 @@ export function Step12BasementDoor() {
               onChange={v => setBasementFrontDoorHeight(v)} />
           </div>
         )}
+        <div className="mt-1 rounded-xl bg-white border border-neutral-200 p-3">{windowSize('front')}</div>
       </div>
 
       {/* Back door access */}
@@ -94,17 +114,11 @@ export function Step12BasementDoor() {
           <Choice active={!!survey.basementRearWindows} onClick={() => setBasementRearWindows(true)}>Yes</Choice>
         </div>
         {survey.basementRearWindows && (
-          <p className="text-xs text-neutral-400 mt-2">Aligned with the first-floor openings.</p>
+          <div className="mt-3 flex flex-col gap-2">
+            <p className="text-xs text-neutral-400">Aligned with the first-floor openings.</p>
+            {windowSize('rear')}
+          </div>
         )}
-      </div>
-
-      {/* 4 — Window size */}
-      <div className="rounded-2xl border border-neutral-200 bg-white p-4">
-        <h3 className="text-sm font-semibold text-neutral-900 mb-2">Window size</h3>
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-          <FtInInput compact label="Width" value={win.width} onChange={v => setBasementWindow({ width: v })} />
-          <FtInInput compact label="Height" value={win.height} onChange={v => setBasementWindow({ height: v })} />
-        </div>
       </div>
 
       {/* Static plan preview — fitted so it reads large without zooming */}

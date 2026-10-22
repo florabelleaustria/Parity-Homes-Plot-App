@@ -18,7 +18,7 @@ import { StepFinal } from '@/steps/StepFinal'
 import { StepChap } from '@/steps/StepChap'
 import { PrintAllFloors } from '@/components/PrintAllFloors'
 import { ArrowLeft, ArrowRight, LogOut } from 'lucide-react'
-import { floorKeysFor, FLOOR_LABEL, ftInToInches, emptyFtIn, defaultBasementWindow, sideOpeningsAnswer } from '@/types/survey'
+import { floorKeysFor, FLOOR_LABEL, ftInToInches, emptyFtIn, basementWindowsFor, sideOpeningsAnswer } from '@/types/survey'
 import type { FloorKey } from '@/types/survey'
 import { cn } from '@/lib/utils'
 
@@ -99,8 +99,9 @@ export function SurveyPage() {
     incompleteMessage = 'Enter name & address to continue'
   } else if (onBasement) {
     // The window size is pre-filled with defaults — those count until changed.
-    const win = survey.basementWindow ?? defaultBasementWindow()
-    const winSet = ftInToInches(win.width) > 0 && ftInToInches(win.height) > 0
+    const bw = basementWindowsFor(survey)
+    const ok = (w: { width: typeof bw.front.width; height: typeof bw.front.height }) => ftInToInches(w.width) > 0 && ftInToInches(w.height) > 0
+    const winSet = ok(bw.front) && (!survey.basementRearWindows || ok(bw.rear))
     stepIncomplete = !winSet || !heightDone('basement')
     incompleteMessage = !winSet ? 'Enter the window size to continue'
       : !heightModeSet('basement') ? 'Choose how the height is measured to continue'

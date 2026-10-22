@@ -1,5 +1,6 @@
 import { Layers, Check, Ruler } from 'lucide-react'
 import { FtInInput } from '@/components/FtInInput'
+import { SameWidthToggle } from '@/components/SameWidthToggle'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { FloorPlanSVG } from '@/components/FloorPlanSVG'
 import { FLOOR_LABEL, emptyInteriorFeatures, thirdFloorFlatOutline, flatRoofGhost, inchesToFtIn } from '@/types/survey'
@@ -14,7 +15,7 @@ import { cn } from '@/lib/utils'
  * instead be set to a flat (rectangular) footprint.
  */
 export function StepFloorIntro() {
-  const { activeFloorData, activeFloor, activeSurvey, setThirdFloorFootprint, setUpperWindowDim } = useSurveyStore()
+  const { activeFloorData, activeFloor, activeSurvey, setThirdFloorFootprint, setUpperWindowDim, setUpperSameWidth } = useSurveyStore()
   const fd = activeFloorData()
   const survey = activeSurvey()
   if (!fd || !survey) return null
@@ -128,12 +129,14 @@ export function StepFloorIntro() {
             {(['front', 'rear'] as const).map(wall => {
               const d = upperWindowDimsFor(survey, activeFloor)[wall]
               const set = (field: 'width' | 'height' | 'sill') => (v: FtIn) => setUpperWindowDim(activeFloor, wall, field, v)
+              const same = !survey.upperWindowDims?.[activeFloor]?.customWidth?.[wall]
               return (
                 <div key={wall} className="flex flex-col gap-2 py-2.5">
                   <span className="text-sm font-semibold text-neutral-700">{wall === 'front' ? 'Front windows' : 'Rear windows'}</span>
+                  <SameWidthToggle same={same} width={d.width} onChange={v => setUpperSameWidth(activeFloor, wall, v)} />
                   <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
                     <FtInInput compact label="Height" value={d.height} onChange={set('height')} />
-                    <FtInInput compact label="Width" value={d.width} onChange={set('width')} />
+                    {!same && <FtInInput compact label="Width" value={d.width} onChange={set('width')} />}
                     <FtInInput compact label="Floor to window bottom" value={d.sill ?? inchesToFtIn(36)} onChange={set('sill')} />
                   </div>
                 </div>
@@ -144,7 +147,7 @@ export function StepFloorIntro() {
       )}
 
       <p className="text-xs text-neutral-400 text-center">
-        Window positions follow the 1st floor · tap Next for the chimney, staircase &amp; partitions.
+        Window positions follow the 1st floor · tap Next for side openings, chimney, staircase &amp; partitions.
       </p>
     </div>
   )
