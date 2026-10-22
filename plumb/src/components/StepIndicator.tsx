@@ -3,7 +3,7 @@ import type { Layout } from '@/types/survey'
 
 // The 1st-floor drawing steps only — the setup (name/address/layout) lives in the
 // "General" tab, and Final is reached after the last floor. Steps 2..10.
-const STEPS: { step: number; label: string }[] = [
+const F1_STEPS: { step: number; label: string }[] = [
   { step: 2, label: 'Orient' },
   { step: 3, label: 'Outline' },
   { step: 4, label: 'Front Wall' },
@@ -15,19 +15,34 @@ const STEPS: { step: number; label: string }[] = [
   { step: 10, label: 'Height' },
 ]
 
+// 2nd / 3rd floor: plan overview (6) → Side Openings (13) → Chimney … Height.
+const UPPER_STEPS: { step: number; label: string }[] = [
+  { step: 6, label: 'Plan' },
+  { step: 13, label: 'Side' },
+  { step: 7, label: 'Chimney' },
+  { step: 8, label: 'Staircase' },
+  { step: 9, label: 'Walls' },
+  { step: 10, label: 'Height' },
+]
+
 interface StepIndicatorProps {
   currentStep: number
   layout: Layout
+  /** Upper floors (2nd / 3rd) show their own, shorter step list. */
+  upper?: boolean
   onStepClick?: (step: number) => void
 }
 
-export function StepIndicator({ currentStep, layout, onStepClick }: StepIndicatorProps) {
+export function StepIndicator({ currentStep, layout, upper = false, onStepClick }: StepIndicatorProps) {
+  const STEPS = upper ? UPPER_STEPS : F1_STEPS
+  // Done = before the current step in the list (upper-floor step numbers aren't in order).
+  const at = STEPS.findIndex(s => s.step === currentStep)
   return (
     <div className="flex items-center gap-1 w-full">
       {STEPS.map(({ step, label }, i) => {
         // Flatback has no orientation (2).
-        const skip = step === 2 && layout === 'flatback'
-        const done = !skip && step < currentStep
+        const skip = !upper && step === 2 && layout === 'flatback'
+        const done = !skip && i < at
         const active = step === currentStep && !skip
         // Any non-skipped step is reachable — the dots are a free jump-to.
         const clickable = !skip && !!onStepClick

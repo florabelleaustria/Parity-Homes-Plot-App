@@ -127,7 +127,8 @@ export function SurveyPage() {
     const chs = fd.interiorFeatures.chimneys
     const placedOrNone = fd.interiorFeatures.noChimneys === true || chs.length > 0
     stepIncomplete = !placedOrNone || chs.some(c => !c.action)
-    incompleteMessage = !placedOrNone ? 'Add the chimney, or tap No chimney' : 'Choose retain or demolish for each chimney'
+    incompleteMessage = fd.interiorFeatures.noChimneys === undefined && !chs.length ? 'Answer the chimney question to continue'
+      : !placedOrNone ? 'Add the chimney, or tap No chimney' : 'Choose retain or demolish for each chimney'
   } else if (activeStep === STAIRCASE_STEP && fd) {
     stepIncomplete = !answered(fd.interiorFeatures.noStaircases, (fd.interiorFeatures.staircases ?? []).length)
     incompleteMessage = 'Answer the staircase question to continue'
@@ -265,12 +266,13 @@ export function SurveyPage() {
         </div>
       </div>
 
-      {isF1 && !isGeneral && !surveyWide && (
+      {!isGeneral && !surveyWide && !onBasement && (
         <div className="bg-white border-b border-neutral-100 px-4 py-3 no-print">
           <div className="max-w-2xl mx-auto">
             <StepIndicator
               currentStep={activeStep}
               layout={layout}
+              upper={!isF1}
               onStepClick={setStep}
             />
           </div>
