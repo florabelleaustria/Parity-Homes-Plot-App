@@ -29,15 +29,18 @@ type Sheet =
   | { mode: 'edit'; id: string; draft: Draft }
 
 /**
- * Side openings on the rear bump-out: tap a highlighted side wall to add a
- * window or door, then enter its size and its gap from the previous opening
- * (or the corner). Tapping an existing opening edits it. The gaps are listed
- * under the plan rather than as chips on it, so short walls never crowd.
+ * Side openings: tap a highlighted side wall to add a window or door, then
+ * enter its size. The gaps run along the inside of each wall as a to-scale
+ * dimension chain — corner → W1, W1 → W2 … last → far corner — and tapping a
+ * gap types it in (the openings move to match). Tapping an opening edits it.
  */
 export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
   const { activeSurvey, setSideOpeningItems } = useSurveyStore()
   const items = activeSurvey()?.sideOpeningItems ?? []
   const [sheet, setSheet] = useState<Sheet | null>(null)
+  // A gap from the chain being typed: the gap before opening `id`, or (toEnd)
+  // the gap from that last opening out to the far corner.
+  const [gapEdit, setGapEdit] = useState<{ id: string; toEnd: boolean; val: FtIn } | null>(null)
 
   const walls = sideOpeningWalls(fd)
   const names = sideWallNames(walls)
@@ -172,6 +175,31 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
     return prev ? `Gap from ${tagOf.get(prev.id)}` : `Gap from the ${w ? sideWallStartCorner(w) : 'corner'}`
   }
 
+  // "Rear corner → W1", "W1 → W2", "W2 → front corner"
+  const gapName = (g: { id: string; toEnd: boolean }) => {
+    const it = items.find(x => x.id === g.id)
+    const w = walls.find(x => x.side === it?.wall)
+    if (!it || !w) return 'Gap'
+    const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
+    if (g.toEnd) return `${tagOf.get(it.id)} → ${w.y1 < w.y2 ? 'front' : 'rear'} corner`
+    const list = onWall(it.wall), prev = list[list.findIndex(x => x.id === it.id) - 1]
+    return `${prev ? tagOf.get(prev.id) : cap(sideWallStartCorner(w))} → ${tagOf.get(it.id)}`
+  }
+  // Typing a gap moves that opening (and the ones after it keep their gaps);
+  // the far-corner gap sets where the last opening ends.
+  const saveGap = () => {
+    if (!gapEdit) return
+    const it = items.find(x => x.id === gapEdit.id)
+    const w = walls.find(x => x.side === it?.wall)
+    if (it && w) {
+      const gap = gapEdit.toEnd
+        ? inchesToFtIn(Math.max(Math.round(w.len - ftInToInches(gapEdit.val) - ftInToInches(it.width) - ((offs.get(it.id) ?? 0) - ftInToInches(it.gap))), 0))
+        : gapEdit.val
+      setSideOpeningItems(items.map(x => x.id === it.id ? { ...x, gap } : x))
+    }
+    setGapEdit(null)
+  }
+
   const sheetWall = sheet ? (sheet.mode === 'new' ? sheet.wall : items.find(it => it.id === sheet.id)?.wall ?? '') : ''
   const setDraft = (patch: Partial<Draft>) => setSheet(s => s ? { ...s, draft: { ...s.draft, ...patch } } as Sheet : s)
 
@@ -181,8 +209,9 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
         <div>
           <h3 className="text-sm font-semibold text-neutral-900">Place the side openings</h3>
           <p className="text-xs text-neutral-500 mt-0.5">
-            Tap the side wall that has the opening — a window drops where you tap. Tap a window to make it
-            a door or change its size and gap; drag it to move it. Pinch or use + / − to zoom.
+            Tap the side wall that has the opening — a window drops where you tap. Then tap each gap on the
+            plan (from the corner, then between openings) to type its measurement; the windows move to scale.
+            Tap a window to make it a door or change its size. Pinch or use + / − to zoom.
           </p>
         </div>
 
@@ -206,6 +235,56 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
                     onPointerMove={moveDrag} onPointerUp={endDrag} onPointerCancel={endDrag}
                     onMouseDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}
                     onClick={e => e.stopPropagation()} />
+                )
+              })}
+              {/* Gap chain inside each wall, to scale: corner → W1, W1 → W2 … last → far corner */}
+              {walls.map(w => {
+                const ws = wallList.find(x => x.side === w.side)
+                const list = onWall(w.side)
+                if (!ws || !list.length) return null
+                const fs = textUnit * 0.8, th = fs * 1.5, sw = fs * 0.1, tick = fs * 0.4
+                const lineD = wallW * 1.5 + fs * 0.5          // into the room, clear of the wall
+                const pt = (t: number, d: number) => ({ x: ws.x1 + ws.ux * t + ws.nx * d, y: ws.y1 + ws.uy * t + ws.ny * d })
+                const segs: { key: string; a: number; b: number; id: string; toEnd: boolean }[] = []
+                let prevEnd = 0
+                for (const it of list) {
+                  const s = liveOffs.get(it.id) ?? 0
+                  segs.push({ key: it.id, a: prevEnd, b: s, id: it.id, toEnd: false })
+                  prevEnd = s + ftInToInches(it.width)
+                }
+                segs.push({ key: `${w.side}:end`, a: prevEnd, b: ws.len, id: list[list.length - 1].id, toEnd: true })
+                return (
+                  <g key={`chain-${w.side}`}>
+                    {segs.map(sg => {
+                      const len = sg.b - sg.a
+                      const over = len < -0.5
+                      const label = over ? `−${ftInLabel(inchesToFtIn(Math.round(-len)))}` : gapLabel(Math.round(len))
+                      const tw = label.length * fs * 0.58 + fs * 0.9
+                      const A = pt(sg.a, lineD), B = pt(sg.b, lineD)
+                      const C = pt((sg.a + sg.b) / 2, lineD + fs * 0.4 + tw / 2)
+                      const color = over ? '#DC2626' : ACCENT
+                      const tickAt = (t: number) => {
+                        const p1 = pt(t, lineD - tick), p2 = pt(t, lineD + tick)
+                        return <line x1={p1.x} y1={p1.y} x2={p2.x} y2={p2.y} stroke={color} strokeWidth={sw} />
+                      }
+                      return (
+                        <g key={sg.key} style={{ cursor: 'pointer' }}
+                          onPointerDown={e => e.stopPropagation()} onMouseDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}
+                          onClick={e => {
+                            e.stopPropagation()
+                            const it = items.find(x => x.id === sg.id)
+                            if (it) setGapEdit({ id: sg.id, toEnd: sg.toEnd, val: sg.toEnd ? inchesToFtIn(Math.max(Math.round(len), 0)) : it.gap })
+                          }}>
+                          <line x1={A.x} y1={A.y} x2={B.x} y2={B.y} stroke={color} strokeWidth={sw} strokeOpacity={0.8} />
+                          {tickAt(sg.a)}{tickAt(sg.b)}
+                          <rect x={C.x - tw / 2} y={C.y - th / 2} width={tw} height={th} rx={th / 2}
+                            fill="white" stroke={color} strokeWidth={sw} />
+                          <text x={C.x} y={C.y} textAnchor="middle" dominantBaseline="central" fontSize={fs} fontWeight="700"
+                            fontFamily="system-ui,sans-serif" fill={color}>{label}</text>
+                        </g>
+                      )
+                    })}
+                  </g>
                 )
               })}
               {/* Live gap while dragging */}
@@ -300,6 +379,28 @@ export function SideOpeningsEditor({ fd }: { fd: FloorData }) {
           )
         })}
       </div>
+
+      {gapEdit && (
+        <>
+          <div className="fixed inset-0 z-30 bg-black/25" onClick={() => setGapEdit(null)} />
+          <div className="fixed bottom-0 left-0 right-0 z-40">
+            <div className="bg-white rounded-t-2xl shadow-2xl border-t border-neutral-200 p-4 max-w-2xl mx-auto flex flex-col gap-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-neutral-900">
+                  Gap · {gapName(gapEdit)}
+                  <span className="font-normal text-neutral-500"> · {names.get(items.find(x => x.id === gapEdit.id)?.wall ?? '')}</span>
+                </span>
+                <button onClick={() => setGapEdit(null)} aria-label="Close"><X size={16} className="text-neutral-400" /></button>
+              </div>
+              <FtInInput label="Measured gap" value={gapEdit.val} onChange={v => setGapEdit(g => g ? { ...g, val: v } : g)} />
+              <button onClick={saveGap}
+                className="w-full bg-plot-500 hover:bg-plot-600 text-white py-2.5 rounded-xl text-sm font-semibold transition-colors">
+                Done
+              </button>
+            </div>
+          </div>
+        </>
+      )}
 
       {sheet && (
         <>
