@@ -39,21 +39,6 @@ export function doorDetailLabel(o: Opening): string {
   return `hinge ${o.hingeRight ? 'right' : 'left'}, swings ${o.swingOut ? 'out' : 'in'}`
 }
 
-export function transomSummary(survey: Survey): string {
-  const t = survey.transoms ?? {}
-  const dims = survey.transomDims ?? {}
-  const parts: string[] = []
-  const add = (key: 'frontDoor' | 'vestibuleDoor' | 'rearDoor', name: string) => {
-    if (!t[key]) return
-    const d = dims[key]
-    parts.push(d ? `${name} (${ftInLabel(d.width)} × ${ftInLabel(d.height)})` : name)
-  }
-  add('frontDoor', 'front door')
-  add('vestibuleDoor', 'vestibule door')
-  add('rearDoor', 'rear door')
-  return parts.length ? parts.join(', ') : 'none'
-}
-
 /** A floor's height with how it was measured, e.g. `9' 2" (floor to ceiling)`. */
 export function heightLabel(survey: Survey, key: FloorKey): string {
   const mode = survey.heightModes?.[key] ?? 'floor-to-floor'

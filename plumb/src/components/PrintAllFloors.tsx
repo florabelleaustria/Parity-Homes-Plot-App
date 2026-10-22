@@ -6,7 +6,7 @@ import { upperWindowDimsFor, sideOpeningWalls, sideWallNames, sideOpeningTags, s
 import { mapsUrl } from '@/lib/maps'
 import { getShapePoints, pointsToPath, getDimAnnotations } from '@/lib/geometry'
 import { buildWalls } from '@/lib/planUtils'
-import { floorAreas, totalSqft, floorAreaSqft, openingHeightLabel, transomSummary, rearWallSummary, heightLabel, basementLabel, floorFeatureRows, wallName } from '@/lib/area'
+import { floorAreas, totalSqft, floorAreaSqft, openingHeightLabel, rearWallSummary, heightLabel, basementLabel, floorFeatureRows, wallName } from '@/lib/area'
 import { renderWallSymbols, planWallW, WallGapStrip, VestibuleDetail, FeaturePlan, RebuildPlan } from '@/components/PrintDetails'
 
 const WALL_C  = '#333333'
@@ -422,12 +422,6 @@ function SummaryPage({ survey }: { survey: Survey }) {
           <tr><td className="print-feature-label">Date</td><td>{today}</td></tr>
           <tr><td className="print-feature-label">Layout</td><td style={{ textTransform: 'capitalize' }}>{survey.layout.replace('-', ' ')}{survey.mirrored ? ' (mirrored)' : ''}</td></tr>
           <tr><td className="print-feature-label">Basement</td><td>{basementLabel(survey)}</td></tr>
-          <tr><td className="print-feature-label">Transom windows</td><td>{transomSummary(survey)}</td></tr>
-          <tr><td className="print-feature-label">Rear wall condition</td><td>{rearWallSummary(survey)}</td></tr>
-          {survey.floorCount === 3 && (
-            <tr><td className="print-feature-label">3rd-floor footprint</td>
-              <td>{survey.thirdFloorFootprint === 'flat' ? 'Flat (bump-out ends at 2nd)' : 'Same as 2nd floor'}</td></tr>
-          )}
         </tbody>
       </table>
 

@@ -2,7 +2,7 @@ import * as XLSX from 'xlsx'
 import type { Survey } from '@/types/survey'
 import { floorData, floorKeysFor, FLOOR_LABEL, ftInToInches, ftInLabel } from '@/types/survey'
 import { chapSpecNotes, ELEVATIONS } from '@/lib/chap'
-import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, transomSummary, rearWallSummary, heightLabel, basementLabel, floorFeatureRows } from '@/lib/area'
+import { floorAreas, totalSqft, openingHeightLabel, doorDetailLabel, heightLabel, basementLabel, floorFeatureRows } from '@/lib/area'
 
 /** Build the .xlsx workbook: a Summary sheet + a Measurements sheet. */
 export function buildWorkbook(survey: Survey): XLSX.WorkBook {
@@ -18,12 +18,7 @@ export function buildWorkbook(survey: Survey): XLSX.WorkBook {
     ['Date', today],
     ['Layout', `${survey.layout.replace('-', ' ')}${survey.mirrored ? ' (mirrored)' : ''}`],
     ['Basement', basementLabel(survey)],
-    ['Transom windows', transomSummary(survey)],
-    ['Rear wall condition', rearWallSummary(survey)],
   ]
-  if (survey.floorCount === 3) {
-    summary.push(['3rd-floor footprint', survey.thirdFloorFootprint === 'flat' ? 'Flat (bump-out ends at 2nd)' : 'Same as 2nd floor'])
-  }
   summary.push([])
   summary.push(['Floor', 'Area (sq ft)', 'Height'])
   for (const a of areas) {
