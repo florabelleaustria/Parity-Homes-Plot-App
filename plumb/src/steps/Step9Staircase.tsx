@@ -7,6 +7,8 @@ import { PhotoStrip } from '@/components/PhotoStrip'
 import { TransomToggle } from '@/components/TransomToggle'
 import { ftInToInches, inchesToFtIn, ftInLabel, photoList, floorData, FLOOR_LABEL } from '@/types/survey'
 import { getShapePoints } from '@/lib/geometry'
+import { fitBox } from '@/lib/planFit'
+import type { Pt } from '@/lib/planFit'
 import type { FtIn, StaircaseData, StaircaseType } from '@/types/survey'
 import { Trash2, ChevronLeft, Plus, RotateCw, FlipHorizontal2, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -137,54 +139,13 @@ export function StairShape({ sc, wallW }: { sc: StaircaseData; wallW: number }) 
   )
 }
 
-// ── Keeping the staircase inside the footprint ──
-type Pt = { x: number; y: number }
-
-function insidePoly(pts: Pt[], x: number, y: number): boolean {
-  let inside = false
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const a = pts[i], b = pts[j]
-    if ((a.y > y) !== (b.y > y) && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) inside = !inside
-  }
-  return inside
-}
-
-// The box (centre ± half extents) lies wholly inside the footprint: its corners
-// are inside and no footprint corner (an L/P notch) pokes into it.
-function boxFits(pts: Pt[], cx: number, cy: number, hx: number, hy: number): boolean {
-  const e = 0.5
-  for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]])
-    if (!insidePoly(pts, cx + sx * (hx - e), cy + sy * (hy - e))) return false
-  return !pts.some(p => p.x > cx - hx + e && p.x < cx + hx - e && p.y > cy - hy + e && p.y < cy + hy - e)
-}
-
 /**
  * The nearest centre to (cx, cy), in plan inches, that keeps the whole
  * staircase inside the footprint (inset by `inset`, e.g. half a wall).
  */
 export function fitStairCentre(sc: StaircaseData, cx: number, cy: number, pts: Pt[], inset = 0): Pt {
   const { halfX, halfY } = halfExtents(sc)
-  const hx = halfX + inset, hy = halfY + inset
-  const xs = pts.map(p => p.x), ys = pts.map(p => p.y)
-  const lo = { x: Math.min(...xs) + hx, y: Math.min(...ys) + hy }
-  const hi = { x: Math.max(...xs) - hx, y: Math.max(...ys) - hy }
-  const clamp = (v: number, a: number, b: number) => a > b ? (a + b) / 2 : Math.max(a, Math.min(b, v))
-  const x0 = clamp(cx, lo.x, hi.x), y0 = clamp(cy, lo.y, hi.y)
-  if (boxFits(pts, x0, y0, hx, hy)) return { x: x0, y: y0 }
-  // Blocked by a notch: try a grid plus every position snug against a corner.
-  const cands = (a: number, b: number, v: number, cs: number[], h: number) => {
-    const out = [v]
-    for (let t = a; t <= b; t += 6) out.push(t)
-    for (const c of cs) out.push(c - h, c + h)
-    return out.filter(t => t >= a - 0.01 && t <= b + 0.01)
-  }
-  let best: Pt | null = null, bestD = Infinity
-  for (const x of cands(lo.x, hi.x, x0, xs, hx))
-    for (const y of cands(lo.y, hi.y, y0, ys, hy)) {
-      const d = (x - cx) ** 2 + (y - cy) ** 2
-      if (d < bestD && boxFits(pts, x, y, hx, hy)) { best = { x, y }; bestD = d }
-    }
-  return best ?? { x: x0, y: y0 }   // too big to fit anywhere — keep it centred
+  return fitBox(halfX, halfY, cx, cy, pts, inset)
 }
 
 /**

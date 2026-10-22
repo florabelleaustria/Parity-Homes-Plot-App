@@ -7,6 +7,16 @@ import { PhotoStrip } from '@/components/PhotoStrip'
 import { ftInToInches, inchesToFtIn, ftInLabel, photoList, chimneyGapNames as gapNames } from '@/types/survey'
 import type { FtIn } from '@/types/survey'
 import { X, Plus, RotateCcw, RotateCw, Trash2 } from 'lucide-react'
+import { fitBox, spineWall, boxFits, wallHit } from '@/lib/planFit'
+import type { Pt } from '@/lib/planFit'
+import type { ChimneyData } from '@/types/survey'
+
+/** On-plan half extents of a chimney (a quarter turn swaps them). */
+function chimneyExtents(ch: Pick<ChimneyData, 'length' | 'thickness' | 'rotation'>) {
+  const hw = ftInToInches(ch.thickness) / 2, hl = ftInToInches(ch.length) / 2
+  const vert = (ch.rotation ?? 0) === 0 || ch.rotation === 180
+  return { halfX: vert ? hw : hl, halfY: vert ? hl : hw }
+}
 
 const CHIMNEY_C = '#9A6440'
 const DIM_C     = '#A69C90'
@@ -33,6 +43,8 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
   // Gap annotation edit sheet — purely stores a label, never moves the chimney
   const [gapEdit, setGapEdit] = useState<{ id: string; field: 'gapAbove' | 'gapBelow'; val: FtIn } | null>(null)
   const draggedRef = useRef<Set<string>>(new Set())
+  // Plan geometry from the last render — keeps chimneys inside the outline.
+  const planRef = useRef<{ W: number; H: number; points: Pt[]; inset: number } | null>(null)
 
   // Hooks must run unconditionally on every render — compute this before
   // any early return so the question phase and the placement phase call
@@ -53,15 +65,15 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
     const p0 = svgPt(svgEl, getClient(e.nativeEvent).x, getClient(e.nativeEvent).y)
     if (!p0) return
     const dx = p0.x - ch.xPct * W, dy = p0.y - ch.yPct * H
+    const points = ctx.shape.points as Pt[], inset = ctx.wallW / 2
+    const { halfX, halfY } = chimneyExtents(ch)
     let moved = false
     const onMove = (ev: MouseEvent | TouchEvent) => {
       moved = true; draggedRef.current.add(chId)
       const c = getClient(ev)
       const sp = svgPt(svgEl, c.x, c.y); if (!sp) return
-      updateChimney(chId, {
-        xPct: Math.max(0.02, Math.min(0.98, (sp.x - dx) / W)),
-        yPct: Math.max(0.02, Math.min(0.98, (sp.y - dy) / H)),
-      })
+      const fit = fitBox(halfX, halfY, sp.x - dx, sp.y - dy, points, inset)
+      updateChimney(chId, { xPct: fit.x / W, yPct: fit.y / H })
     }
     const onUp = () => {
       window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp)
@@ -113,28 +125,43 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
   }
 
   // ── helpers ────────────────────────────────────────────────────────
-  const visHalfExtents = (ch: typeof chimneys[number]) => {
-    const hw = ftInToInches(ch.thickness) / 2
-    const hl = ftInToInches(ch.length) / 2
-    const rot = ch.rotation ?? 0
-    const isVert = rot === 0 || rot === 180
-    return { halfX: isVert ? hw : hl, halfY: isVert ? hl : hw }
+  // Any change that turns or resizes a chimney re-fits it inside the outline.
+  const updateFit = (id: string, patch: Partial<Omit<ChimneyData, 'id'>>) => {
+    const ch = chimneys.find(c => c.id === id), g = planRef.current
+    if (!ch || !g) { updateChimney(id, patch); return }
+    const next = { ...ch, ...patch }
+    const { halfX, halfY } = chimneyExtents(next)
+    const c = fitBox(halfX, halfY, next.xPct * g.W, next.yPct * g.H, g.points, g.inset)
+    updateChimney(id, { ...patch, xPct: c.x / g.W, yPct: c.y / g.H })
   }
 
   const rotateChimney = (id: string, dir: 1 | -1) => {
     const ch = chimneys.find(c => c.id === id); if (!ch) return
     const r = (((ch.rotation ?? 0) + dir * 90) % 360 + 360) % 360 as 0 | 90 | 180 | 270
-    updateChimney(id, { rotation: r })
+    updateFit(id, { rotation: r })
   }
 
+  // New chimneys line up along the full-depth side wall (where rowhouse
+  // chimneys sit), at the first free spot down the house, inside the outline.
   const confirmAdd = () => {
-    const count = chimneys.length
     if (fd.interiorFeatures.noChimneys) setNoChimneys(false)
-    addChimney({
-      xPct: 0.5 + (count % 3 - 1) * 0.15,
-      yPct: 0.25 + (count % 4) * 0.15,
-      length: newLength, thickness: newThickness, rotation: 0,
-    })
+    const g = planRef.current
+    let xPct = 0.5, yPct = 0.3
+    if (g) {
+      const { halfX, halfY } = chimneyExtents({ length: newLength, thickness: newThickness, rotation: 0 })
+      const spine = spineWall(g.points)
+      const x = spine.x + spine.inward * (halfX + g.inset)
+      const clear = (cx: number, cy: number) => chimneys.every(o => {
+        const e = chimneyExtents(o)
+        return Math.abs(o.xPct * g.W - cx) >= e.halfX + halfX + 6 || Math.abs(o.yPct * g.H - cy) >= e.halfY + halfY + 12
+      })
+      const slots = [0.2, 0.4, 0.6, 0.8, 0.3, 0.5, 0.7, 0.1, 0.9].map(f => spine.y1 + (spine.y2 - spine.y1) * f)
+      const spot = slots.map(y => fitBox(halfX, halfY, x, y, g.points, g.inset))
+        .find(c => clear(c.x, c.y) && boxFits(g.points, c.x, c.y, halfX + g.inset, halfY + g.inset))
+        ?? fitBox(halfX, halfY, g.W / 2, g.H / 2, g.points, g.inset)
+      xPct = spot.x / g.W; yPct = spot.y / g.H
+    }
+    addChimney({ xPct, yPct, length: newLength, thickness: newThickness, rotation: 0 })
     setAddSheet(false)
   }
 
@@ -161,6 +188,7 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
       >
         {(ctx) => {
           const { W, H, scale } = ctx
+          planRef.current = { W, H, points: ctx.shape.points as Pt[], inset: ctx.wallW / 2 }
           const fs = scale * 0.030
 
           /** Small tappable pill chip */
@@ -186,7 +214,7 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
                 const cx = ch.xPct * W, cy = ch.yPct * H
                 const hw = ftInToInches(ch.thickness) / 2
                 const hl = ftInToInches(ch.length) / 2
-                const { halfX, halfY } = visHalfExtents(ch)
+                const { halfX, halfY } = chimneyExtents(ch)
                 const chipPad = fs * 1.3
 
                 return (
@@ -216,47 +244,36 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
                       return <>{thick}{len}</>
                     })()}
 
-                    {/* ── Annotation gap boxes — fixed offset, not to scale, never moves chimney ── */}
+                    {/* Gaps, once measured: a dashed line from the chimney's end to the
+                        wall it's measured to (tap to edit). Empty gaps draw nothing. */}
                     {(() => {
-                      const boxX = cx - halfX - chipPad * 2.0
-                      const boxW = fs * 3.4
-                      const boxH = fs * 1.6
-                      const bxRad = boxH * 0.38
-                      const off  = chipPad * 1.5
-
-                      const GapBox = (
-                        stored: FtIn | undefined,
-                        bx: number, by: number,
-                        field: 'gapAbove' | 'gapBelow',
-                      ) => {
-                        const lbl = stored && ftInToInches(stored) > 0 ? ftInLabel(stored) : '—'
+                      const vert = rot === 0 || rot === 180
+                      const pts = ctx.shape.points as Pt[]
+                      const ends: { field: 'gapAbove' | 'gapBelow'; from: number; dir: 'up' | 'down' | 'left' | 'right' }[] = vert
+                        ? [{ field: 'gapAbove', from: cy - halfY, dir: 'up' }, { field: 'gapBelow', from: cy + halfY, dir: 'down' }]
+                        : [{ field: 'gapAbove', from: cx - halfX, dir: 'left' }, { field: 'gapBelow', from: cx + halfX, dir: 'right' }]
+                      return ends.map(({ field, from, dir }) => {
+                        const v = ch[field]
+                        if (!v || ftInToInches(v) <= 0) return null
+                        const to = wallHit(pts, from, vert ? cx : cy, dir)
+                        if (to == null) return null
+                        const label = ftInLabel(v)
+                        const tw = label.length * fs * 0.58 + fs * 0.8, th = fs * 1.4
+                        const mid = (from + to) / 2
+                        const [x1, y1, x2, y2] = vert ? [cx, from, cx, to] : [from, cy, to, cy]
+                        const [lx, ly] = vert ? [cx, mid] : [mid, cy]
                         return (
                           <g key={field} style={{ cursor: 'pointer' }}
-                            onClick={e => { e.stopPropagation(); setGapEdit({ id: ch.id, field, val: stored ?? { ft: 0, in: 0 } }) }}>
-                            <rect x={bx-boxW/2} y={by-boxH/2} width={boxW} height={boxH}
-                              rx={bxRad} fill="white" stroke="#D1C7BA" strokeWidth={scale*0.005} />
-                            <text x={bx} y={by} textAnchor="middle" dominantBaseline="central"
-                              fontSize={fs*0.88} fontWeight="600" fill="#7A736B"
-                              fontFamily="system-ui,sans-serif">{lbl}</text>
+                            onClick={e => { e.stopPropagation(); setGapEdit({ id: ch.id, field, val: v }) }}>
+                            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke={DIM_C} strokeWidth={scale * 0.004}
+                              strokeDasharray={`${fs * 0.45} ${fs * 0.3}`} />
+                            <rect x={lx - tw / 2} y={ly - th / 2} width={tw} height={th} rx={th / 2}
+                              fill="white" stroke={DIM_C} strokeWidth={scale * 0.004} />
+                            <text x={lx} y={ly} textAnchor="middle" dominantBaseline="central"
+                              fontSize={fs * 0.88} fontWeight="600" fill="#7A736B" fontFamily="system-ui,sans-serif">{label}</text>
                           </g>
                         )
-                      }
-
-                      // Gaps sit at the two ENDS of the chimney: top/bottom when it
-                      // stands along a side wall, left/right once turned sideways.
-                      const vert = rot === 0 || rot === 180
-                      const rowY = cy - halfY - chipPad * 1.2
-                      return vert ? (
-                        <>
-                          {GapBox(ch.gapAbove, boxX, cy - halfY - off, 'gapAbove')}
-                          {GapBox(ch.gapBelow, boxX, cy + halfY + off, 'gapBelow')}
-                        </>
-                      ) : (
-                        <>
-                          {GapBox(ch.gapAbove, cx - halfX - off, rowY, 'gapAbove')}
-                          {GapBox(ch.gapBelow, cx + halfX + off, rowY, 'gapBelow')}
-                        </>
-                      )
+                      })
                     })()}
 
                     {/* Drag handle */}
@@ -336,9 +353,9 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
                 {/* Size */}
                 <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
                   <FtInInput compact label="Length" value={ch.length}
-                    onChange={v => updateChimney(ch.id, { length: v })} />
+                    onChange={v => updateFit(ch.id, { length: v })} />
                   <FtInInput compact label="Thickness" value={ch.thickness}
-                    onChange={v => updateChimney(ch.id, { thickness: v })} />
+                    onChange={v => updateFit(ch.id, { thickness: v })} />
                 </div>
 
                 {/* Gap annotations */}
@@ -408,7 +425,7 @@ export function Step8Chimney({ onAnsweredNo }: { onAnsweredNo?: () => void }) {
                   onChange={v => setQuickEdit(q => q ? { ...q, val: v } : null)} />
                 <button
                   onClick={() => {
-                    updateChimney(quickEdit.id, { [quickEdit.field]: quickEdit.val })
+                    updateFit(quickEdit.id, { [quickEdit.field]: quickEdit.val })
                     setQuickEdit(null)
                   }}
                   className="mt-4 w-full bg-plot-500 hover:bg-plot-600 text-white py-2.5 rounded-xl text-sm font-semibold transition-colors">
