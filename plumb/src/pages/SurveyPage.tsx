@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils'
 //   · 7 Chimney · 8 Staircase · 9 Partitions · 10 Floor-to-floor height
 //   then survey-wide: 12 CHAP Site Verification → 11 Final
 // Step 1 is the "General" tab (name/address/structure/layout); Side Openings (6)
-// is F1-only and skipped on flatback. Non-F1 floors open on a plan overview (6).
+// is F1-only. Non-F1 floors open on a plan overview (6).
 const FRONTDOOR_STEP = 4
 const REARDOOR_STEP  = 5
 const SIDEOPEN_STEP  = 6
@@ -115,7 +115,7 @@ export function SurveyPage() {
     incompleteMessage = !survey.rearDoorSet ? 'Choose the rear door side to continue'
       : survey.rearWallStable === undefined ? 'Answer the rear wall condition to continue'
       : 'Tap the walls to be rebuilt to continue'
-  } else if (isF1 && activeStep === SIDEOPEN_STEP && layout !== 'flatback') {
+  } else if (isF1 && activeStep === SIDEOPEN_STEP) {
     stepIncomplete = survey.sideOpenings === undefined
     incompleteMessage = 'Answer the side openings question to continue'
   } else if (activeStep === FLOORINTRO_STEP && activeFloor === 'f3' && layout !== 'flatback') {
@@ -182,8 +182,6 @@ export function SurveyPage() {
 
     if (isF1) {
       if (layout === 'flatback' && activeStep === 1) { setStep(3); return }
-      // Flatback has no rear bump-out → skip Side Openings (rear door → chimney)
-      if (layout === 'flatback' && activeStep === REARDOOR_STEP) { setStep(CHIMNEY_STEP); return }
     }
     // Chimney → Staircase → Partitions → Floor-to-floor height, then next floor
     // or CHAP Site Verification → Final (every floor).
@@ -213,8 +211,6 @@ export function SurveyPage() {
     if (onBasement) { setFloor('f1'); setStep(PARTITION_STEP); return }
     if (isF1) {
       if (layout === 'flatback' && activeStep === 3) { setStep(1); return }
-      // Flatback skips Side Openings → chimney steps back to rear door
-      if (layout === 'flatback' && activeStep === CHIMNEY_STEP) { setStep(REARDOOR_STEP); return }
       prevStep()
     } else {
       if (activeStep > FLOORINTRO_STEP) { prevStep(); return }

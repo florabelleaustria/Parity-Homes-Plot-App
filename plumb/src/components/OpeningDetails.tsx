@@ -41,9 +41,9 @@ export function OpeningDetails({ which, interlude, afterDoor }: Props) {
   const dimRow = (label: string, kind: typeof doorKind | typeof winKind) => {
     const width = <FtInInput key="w" label="Width" value={dims[kind].width} onChange={(v: FtIn) => setOpeningDim(kind, 'width', v)} compact />
     const height = <FtInInput key="h" label="Height" value={dims[kind].height} onChange={(v: FtIn) => setOpeningDim(kind, 'height', v)} compact />
-    // Windows also record how high they sit: bottom of the window to the finish floor.
+    // Windows also record how high they sit: finished floor up to the bottom of the window.
     const sill = kind === winKind
-      ? <FtInInput key="s" label="Bottom to floor" value={dims[kind].sill ?? inchesToFtIn(36)} onChange={(v: FtIn) => setOpeningDim(kind, 'sill', v)} compact />
+      ? <FtInInput key="s" label="Floor to window bottom" value={dims[kind].sill ?? inchesToFtIn(36)} onChange={(v: FtIn) => setOpeningDim(kind, 'sill', v)} compact />
       : null
     return (
       <div className="flex flex-col gap-2 py-2.5">
@@ -52,6 +52,7 @@ export function OpeningDetails({ which, interlude, afterDoor }: Props) {
           {which === 'front' ? [height, width] : [width, height]}
           {sill}
         </div>
+        {sill && <p className="text-xs text-neutral-400">Floor to window bottom = from the finished floor up to the bottom of the window.</p>}
       </div>
     )
   }

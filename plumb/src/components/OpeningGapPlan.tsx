@@ -22,6 +22,11 @@ interface Props {
    * wall, where the door is a free opening that must be located off the window.
    */
   includeDoorGaps?: boolean
+  /**
+   * Include the window↔corner gaps (default on). Off for the front wall: the
+   * door gap and the gap between the windows already locate them.
+   */
+  cornerGaps?: boolean
   /** Tag each opening (Door / W1 / W2…) and tint it so it reads at a glance. */
   labelOpenings?: boolean
   /** Cap how many gap chips are shown (e.g. 2 = only corner→first and first→second). */
@@ -35,10 +40,10 @@ export interface Segment { key: string; wall: string; start: number; end: number
 
 /**
  * Bare-wall stretches that need an on-site measurement. A corner gap is only
- * emitted to a *window* (we never measure corner→door). Door↔window gaps are
- * emitted only when `includeDoorGaps` is set.
+ * emitted to a *window* (we never measure corner→door), and only when
+ * `cornerGaps` is set. Door↔window gaps are emitted only when `includeDoorGaps` is set.
  */
-export function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps: boolean): Segment[] {
+export function wallSegments(openings: Opening[], wallList: WallSeg[], includeDoorGaps: boolean, cornerGaps = true): Segment[] {
   const byWall = new Map<string, Opening[]>()
   for (const o of openings) byWall.set(o.wall, [...(byWall.get(o.wall) ?? []), o])
 
@@ -61,6 +66,7 @@ export function wallSegments(openings: Opening[], wallList: WallSeg[], includeDo
     for (let i = 0; i < withCorners.length - 1; i++) {
       const a = withCorners[i], b = withCorners[i + 1]
       if (a.corner && b.corner) continue                         // bare wall, no openings
+      if ((a.corner || b.corner) && !cornerGaps) continue
       if (a.corner) { if (b.isDoor) continue }                   // corner → window only
       else if (b.corner) { if (a.isDoor) continue }              // window → corner only
       else if (!includeDoorGaps && (a.isDoor || b.isDoor)) continue  // skip door↔window unless asked
@@ -92,7 +98,7 @@ export function windowNumbers(openings: Opening[], wallList: WallSeg[]): Map<str
  * Tap-to-edit leader callouts marking bare-wall gaps that need an on-site
  * measurement. Purely an annotation — never moves a drawn opening.
  */
-export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false, labelOpenings = false, maxSegments, underlay, hint }: Props) {
+export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false, cornerGaps = true, labelOpenings = false, maxSegments, underlay, hint }: Props) {
   const { setGapAnnotation } = useSurveyStore()
   const [edit, setEdit] = useState<{ key: string; val: FtIn } | null>(null)
 
@@ -101,7 +107,7 @@ export function OpeningGapPlan({ fd, openings, cropWall, includeDoorGaps = false
       <FloorPlanSVG fd={fd} hint={hint} cropWall={cropWall} fit={!cropWall} underlay={underlay}>
         {(ctx) => {
           const { wallList, shape, wallW, textUnit, cropCalloutRoom } = ctx
-          let segments = wallSegments(openings, wallList, includeDoorGaps)
+          let segments = wallSegments(openings, wallList, includeDoorGaps, cornerGaps)
           if (maxSegments != null) segments = segments.slice(0, maxSegments)
           if (!segments.length && !labelOpenings) return null
           const fs = textUnit

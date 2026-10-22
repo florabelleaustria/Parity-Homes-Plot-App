@@ -1,6 +1,6 @@
 import { uid } from '@/lib/utils'
 import type { Opening, OpeningSide, OpeningDims, OpeningDim, Survey, VestibuleData, FloorData, FloorKey, SideOpeningItem, OpenSide, WallSide } from '@/types/survey'
-import { ftInToInches, inchesToFtIn, defaultOpeningDims, defaultBasementWindow, floorKeysFor, windowSillIn } from '@/types/survey'
+import { ftInToInches, inchesToFtIn, defaultOpeningDims, defaultBasementWindow, floorKeysFor, windowSillIn, floorData } from '@/types/survey'
 import { getShapePoints } from '@/lib/geometry'
 import { buildWalls, type WallSeg } from '@/lib/planUtils'
 
@@ -316,11 +316,37 @@ export function buildAllFloorOpenings(survey: Survey, dims: OpeningDims): Record
       const win = upperWindowDimsFor(survey, 'f3')
       const flatFront = evenSpaced(toWindows(f1Front).map(o => sized(o, win.front)), W)
       const flatRear  = flatFront.map(o => sized({ ...o, id: mkId(), wall: 'rear' as const }, win.rear))
-      result[key] = [...flatFront, ...flatRear]
+      result[key] = [...flatFront, ...flatRear, ...fullSideWindows(f1Side, walls, survey)]
     }
-    else                         result[key] = upperFloorOpenings(f1Front, f1Rear, f1Side, walls, false, upperWindowDimsFor(survey, 'f3'))
+    else result[key] = [...upperFloorOpenings(f1Front, f1Rear, f1Side, walls, false, upperWindowDimsFor(survey, 'f3')),
+      ...fullSideWindows(f1Side, walls, survey)]
   }
   return result
+}
+
+/**
+ * Windows on a full left / right side wall (end of row, detached) go up the
+ * whole height, so the 3rd floor gets them too — moved onto that floor's own
+ * side wall (a flat 3rd floor's is shorter, and starts behind the bump-out),
+ * dropping any that fall past its end.
+ */
+function fullSideWindows(f1Side: Opening[], f1Walls: WallSeg[], survey: Survey): Opening[] {
+  const full = f1Side.filter(o => o.wall === 'left' || o.wall === 'right')
+  if (!full.length) return []
+  const f3 = floorData(survey, 'f3')
+  const f3Walls = buildWalls(getShapePoints(f3.layout, f3.mirrored, f3.outline))
+  // A flat 3rd floor is drawn with y=0 at its own rear wall (the bump-out cut off).
+  const shiftY = f3.ghost ? getShapePoints(survey.layout, survey.mirrored, survey.outline).height - getShapePoints(f3.layout, f3.mirrored, f3.outline).height : 0
+  return toWindows(full).flatMap(o => {
+    const a = f1Walls.find(w => w.side === o.wall), b = f3Walls.find(w => w.side === o.wall)
+    if (!a || !b) return []
+    const w = ftInToInches(o.width)
+    const mid = ftInToInches(o.offsetFromEdge) + w / 2
+    const x = a.x1 + a.ux * mid, y = a.y1 + a.uy * mid - shiftY
+    const t = (x - b.x1) * b.ux + (y - b.y1) * b.uy
+    if (t - w / 2 < 0 || t + w / 2 > b.len) return []
+    return [{ ...o, offsetFromEdge: toFI(t - w / 2) }]
+  })
 }
 
 /**
@@ -395,9 +421,9 @@ function rearIndentWall(walls: WallSeg[], H: number): WallSeg | undefined {
 }
 
 /**
- * Rear wall preset: a door on the chosen side with one window beside it, plus —
- * for p-/l-wall plans — windows on the indented (step) wall (one on an l-wall,
- * two on a p-wall). No vestibule.
+ * Rear wall preset: a door on the chosen side with one window beside it (two
+ * on a flatback), plus — for p-/l-wall plans — windows on the indented (step)
+ * wall (one on an l-wall, two on a p-wall). No vestibule.
  * Doors only on F1.
  */
 export function rearOpenings(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outline'>, side: OpeningSide, includeDoor: boolean, dims: OpeningDims): Opening[] {
@@ -416,29 +442,26 @@ export function rearOpenings(fd: Pick<FloorData, 'layout' | 'mirrored' | 'outlin
 
   const out: Opening[] = []
 
-  // Window on the rear wall, opposite the door.
-  const ww = Math.min(winW, Math.max(L * 0.3, 24))
-  const dw = Math.min(doorW, L - ww - margin * 2)
+  // Window(s) on the rear wall beside the door: one, or two on a flatback
+  // (the full-width rear wall has room for a pair).
+  const nWin = fd.layout === 'flatback' ? 2 : 1
+  const ww = nWin === 2
+    ? Math.min(winW, Math.max(18, (L - margin * 2 - doorW - GAP * 3) / 2))
+    : Math.min(winW, Math.max(L * 0.3, 24))
+  const dw = Math.min(doorW, L - nWin * ww - margin * 2 - (nWin === 2 ? GAP * 3 : 0))
 
-  // Centre the window in the leftover wall space beside the door (not flush to the far edge).
-  let doorOff: number, winOff: number
-  if (side === 'left') {
-    doorOff = margin
-    const remainStart = doorOff + dw + GAP
-    const remainEnd = L - margin
-    winOff = remainStart + (remainEnd - remainStart - ww) / 2
-  } else {
-    doorOff = L - margin - dw
-    const remainStart = margin
-    const remainEnd = doorOff - GAP
-    winOff = remainStart + (remainEnd - remainStart - ww) / 2
+  // Spread the window(s) evenly over the wall beside the door (not flush to the far edge).
+  const doorOff = side === 'left' ? margin : L - margin - dw
+  const remainStart = side === 'left' ? doorOff + dw + GAP : margin
+  const remainEnd = side === 'left' ? L - margin : doorOff - GAP
+  const g = (remainEnd - remainStart - nWin * ww) / (nWin + 1)
+  for (let k = 0; k < nWin; k++) {
+    out.push({
+      id: mkId(), wall: 'rear', type: 'window',
+      offsetFromEdge: toFI(remainStart + g + k * (ww + g)), width: toFI(ww),
+      sillHeight: toFI(winSill), headerHeight: toFI(winSill + winH),
+    })
   }
-
-  out.push({
-    id: mkId(), wall: 'rear', type: 'window',
-    offsetFromEdge: toFI(winOff), width: toFI(ww),
-    sillHeight: toFI(winSill), headerHeight: toFI(winSill + winH),
-  })
 
   if (includeDoor) {
     out.push({

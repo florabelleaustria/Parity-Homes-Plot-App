@@ -123,7 +123,7 @@ export function StepFloorIntro() {
             <Ruler size={15} className="text-plot-500" />
             <h3 className="text-sm font-semibold text-neutral-900">Windows on the {label.toLowerCase()}</h3>
           </div>
-          <p className="text-xs text-neutral-500">Filled in from the 1st floor — change any that are different here.</p>
+          <p className="text-xs text-neutral-500">Filled in from the 1st floor — change any that are different here. Floor to window bottom = from the finished floor up to the bottom of the window.</p>
           <div className="divide-y divide-neutral-100">
             {(['front', 'rear'] as const).map(wall => {
               const d = upperWindowDimsFor(survey, activeFloor)[wall]
@@ -134,7 +134,7 @@ export function StepFloorIntro() {
                   <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
                     <FtInInput compact label="Height" value={d.height} onChange={set('height')} />
                     <FtInInput compact label="Width" value={d.width} onChange={set('width')} />
-                    <FtInInput compact label="Bottom to floor" value={d.sill ?? inchesToFtIn(36)} onChange={set('sill')} />
+                    <FtInInput compact label="Floor to window bottom" value={d.sill ?? inchesToFtIn(36)} onChange={set('sill')} />
                   </div>
                 </div>
               )

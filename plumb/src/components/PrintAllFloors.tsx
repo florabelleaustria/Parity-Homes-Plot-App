@@ -156,7 +156,7 @@ function FloorPrint({ survey, floorKey }: { survey: Survey; floorKey: FloorKey }
 
   const frontTransom = survey.transoms?.frontDoor ? (survey.transomDims?.frontDoor ?? defaultTransomDim()) : null
   const rearTransom = survey.transoms?.rearDoor ? (survey.transomDims?.rearDoor ?? defaultTransomDim()) : null
-  const showSide = isF1 && fd.layout !== 'flatback' && survey.sideOpenings !== undefined
+  const showSide = isF1 && survey.sideOpenings !== undefined
 
   return (
     <section className="print-page">

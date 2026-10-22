@@ -126,13 +126,14 @@ export function Step4FrontDoor() {
         <div className="pt-2 border-t border-neutral-100">
           <h3 className="text-sm font-semibold text-neutral-900">Window gaps</h3>
           <p className="text-xs text-neutral-500 mt-0.5 mb-3">
-            Tap a chip to record three gaps: door to W1, W1 to W2, and W2 to the side wall.
+            Tap a chip to record two gaps: door to W1, and W1 to W2.
           </p>
           <OpeningGapPlan
             fd={frontOnly}
             openings={frontOnly.openings}
             cropWall="front"
             includeDoorGaps
+            cornerGaps={false}
             labelOpenings
             underlay={({ W, H, wallW, scale }) =>
               frontOnly.interiorFeatures.vestibule ? (

@@ -36,7 +36,7 @@ export function buildWorkbook(survey: Survey): XLSX.WorkBook {
 
   // ── Measurements sheet (all openings, every floor) ──
   const rows: (string | number)[][] = [
-    ['Floor', 'Wall', 'Type', 'Width', 'Width (in)', 'Height', 'Bottom to floor', 'From corner (in)', 'Detail'],
+    ['Floor', 'Wall', 'Type', 'Width', 'Width (in)', 'Height', 'Floor to window bottom', 'From corner (in)', 'Detail'],
   ]
   for (const key of floorKeysFor(survey)) {
     const fd = floorData(survey, key)

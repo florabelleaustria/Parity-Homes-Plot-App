@@ -21,6 +21,9 @@ export function Step11SideOpenings() {
   )
 
   if (!fd || !survey) return null
+  // Flatback has no bump-out — its only side openings are on a full side wall
+  // that isn't shared (end of row, detached).
+  const flat = survey.layout === 'flatback'
   const noteKey = `${activeFloor}-${activeStep}`
   const stepNote = survey.stepNotes?.[noteKey] ?? { note: '' }
   const note = stepNote.note
@@ -45,7 +48,9 @@ export function Step11SideOpenings() {
         <div>
           <h2 className="text-lg font-semibold text-neutral-900">Side Openings</h2>
           <p className="text-sm text-neutral-500 mt-0.5">
-            Are there any existing side openings on the rear bump-out?
+            {flat
+              ? 'Are there any existing side openings — windows or doors on a side wall (end of row, detached)?'
+              : 'Are there any existing side openings on the rear bump-out?'}
           </p>
         </div>
         <YesNo
@@ -102,8 +107,9 @@ export function Step11SideOpenings() {
       <div>
         <h2 className="text-lg font-semibold text-neutral-900">Side Openings</h2>
         <p className="text-sm text-neutral-500 mt-0.5">
-          Windows and doors on the rear bump-out's side walls. They carry through
-          to the 2nd floor.
+          {flat
+            ? 'Windows and doors on a full side wall. Turn on the side that has them, then place them. They carry up to every floor.'
+            : "Windows and doors on the rear bump-out's side walls (they carry up to the 2nd floor) or on a full side wall (carries up to every floor)."}
         </p>
         <button onClick={() => setPhase('q1')}
           className="self-start text-xs text-neutral-400 underline mt-0.5">

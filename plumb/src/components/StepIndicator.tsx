@@ -25,8 +25,8 @@ export function StepIndicator({ currentStep, layout, onStepClick }: StepIndicato
   return (
     <div className="flex items-center gap-1 w-full">
       {STEPS.map(({ step, label }, i) => {
-        // Flatback has no orientation (2) and no rear bump-out side openings (6).
-        const skip = (step === 2 || step === 6) && layout === 'flatback'
+        // Flatback has no orientation (2).
+        const skip = step === 2 && layout === 'flatback'
         const done = !skip && step < currentStep
         const active = step === currentStep && !skip
         // Any non-skipped step is reachable — the dots are a free jump-to.
