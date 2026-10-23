@@ -5,7 +5,9 @@ import { SurveyPage } from '@/pages/SurveyPage'
 import { CompletionPage } from '@/pages/CompletionPage'
 
 export default function App() {
-  const { page } = useSurveyStore()
+  const { page, hydrated } = useSurveyStore()
+  // Saved projects load from the device in a moment; render nothing until then.
+  if (!hydrated) return null
   if (page === 'landing') return <LandingPage />
   if (page === 'dashboard') return <HomePage />
   if (page === 'complete') return <CompletionPage />

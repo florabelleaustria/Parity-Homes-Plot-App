@@ -7,7 +7,7 @@ import type {
   TransomKey, OpeningDim, BasementType, HeightMode,
 } from '@/types/survey'
 import { createSurvey, sideItemsFor, basementWindowsFor, ftInToInches, floorData, floorKeysFor, emptyInteriorFeatures, defaultOpeningDims, defaultBasementWindow, defaultTransomDim } from '@/types/survey'
-import { loadSurveys, saveSurvey, saveSurveys, loadTrash, saveTrash } from '@/lib/storage'
+import { loadAll, saveSurvey, saveSurveys, saveTrash } from '@/lib/storage'
 import type { TrashedSurvey } from '@/lib/storage'
 import { resolveLWallOutline } from '@/lib/geometry'
 import { buildAllFloorOpenings, frontVestibule, openingDimsOf, upperWindowDimsFor } from '@/lib/openingPresets'
@@ -68,6 +68,9 @@ function regenRear(survey: Survey, side: OpeningSide, dims: OpeningDims): Survey
 }
 
 interface SurveyStore {
+  /** False until the saved projects have been read from the device. */
+  hydrated: boolean
+  hydrate: () => Promise<void>
   surveys: Survey[]
   /** Recently deleted projects, kept for TRASH_DAYS. */
   trash: TrashedSurvey[]
@@ -213,18 +216,27 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
   }
 
   return {
-    surveys: loadSurveys().map(s => ({
-      ...s,
-      interiorFeatures: Object.fromEntries(
-        Object.entries(s.interiorFeatures ?? {}).map(([k, f]) => [k, {
-          ...(f as object),
-          // Drop chimneys stored in old wall-based format (they had no xPct/yPct)
-          chimneys: ((f as { chimneys?: unknown[] }).chimneys ?? [])
-            .filter((c: unknown) => typeof (c as { xPct?: number }).xPct === 'number'),
-        }])
-      ) as typeof s.interiorFeatures,
-    })),
-    trash: loadTrash(),
+    hydrated: false,
+    hydrate: async () => {
+      const { surveys, trash } = await loadAll()
+      set({
+        hydrated: true,
+        trash,
+        surveys: surveys.map(s => ({
+          ...s,
+          interiorFeatures: Object.fromEntries(
+            Object.entries(s.interiorFeatures ?? {}).map(([k, f]) => [k, {
+              ...(f as object),
+              // Drop chimneys stored in old wall-based format (they had no xPct/yPct)
+              chimneys: ((f as { chimneys?: unknown[] }).chimneys ?? [])
+                .filter((c: unknown) => typeof (c as { xPct?: number }).xPct === 'number'),
+            }])
+          ) as typeof s.interiorFeatures,
+        })),
+      })
+    },
+    surveys: [],
+    trash: [],
     activeSurveyId: null,
     activeFloor: 'f1',
     activeStep: 1,
@@ -285,9 +297,7 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       return { added, skipped }
     },
 
-    // Deleting moves projects to the bin. The project list is saved first so
-    // the space it frees is there for the bin; if the bin still won't fit,
-    // nothing is deleted.
+    // Deleting moves projects to the bin.
     removeSurveys: (ids) => {
       const st = get()
       const drop = new Set(ids)
@@ -295,7 +305,7 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
       const surveys = st.surveys.filter(s => !drop.has(s.id))
       const trash = [...st.surveys.filter(s => drop.has(s.id)).map(survey => ({ survey, deletedAt })), ...st.trash]
       saveSurveys(surveys)
-      try { saveTrash(trash) } catch { saveSurveys(st.surveys); return false }
+      saveTrash(trash)
       const activeSurveyId = st.activeSurveyId && drop.has(st.activeSurveyId) ? null : st.activeSurveyId
       set({ surveys, trash, activeSurveyId })
       return true
@@ -313,7 +323,7 @@ export const useSurveyStore = create<SurveyStore>((set, get) => {
         surveys = [s, ...surveys]
       }
       saveTrash(trash)
-      try { saveSurveys(surveys) } catch { saveTrash(st.trash); return false }
+      saveSurveys(surveys)
       set({ surveys, trash })
       return true
     },

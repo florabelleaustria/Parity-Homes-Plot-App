@@ -6,6 +6,8 @@ import '@fontsource-variable/albert-sans'
 import '@fontsource-variable/hanken-grotesk'
 import './index.css'
 import App from './App.tsx'
+import { useSurveyStore } from '@/store/useSurveyStore'
+import { startSync } from '@/lib/sync'
 
 // Dev-only self-heal: a service worker from a previous production build can get
 // stuck precaching an old JS bundle, so source changes never reach the browser.
@@ -20,6 +22,11 @@ if (import.meta.env.DEV && 'serviceWorker' in navigator) {
     }
   })
 }
+
+// Read the projects saved on this device, then start syncing with the team.
+useSurveyStore.getState().hydrate()
+  .catch(err => { console.error('Could not read saved projects', err); useSurveyStore.setState({ hydrated: true }) })
+  .then(startSync)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

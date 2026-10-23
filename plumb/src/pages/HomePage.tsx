@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useSurveyStore } from '@/store/useSurveyStore'
 import { Logo } from '@/components/Logo'
+import { SyncBadge } from '@/components/SyncBadge'
 import { MiniPlanSVG } from '@/components/MiniPlanSVG'
 import {
   Plus, Trash2, MapPin, Calendar, MoreVertical, Pencil, Eye, FilePenLine, X, ChevronLeft,
@@ -183,6 +184,7 @@ export function HomePage() {
                 <Logo size={20} tone="light" sub={false} />
               </button>
               <div className="flex items-center gap-1.5">
+                <SyncBadge />
                 <button
                   onClick={() => { setBackupMsg(null); setBackupOpen(true) }}
                   className="flex items-center gap-1.5 text-neutral-100/80 hover:text-neutral-100 ring-1 ring-neutral-100/25 hover:ring-neutral-100/50 font-semibold px-3 py-2 rounded-full text-[13px] transition-all active:scale-[0.98]"
