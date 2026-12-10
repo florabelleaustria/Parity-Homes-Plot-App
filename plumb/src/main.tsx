@@ -23,6 +23,11 @@ if (import.meta.env.DEV && 'serviceWorker' in navigator) {
   })
 }
 
+// Ask the browser to keep this device's projects even when storage runs low or
+// the site goes unvisited for a while (Safari's 7-day rule). Browsers decide on
+// their own whether to grant it; installed home-screen apps usually get it.
+navigator.storage?.persist?.().catch(() => {})
+
 // Read the projects saved on this device, then start syncing with the team.
 useSurveyStore.getState().hydrate()
   .catch(err => { console.error('Could not read saved projects', err); useSurveyStore.setState({ hydrated: true }) })
